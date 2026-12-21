@@ -17,7 +17,7 @@ masuk akun, data tersinkron ke database **Supabase** (lihat bagian
   (`login.html#daftar` langsung membuka mode daftar). Setelah berhasil,
   Anda diarahkan ke aplikasi. Bila sesi masih aktif, halaman ini
   menampilkan status akun dan tombol lanjut ke aplikasi.
-- `app.html` — **aplikasi** RazoProspek (dashboard, prospek, CRM,
+- `app.html` — **aplikasi** RazoProspek (dashboard, proyek, prospek, CRM,
   aktivitas, template, laporan) dengan panel akun di sidebar. Sesi login
   dari `login.html` terbaca di sini, dan sebaliknya.
 
@@ -46,10 +46,16 @@ Pilih salah satu:
 1. Siapkan file CSV lead Anda dengan kolom yang sama seperti
    `data/contoh-lead.csv`:
    `Skor, Tier, Wilayah, Kota/Kabupaten, Nama Usaha, Kategori, Alamat, Telepon, Link WA, Status Website, Jam Operasional Tercantum, Muncul di Pencarian, Listing dengan Telepon Sama, Alasan Skor, Cek di Google Maps, Latitude, Longitude, Place ID`
-2. Buka aplikasi (`app.html`, atau tombol **Coba tanpa akun** di landing page), klik **Import CSV**, pilih file tersebut.
+2. Buka aplikasi (`app.html`, atau tombol **Coba tanpa akun** di landing page), klik **Import CSV**.
+   Muncul pilihan **proyek tujuan**: tanpa proyek, proyek yang sudah ada, atau
+   buat proyek baru langsung dari modal import. Lalu pilih file tersebut.
 3. Lead dengan nomor telepon yang sudah ada otomatis dilewati (deduplikasi),
-   jadi import ulang file yang sama aman.
-4. Untuk mencoba tanpa data asli, klik **Muat Data Contoh** (3 lead fiktif).
+   jadi import ulang file yang sama aman. Lead duplikat yang belum berproyek
+   ikut dimasukkan ke proyek tujuan import.
+4. Untuk mencoba tanpa data asli, klik **Muat Data Contoh** (3 lead fiktif,
+   masuk ke proyek "Contoh — Renovasi & Interior").
+5. Kolom CSV opsional `Rating` dan `Jumlah Ulasan` dikenali bila ada; opsi
+   urutan rating/ulasan di menu Prospek hanya muncul bila datanya tersedia.
 
 Tanpa login, data hasil import hanya hidup di browser yang Anda pakai.
 Gunakan **Export CSV Hasil Filter** di menu Prospek untuk cadangan/berbagi
@@ -65,11 +71,18 @@ frontend karena akses data dibatasi Row Level Security).
    email + password untuk membuat akun (cek email bila diminta konfirmasi),
    lalu masuk. Panel **Akun & Database** di sidebar aplikasi juga bisa
    dipakai untuk masuk/daftar tanpa meninggalkan aplikasi.
-2. Setelah masuk, leads dan template Anda dimuat dari database dan setiap
-   perubahan (import CSV, masuk CRM, ubah status, simpan detail, follow-up,
-   kirim WhatsApp, edit template, kosongkan data) otomatis tersinkron.
-   Indikator "Database: terhubung" menunjukkan status sinkronisasi; kegagalan
-   sinkron ditampilkan sebagai pemberitahuan error.
+2. Setelah masuk, leads, proyek, dan template Anda dimuat dari database dan
+   setiap perubahan (import CSV, buat/edit/hapus proyek, masuk CRM, ubah
+   status, simpan detail, follow-up, kirim WhatsApp, edit template,
+   kosongkan data) otomatis tersinkron. Indikator "Database: terhubung"
+   menunjukkan status sinkronisasi; kegagalan sinkron ditampilkan sebagai
+   pemberitahuan error.
+   **Migration proyek:** database yang dibuat sebelum fitur proyek perlu
+   menerapkan `supabase/migration-projects.sql` sekali (Supabase SQL Editor)
+   agar tabel `projects` dan kolom `leads.project_client_id` tersedia.
+   Sebelum migration diterapkan, aplikasi tetap berjalan: proyek tersimpan
+   lokal di browser dan muncul pemberitahuan, sedangkan lead lain tetap
+   tersinkron seperti biasa.
 3. Bila database akun Anda masih kosong tetapi browser ini sudah punya data
    lokal, data lokal itu otomatis diunggah ke database saat pertama masuk
    (duplikat nomor telepon dilewati). Bila database sudah berisi data, data
@@ -85,26 +98,37 @@ frontend karena akses data dibatasi Row Level Security).
 
 - **Dashboard** — total lead, per wilayah, per Tier, per status CRM,
   follow-up jatuh tempo hari ini/terlambat.
-- **Prospek** — pencarian nama/alamat/telepon; filter wilayah, kota,
-  kategori, Tier, status CRM; urut skor tertinggi; pagination 25 per halaman;
-  pilih banyak lalu **Masukkan ke CRM**; tombol Buka Maps, WhatsApp, Detail;
-  export CSV hasil filter.
-- **Detail prospek** — semua data lead, status CRM, catatan, jadwal
-  follow-up, preferensi kontak (boleh/jangan dihubungi), nilai deal,
-  riwayat kontak.
-- **CRM** — pipeline kanban 6 tahap (Belum dihubungi, Dihubungi, Tertarik,
-  Negosiasi, Deal, Tidak lanjut) dengan drag-and-drop atau dropdown di kartu,
-  plus tampilan daftar dengan filter status dan follow-up jatuh tempo.
+- **Proyek** — proyek pencarian (nama, kata kunci bisnis, area, maksimal
+  hasil 10/20/50/100) dengan ringkasan jumlah prospek, web belum terdeteksi,
+  dan masuk CRM per proyek; buat/edit/hapus proyek (menghapus proyek tidak
+  menghapus lead, lead menjadi tanpa proyek). Pencarian Google Maps otomatis
+  **belum tersedia** — proyek diisi lewat Import CSV.
+- **Prospek** — pencarian nama/alamat/telepon; chip filter website
+  berhitungan (Semua website / Web belum terdeteksi / Punya website; website
+  lemah/subdomain gratis terhitung punya website dengan badge kuning);
+  filter proyek, wilayah, kota, kategori, Tier, status CRM; urut skor,
+  nama A–Z/Z–A, wilayah, dan rating/ulasan bila datanya ada; pagination 25
+  per halaman; pilih banyak lalu **Masukkan ke CRM**; badge status website
+  dan proyek di tiap baris; tombol Buka Maps, WhatsApp, Detail; export CSV
+  hasil filter.
+- **Detail prospek** — semua data lead, proyek (bisa dipindah), status CRM,
+  catatan, jadwal follow-up, preferensi kontak (boleh/jangan dihubungi),
+  nilai deal, riwayat kontak.
+- **CRM** — filter per proyek; pipeline kanban 6 tahap (Belum dihubungi,
+  Dihubungi, Tertarik, Negosiasi, Deal, Tidak lanjut) dengan drag-and-drop
+  atau dropdown di kartu, plus tampilan daftar dengan filter status dan
+  follow-up jatuh tempo.
 - **Template WhatsApp** — 3 template awal (Perkenalan izin-dulu, Penawaran
   singkat, Follow-up) yang bisa diedit; variabel `{{nama_bisnis}}`,
-  `{{kota}}`, `{{kategori}}` terisi otomatis. Kirim satu-satu dari detail
+  `{{kota}}`, `{{kategori}}`, `{{nama_proyek}}` terisi otomatis. Kirim satu-satu dari detail
   prospek lewat `wa.me`; status dan riwayat tercatat otomatis.
   **Tidak ada broadcast massal** — lebih aman untuk nomor Anda dan lebih
   sopan untuk prospek.
 - **Aktivitas** — daftar follow-up terjadwal, yang terlambat/hari ini
   ditandai, bisa ditandai selesai.
 - **Laporan** — funnel Masuk CRM → Dihubungi → Tertarik/Negosiasi → Deal,
-  total nilai deal, dan tabel per wilayah.
+  total nilai deal, tabel hasil per proyek (prospek, web belum terdeteksi,
+  masuk CRM, dihubungi, closing, nilai deal), dan tabel per wilayah.
 
 ## Struktur repo
 
@@ -123,7 +147,8 @@ frontend karena akses data dibatasi Row Level Security).
 ├── docs/
 │   └── SPESIFIKASI.md      # ringkasan spesifikasi produk
 ├── supabase/
-│   └── schema.sql          # skema tabel leads & templates + RLS
+│   ├── schema.sql              # skema tabel leads, templates, projects + RLS
+│   └── migration-projects.sql  # migration fitur proyek untuk database lama
 ├── .gitignore              # mengabaikan data lead asli
 └── README.md
 ```

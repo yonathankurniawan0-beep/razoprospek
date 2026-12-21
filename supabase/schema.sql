@@ -30,12 +30,16 @@ create table public.leads (
   preferensi text not null default 'Boleh dihubungi',
   nilai_deal bigint not null default 0,
   riwayat jsonb not null default '[]'::jsonb,
+  project_client_id text not null default '',
+  rating text not null default '',
+  ulasan text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique(owner_id, client_id)
 );
 create unique index leads_owner_phone_unique on public.leads(owner_id, telepon_normalized) where telepon_normalized <> '';
 create index leads_owner_status_idx on public.leads(owner_id, status);
+create index leads_owner_project_idx on public.leads(owner_id, project_client_id);
 alter table public.leads enable row level security;
 create policy "leads_select_own" on public.leads for select using (auth.uid() = owner_id);
 create policy "leads_insert_own" on public.leads for insert with check (auth.uid() = owner_id);
@@ -57,3 +61,22 @@ create policy "templates_select_own" on public.templates for select using (auth.
 create policy "templates_insert_own" on public.templates for insert with check (auth.uid() = owner_id);
 create policy "templates_update_own" on public.templates for update using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 create policy "templates_delete_own" on public.templates for delete using (auth.uid() = owner_id);
+
+create table public.projects (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  client_id text not null,
+  nama text not null default '',
+  kata_kunci text not null default '',
+  area text not null default '',
+  maks_hasil int not null default 20 check (maks_hasil in (10, 20, 50, 100)),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(owner_id, client_id)
+);
+create index projects_owner_idx on public.projects(owner_id);
+alter table public.projects enable row level security;
+create policy "projects_select_own" on public.projects for select using (auth.uid() = owner_id);
+create policy "projects_insert_own" on public.projects for insert with check (auth.uid() = owner_id);
+create policy "projects_update_own" on public.projects for update using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+create policy "projects_delete_own" on public.projects for delete using (auth.uid() = owner_id);
