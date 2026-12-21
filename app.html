@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RazoProspek — Aplikasi</title>
+<meta name="description" content="Kelola lead bisnis lokal tanpa website: saring prospek, CRM pipeline, template WhatsApp, follow-up, dan laporan funnel.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand brand-link" href="index.html" title="Kembali ke halaman awal">
+      <div class="brand-mark" aria-hidden="true">◎</div>
+      <div>
+        <strong>RazoProspek</strong>
+        <span>Lead Website</span>
+      </div>
+    </a>
+    <nav class="nav" id="mainNav" aria-label="Menu utama">
+      <button data-view="dashboard" class="active">Dashboard</button>
+      <button data-view="prospek">Prospek</button>
+      <button data-view="crm">CRM</button>
+      <button data-view="aktivitas">Aktivitas <span class="badge" id="badgeAktivitas" hidden>0</span></button>
+      <button data-view="template">Template</button>
+      <button data-view="laporan">Laporan</button>
+    </nav>
+    <div class="account-panel" id="accountPanel"></div>
+    <div class="sidebar-foot">
+      <p><a href="index.html">← Halaman awal</a></p>
+      <p id="storageNote">Mode lokal: data tersimpan di browser ini (localStorage). Masuk akun untuk menyimpan ke database Supabase.</p>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="Buka menu">☰</button>
+      <h1 id="pageTitle">Dashboard</h1>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="importBtn" type="button">Import CSV</button>
+        <input type="file" id="importFile" accept=".csv,text/csv" hidden>
+        <button class="btn" id="loadSampleBtn" type="button">Muat Data Contoh</button>
+        <button class="btn btn-danger-ghost" id="clearDataBtn" type="button">Kosongkan Data</button>
+      </div>
+    </header>
+    <p class="notice" id="notice" role="status" hidden></p>
+    <main id="app" class="content"></main>
+    <footer class="footer">RazoProspek. Hormati preferensi kontak prospek dan beri jeda antar pesan WhatsApp.</footer>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">Detail Prospek</h2>
+      <button class="icon-btn" id="modalClose" aria-label="Tutup">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase-config.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

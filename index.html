@@ -3,63 +3,209 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RazoProspek</title>
-<meta name="description" content="Kelola lead bisnis lokal tanpa website: saring prospek, CRM pipeline, template WhatsApp, follow-up, dan laporan funnel.">
+<title>RazoProspek — Temukan Usaha Lokal yang Belum Punya Website</title>
+<meta name="description" content="RazoProspek membantu penyedia jasa website menemukan usaha lokal yang belum punya website dari Google Maps, mengelola prospek di CRM pipeline, mengirim WhatsApp satu-satu dengan template, menjadwalkan follow-up, dan memantau laporan funnel.">
 <link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
-<div class="layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">◎</div>
+<body class="landing-body">
+
+<header class="landing-header">
+  <a class="brand brand-link" href="index.html" aria-label="RazoProspek — halaman awal">
+    <div class="brand-mark" aria-hidden="true">◎</div>
+    <div>
+      <strong>RazoProspek</strong>
+      <span>Lead Website</span>
+    </div>
+  </a>
+  <nav class="landing-nav" aria-label="Navigasi halaman awal">
+    <a href="#fitur">Fitur</a>
+    <a href="#cara-kerja">Cara Kerja</a>
+    <a href="#database">Database</a>
+  </nav>
+  <div class="landing-header-actions">
+    <a class="btn" href="login.html">Masuk</a>
+    <a class="btn btn-primary" href="login.html#daftar">Daftar</a>
+  </div>
+</header>
+
+<main>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="hero-eyebrow">Untuk penyedia jasa pembuatan website</p>
+      <h1>Temukan usaha lokal yang belum punya website, lalu kelola sampai closing.</h1>
+      <p class="hero-lead">
+        RazoProspek mengubah daftar usaha dari Google Maps menjadi prospek yang
+        rapi: saring yang belum punya website, masukkan ke CRM pipeline,
+        kirim WhatsApp satu-satu dengan template yang sopan, jadwalkan
+        follow-up, dan pantau hasilnya di laporan funnel.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="login.html#daftar">Daftar dan mulai</a>
+        <a class="btn btn-lg" href="app.html">Coba tanpa akun</a>
+      </div>
+      <p class="hero-note">
+        Sudah punya akun? <a href="login.html">Masuk di sini</a>.
+        Tanpa akun pun aplikasi tetap bisa dicoba — data tersimpan lokal di browser Anda.
+      </p>
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+      <div class="mock-window">
+        <div class="mock-bar"><span></span><span></span><span></span><em>CRM Pipeline</em></div>
+        <div class="mock-cols">
+          <div class="mock-col">
+            <h3>Belum dihubungi</h3>
+            <div class="mock-card"><strong>CV Contoh Interior</strong><span>Depok · Skor 95</span><span class="pill no-web">Tidak ada website</span></div>
+            <div class="mock-card"><strong>Studio Contoh Renovasi</strong><span>Bekasi · Skor 88</span><span class="pill no-web">Tidak ada website</span></div>
+          </div>
+          <div class="mock-col">
+            <h3>Tertarik</h3>
+            <div class="mock-card"><strong>PT Contoh Desain</strong><span>Sleman · Skor 76</span><span class="pill status">Follow-up besok</span></div>
+          </div>
+          <div class="mock-col">
+            <h3>Deal</h3>
+            <div class="mock-card"><strong>Berkah Contoh Mebel</strong><span>Jogja · Skor 91</span><span class="pill tier-a">Closing</span></div>
+          </div>
+        </div>
+        <div class="mock-wa">
+          <span class="mock-wa-dot"></span>
+          Template WhatsApp terisi otomatis: nama usaha, kota, kategori.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fitur -->
+  <section class="landing-section" id="fitur">
+    <h2>Semua yang dibutuhkan untuk prospek jasa website</h2>
+    <p class="section-lead">Satu tempat untuk menyaring, menghubungi, dan menindaklanjuti prospek — tanpa spreadsheet yang berantakan.</p>
+    <div class="feature-grid">
+      <article class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
+        <h3>Saring prospek tanpa website</h3>
+        <p>Import daftar usaha dari Google Maps (CSV), lalu saring berdasarkan wilayah, kota, kategori, Tier skor, dan status CRM. Nomor telepon duplikat otomatis dilewati.</p>
+      </article>
+      <article class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="5" height="13" rx="1"/></svg>
+        </div>
+        <h3>CRM pipeline 6 tahap</h3>
+        <p>Geser kartu prospek dari Belum dihubungi, Dihubungi, Tertarik, Negosiasi, sampai Deal atau Tidak lanjut — dengan drag-and-drop atau dropdown.</p>
+      </article>
+      <article class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+        </div>
+        <h3>WhatsApp satu-satu dengan template</h3>
+        <p>Tiga template awal yang sopan dan bisa diedit — perkenalan izin-dulu, penawaran singkat, follow-up. Variabel nama usaha, kota, dan kategori terisi otomatis. Tanpa broadcast massal, lebih aman untuk nomor Anda.</p>
+      </article>
+      <article class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+        </div>
+        <h3>Follow-up terjadwal</h3>
+        <p>Jadwalkan tindak lanjut per prospek. Menu Aktivitas menandai yang jatuh tempo hari ini dan yang terlambat, supaya tidak ada prospek yang terlupa.</p>
+      </article>
+      <article class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        </div>
+        <h3>Laporan funnel</h3>
+        <p>Lihat berapa prospek masuk CRM, sudah dihubungi, tertarik, dan closing — lengkap dengan nilai deal dan rincian per wilayah.</p>
+      </article>
+      <article class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+        </div>
+        <h3>Database per akun</h3>
+        <p>Setelah masuk, data tersimpan di database Supabase dan tersinkron antar perangkat. Setiap akun hanya bisa mengakses datanya sendiri.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Cara kerja -->
+  <section class="landing-section landing-section-alt" id="cara-kerja">
+    <h2>Cara kerjanya</h2>
+    <p class="section-lead">Empat langkah dari daftar usaha mentah sampai prospek yang terkelola.</p>
+    <ol class="steps">
+      <li>
+        <span class="step-num">1</span>
+        <h3>Import daftar usaha</h3>
+        <p>Unggah CSV hasil pencarian Google Maps, atau muat data contoh untuk mencoba. Duplikat nomor telepon otomatis dilewati.</p>
+      </li>
+      <li>
+        <span class="step-num">2</span>
+        <h3>Saring dan masukkan ke CRM</h3>
+        <p>Filter wilayah, kategori, dan Tier skor untuk menemukan usaha yang paling potensial dan belum punya website.</p>
+      </li>
+      <li>
+        <span class="step-num">3</span>
+        <h3>Hubungi via WhatsApp</h3>
+        <p>Kirim pesan perkenalan satu-satu dengan template yang terisi otomatis. Status dan riwayat kontak tercatat.</p>
+      </li>
+      <li>
+        <span class="step-num">4</span>
+        <h3>Follow-up sampai closing</h3>
+        <p>Jadwalkan tindak lanjut, gerakkan tahap CRM, catat nilai deal, dan pantau funnel di laporan.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Database -->
+  <section class="landing-section" id="database">
+    <div class="db-band">
       <div>
-        <strong>RazoProspek</strong>
-        <span>Lead Website</span>
+        <h2>Data Anda, tersimpan aman per akun</h2>
+        <p>
+          Dengan akun, leads, status CRM, catatan, follow-up, dan template
+          tersimpan di database Supabase dan bisa diakses dari perangkat mana
+          pun. Akses dibatasi Row Level Security: setiap pengguna hanya bisa
+          membaca dan mengubah datanya sendiri.
+        </p>
+        <p>
+          Belum mau daftar? Aplikasi tetap bekerja penuh dalam mode lokal —
+          data hanya hidup di browser yang Anda pakai dan tidak dikirim ke mana pun.
+        </p>
+      </div>
+      <div class="db-actions">
+        <a class="btn btn-primary btn-lg" href="login.html#daftar">Buat akun</a>
+        <a class="btn btn-lg" href="app.html">Coba tanpa akun</a>
       </div>
     </div>
-    <nav class="nav" id="mainNav" aria-label="Menu utama">
-      <button data-view="dashboard" class="active">Dashboard</button>
-      <button data-view="prospek">Prospek</button>
-      <button data-view="crm">CRM</button>
-      <button data-view="aktivitas">Aktivitas <span class="badge" id="badgeAktivitas" hidden>0</span></button>
-      <button data-view="template">Template</button>
-      <button data-view="laporan">Laporan</button>
-    </nav>
-    <div class="account-panel" id="accountPanel"></div>
-    <div class="sidebar-foot">
-      <p id="storageNote">Mode lokal: data tersimpan di browser ini (localStorage). Masuk akun untuk menyimpan ke database Supabase.</p>
-    </div>
-  </aside>
+  </section>
 
-  <div class="main">
-    <header class="topbar">
-      <button class="menu-btn" id="menuBtn" aria-label="Buka menu">☰</button>
-      <h1 id="pageTitle">Dashboard</h1>
-      <div class="topbar-actions">
-        <button class="btn btn-primary" id="importBtn" type="button">Import CSV</button>
-        <input type="file" id="importFile" accept=".csv,text/csv" hidden>
-        <button class="btn" id="loadSampleBtn" type="button">Muat Data Contoh</button>
-        <button class="btn btn-danger-ghost" id="clearDataBtn" type="button">Kosongkan Data</button>
+  <!-- CTA akhir -->
+  <section class="landing-section">
+    <div class="cta-band">
+      <h2>Mulai kelola prospek jasa website Anda hari ini</h2>
+      <p>Daftar untuk menyimpan data di database, atau langsung coba aplikasinya tanpa akun.</p>
+      <div class="hero-actions cta-actions">
+        <a class="btn btn-primary btn-lg" href="login.html#daftar">Daftar</a>
+        <a class="btn btn-lg" href="login.html">Masuk</a>
+        <a class="btn btn-lg" href="app.html">Coba tanpa akun</a>
       </div>
-    </header>
-    <p class="notice" id="notice" role="status" hidden></p>
-    <main id="app" class="content"></main>
-    <footer class="footer">RazoProspek. Hormati preferensi kontak prospek dan beri jeda antar pesan WhatsApp.</footer>
-  </div>
-</div>
-
-<div class="modal-backdrop" id="modalBackdrop" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-head">
-      <h2 id="modalTitle">Detail Prospek</h2>
-      <button class="icon-btn" id="modalClose" aria-label="Tutup">✕</button>
     </div>
-    <div class="modal-body" id="modalBody"></div>
-  </div>
-</div>
+  </section>
+</main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/supabase-config.js"></script>
-<script src="assets/app.js"></script>
+<footer class="landing-footer">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">◎</div>
+    <div>
+      <strong>RazoProspek</strong>
+      <span>Lead Website</span>
+    </div>
+  </div>
+  <p>Hormati preferensi kontak prospek dan beri jeda antar pesan WhatsApp.</p>
+  <nav aria-label="Tautan bawah">
+    <a href="login.html">Masuk</a>
+    <a href="login.html#daftar">Daftar</a>
+    <a href="app.html">Buka aplikasi</a>
+  </nav>
+</footer>
+
 </body>
 </html>

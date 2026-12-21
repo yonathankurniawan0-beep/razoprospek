@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masuk — RazoProspek</title>
+<meta name="description" content="Masuk atau daftar akun RazoProspek untuk menyimpan prospek jasa website Anda di database Supabase dan mengaksesnya dari perangkat mana pun.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="landing-body login-body">
+
+<header class="landing-header">
+  <a class="brand brand-link" href="index.html" aria-label="RazoProspek — kembali ke halaman awal">
+    <div class="brand-mark" aria-hidden="true">◎</div>
+    <div>
+      <strong>RazoProspek</strong>
+      <span>Lead Website</span>
+    </div>
+  </a>
+  <div class="landing-header-actions">
+    <a class="btn" href="index.html">← Halaman awal</a>
+    <a class="btn" href="app.html">Coba tanpa akun</a>
+  </div>
+</header>
+
+<main class="login-main">
+  <section class="login-card" aria-labelledby="loginTitle">
+    <h1 id="loginTitle">Masuk ke RazoProspek</h1>
+    <p class="login-lead" id="loginLead">
+      Masuk untuk menyimpan prospek, CRM, dan template Anda di database
+      Supabase dan mengaksesnya dari perangkat mana pun.
+    </p>
+
+    <p class="notice login-notice" id="loginNotice" role="status" hidden></p>
+
+    <!-- Tampil bila sesi aktif sudah ada -->
+    <div id="sessionBox" hidden>
+      <p class="account-email" id="sessionEmail"></p>
+      <p class="sync-status">Database: terhubung</p>
+      <div class="account-actions">
+        <a class="btn btn-primary" href="app.html">Lanjut ke aplikasi</a>
+        <button class="btn" id="signOutBtn" type="button">Keluar</button>
+      </div>
+    </div>
+
+    <!-- Form masuk / daftar -->
+    <div id="authBox">
+      <div class="tabs login-tabs" role="tablist" aria-label="Mode akun">
+        <button type="button" id="tabMasuk" role="tab" aria-selected="true">Masuk</button>
+        <button type="button" id="tabDaftar" role="tab" aria-selected="false">Daftar</button>
+      </div>
+      <form id="authForm" novalidate>
+        <label for="authEmail">Email</label>
+        <input id="authEmail" type="email" autocomplete="email" required placeholder="nama@email.com">
+        <label for="authPassword">Password</label>
+        <input id="authPassword" type="password" autocomplete="current-password" required minlength="6" placeholder="Minimal 6 karakter">
+        <button class="btn btn-primary btn-lg login-submit" id="submitBtn" type="submit">Masuk</button>
+      </form>
+      <p class="login-switch" id="loginSwitch"></p>
+    </div>
+
+    <p class="login-alt">
+      Belum mau daftar? <a href="app.html">Coba aplikasi tanpa akun</a> —
+      data tersimpan lokal di browser ini.
+    </p>
+  </section>
+</main>
+
+<footer class="landing-footer">
+  <p>Hormati preferensi kontak prospek dan beri jeda antar pesan WhatsApp.</p>
+  <nav aria-label="Tautan bawah">
+    <a href="index.html">Halaman awal</a>
+    <a href="app.html">Buka aplikasi</a>
+  </nav>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase-config.js"></script>
+<script src="assets/login.js"></script>
+</body>
+</html>

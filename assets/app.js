@@ -33,7 +33,7 @@ const DEFAULT_TEMPLATES = [
 ];
 
 /* Data contoh fiktif (sama dengan data/contoh-lead.csv) agar tombol
-   "Muat Data Contoh" tetap jalan saat index.html dibuka via file://. */
+   "Muat Data Contoh" tetap jalan saat app.html dibuka via file://. */
 const SAMPLE_CSV = [
   CSV_HEADERS.join(","),
   '95,A,Depok,Depok,CV Contoh Interior Satu,interior designer,"Jl. Contoh Raya No. 1, Depok",0800-0000-0001,https://wa.me/080000000001,Tidak ada website,Ya,4,1,"belum ada website; nomor HP (potensi WA); nama usaha punya brand",https://www.google.com/maps/search/?api=1&query=CV+Contoh+Interior+Satu+Depok,-6.400000,106.800000,contoh-1',

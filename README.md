@@ -9,11 +9,24 @@ Tanpa login, data tersimpan lokal di `localStorage` browser Anda. Setelah
 masuk akun, data tersinkron ke database **Supabase** (lihat bagian
 "Database Supabase" di bawah).
 
+## Struktur halaman
+
+- `index.html` — **landing page**: penjelasan produk, fitur, cara kerja,
+  dan tombol Masuk / Daftar / Coba tanpa akun.
+- `login.html` — **halaman login**: masuk atau daftar akun Supabase
+  (`login.html#daftar` langsung membuka mode daftar). Setelah berhasil,
+  Anda diarahkan ke aplikasi. Bila sesi masih aktif, halaman ini
+  menampilkan status akun dan tombol lanjut ke aplikasi.
+- `app.html` — **aplikasi** RazoProspek (dashboard, prospek, CRM,
+  aktivitas, template, laporan) dengan panel akun di sidebar. Sesi login
+  dari `login.html` terbaca di sini, dan sebaliknya.
+
 ## Cara menjalankan
 
 Pilih salah satu:
 
-1. **Buka langsung** — klik dua kali `index.html` di browser.
+1. **Buka langsung** — klik dua kali `index.html` di browser (landing page),
+   lalu ikuti tombolnya ke `login.html` atau `app.html`.
 2. **Static server** (disarankan) — dari folder repo:
 
    ```bash
@@ -33,7 +46,7 @@ Pilih salah satu:
 1. Siapkan file CSV lead Anda dengan kolom yang sama seperti
    `data/contoh-lead.csv`:
    `Skor, Tier, Wilayah, Kota/Kabupaten, Nama Usaha, Kategori, Alamat, Telepon, Link WA, Status Website, Jam Operasional Tercantum, Muncul di Pencarian, Listing dengan Telepon Sama, Alasan Skor, Cek di Google Maps, Latitude, Longitude, Place ID`
-2. Buka aplikasi, klik **Import CSV**, pilih file tersebut.
+2. Buka aplikasi (`app.html`, atau tombol **Coba tanpa akun** di landing page), klik **Import CSV**, pilih file tersebut.
 3. Lead dengan nomor telepon yang sudah ada otomatis dilewati (deduplikasi),
    jadi import ulang file yang sama aman.
 4. Untuk mencoba tanpa data asli, klik **Muat Data Contoh** (3 lead fiktif).
@@ -48,9 +61,10 @@ RazoProspek terhubung ke project Supabase lewat
 `assets/supabase-config.js` (URL project + publishable key; key ini aman di
 frontend karena akses data dibatasi Row Level Security).
 
-1. Di panel **Akun & Database** pada sidebar, isi email + password lalu klik
-   **Daftar** untuk membuat akun (cek email bila diminta konfirmasi), atau
-   **Masuk** bila sudah punya akun.
+1. Klik **Daftar** di landing page (atau buka `login.html#daftar`), isi
+   email + password untuk membuat akun (cek email bila diminta konfirmasi),
+   lalu masuk. Panel **Akun & Database** di sidebar aplikasi juga bisa
+   dipakai untuk masuk/daftar tanpa meninggalkan aplikasi.
 2. Setelah masuk, leads dan template Anda dimuat dari database dan setiap
    perubahan (import CSV, masuk CRM, ubah status, simpan detail, follow-up,
    kirim WhatsApp, edit template, kosongkan data) otomatis tersinkron.
@@ -96,10 +110,13 @@ frontend karena akses data dibatasi Row Level Security).
 
 ```
 .
-├── index.html              # kerangka aplikasi
+├── index.html              # landing page
+├── login.html              # halaman masuk / daftar akun
+├── app.html                # kerangka aplikasi
 ├── assets/
-│   ├── style.css           # tampilan (aksen teal, responsif)
+│   ├── style.css           # tampilan aplikasi, landing, login (aksen teal)
 │   ├── supabase-config.js  # URL + publishable key Supabase
+│   ├── login.js            # logika halaman login (Supabase Auth)
 │   └── app.js              # seluruh logika aplikasi + sinkronisasi
 ├── data/
 │   └── contoh-lead.csv     # 3 lead fiktif untuk mencoba
