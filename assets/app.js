@@ -840,8 +840,19 @@ function bindProyek() {
         const p = projectById(id);
         if (!p) return;
         const n = projectLeads(id).length;
-        if (!confirm('Hapus proyek "' + p.nama + '"? ' + n +
-          " lead di dalamnya tidak ikut terhapus, hanya menjadi tanpa proyek.")) return;
+        /* Konfirmasi dua langkah di tombol (bukan confirm() bawaan browser,
+           yang bisa tertutup otomatis di sebagian lingkungan). */
+        if (btn.dataset.confirmDelete !== "1") {
+          btn.dataset.confirmDelete = "1";
+          btn.textContent = "Yakin hapus? " + n + " lead jadi tanpa proyek";
+          setTimeout(() => {
+            if (btn.isConnected) {
+              delete btn.dataset.confirmDelete;
+              btn.textContent = "Hapus";
+            }
+          }, 6000);
+          return;
+        }
         const result = deleteProject(id);
         syncLeads(result.changedLeads);
         deleteRemoteProject(id);
