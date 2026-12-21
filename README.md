@@ -1,12 +1,13 @@
 # RazoProspek
 
-Aplikasi web lokal untuk mengelola lead bisnis yang belum punya website:
+Aplikasi web untuk mengelola lead bisnis yang belum punya website:
 saring prospek, masukkan ke CRM, kirim WhatsApp satu-satu dengan template,
 jadwalkan follow-up, dan pantau funnel penjualan sampai closing.
 
-Dibuat dengan HTML + CSS + JavaScript vanilla, **tanpa build step dan tanpa
-server**. Semua data tersimpan di `localStorage` browser Anda — tidak ada data
-yang dikirim ke mana pun.
+Dibuat dengan HTML + CSS + JavaScript vanilla, **tanpa build step**.
+Tanpa login, data tersimpan lokal di `localStorage` browser Anda. Setelah
+masuk akun, data tersinkron ke database **Supabase** (lihat bagian
+"Database Supabase" di bawah).
 
 ## Cara menjalankan
 
@@ -37,8 +38,34 @@ Pilih salah satu:
    jadi import ulang file yang sama aman.
 4. Untuk mencoba tanpa data asli, klik **Muat Data Contoh** (3 lead fiktif).
 
-Data hasil import hanya hidup di browser yang Anda pakai. Gunakan
-**Export CSV Hasil Filter** di menu Prospek untuk cadangan/berbagi hasil saringan.
+Tanpa login, data hasil import hanya hidup di browser yang Anda pakai.
+Gunakan **Export CSV Hasil Filter** di menu Prospek untuk cadangan/berbagi
+hasil saringan.
+
+## Database Supabase (opsional, disarankan)
+
+RazoProspek terhubung ke project Supabase lewat
+`assets/supabase-config.js` (URL project + publishable key; key ini aman di
+frontend karena akses data dibatasi Row Level Security).
+
+1. Di panel **Akun & Database** pada sidebar, isi email + password lalu klik
+   **Daftar** untuk membuat akun (cek email bila diminta konfirmasi), atau
+   **Masuk** bila sudah punya akun.
+2. Setelah masuk, leads dan template Anda dimuat dari database dan setiap
+   perubahan (import CSV, masuk CRM, ubah status, simpan detail, follow-up,
+   kirim WhatsApp, edit template, kosongkan data) otomatis tersinkron.
+   Indikator "Database: terhubung" menunjukkan status sinkronisasi; kegagalan
+   sinkron ditampilkan sebagai pemberitahuan error.
+3. Bila database akun Anda masih kosong tetapi browser ini sudah punya data
+   lokal, data lokal itu otomatis diunggah ke database saat pertama masuk
+   (duplikat nomor telepon dilewati). Bila database sudah berisi data, data
+   database yang dipakai sebagai sumber utama.
+4. Data tersimpan **per akun**: Row Level Security memastikan setiap
+   pengguna hanya bisa membaca dan mengubah leads/templates miliknya
+   sendiri. Skema tabel ada di `supabase/schema.sql`.
+5. **Belum masuk = mode lokal**: aplikasi tetap bekerja penuh dengan
+   `localStorage` di browser ini, tanpa mengirim data ke mana pun. Klik
+   **Keluar** untuk kembali ke mode lokal.
 
 ## Fitur
 
@@ -72,11 +99,14 @@ Data hasil import hanya hidup di browser yang Anda pakai. Gunakan
 ├── index.html              # kerangka aplikasi
 ├── assets/
 │   ├── style.css           # tampilan (aksen teal, responsif)
-│   └── app.js              # seluruh logika aplikasi
+│   ├── supabase-config.js  # URL + publishable key Supabase
+│   └── app.js              # seluruh logika aplikasi + sinkronisasi
 ├── data/
 │   └── contoh-lead.csv     # 3 lead fiktif untuk mencoba
 ├── docs/
 │   └── SPESIFIKASI.md      # ringkasan spesifikasi produk
+├── supabase/
+│   └── schema.sql          # skema tabel leads & templates + RLS
 ├── .gitignore              # mengabaikan data lead asli
 └── README.md
 ```

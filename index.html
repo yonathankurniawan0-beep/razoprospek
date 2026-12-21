@@ -25,8 +25,9 @@
       <button data-view="template">Template</button>
       <button data-view="laporan">Laporan</button>
     </nav>
+    <div class="account-panel" id="accountPanel"></div>
     <div class="sidebar-foot">
-      <p>Data tersimpan lokal di browser ini (localStorage). Tidak ada data yang dikirim ke server.</p>
+      <p id="storageNote">Mode lokal: data tersimpan di browser ini (localStorage). Masuk akun untuk menyimpan ke database Supabase.</p>
     </div>
   </aside>
 
@@ -43,7 +44,7 @@
     </header>
     <p class="notice" id="notice" role="status" hidden></p>
     <main id="app" class="content"></main>
-    <footer class="footer">RazoProspek — MVP lokal. Hormati preferensi kontak prospek dan beri jeda antar pesan WhatsApp.</footer>
+    <footer class="footer">RazoProspek. Hormati preferensi kontak prospek dan beri jeda antar pesan WhatsApp.</footer>
   </div>
 </div>
 
@@ -57,6 +58,8 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase-config.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

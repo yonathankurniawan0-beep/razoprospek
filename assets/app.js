@@ -1,6 +1,9 @@
 "use strict";
-/* RazoProspek — MVP lokal (vanilla JS, localStorage).
-   Data lead hanya hidup di browser pengguna; tidak ada server. */
+/* RazoProspek — vanilla JS.
+   Tanpa login: data hidup di localStorage browser (mode lokal).
+   Setelah login Supabase: leads & templates tersinkron ke database
+   (Row Level Security: tiap pengguna hanya mengakses datanya sendiri),
+   localStorage tetap dipakai sebagai cache lokal. */
 
 const STORAGE_KEY = "toolsProspekWebsite.v1";
 const STATUSES = ["Belum dihubungi", "Dihubungi", "Tertarik", "Negosiasi", "Deal", "Tidak lanjut"];
@@ -227,6 +230,7 @@ function importCSVText(text) {
       ". Pastikan format CSV sama dengan data/contoh-lead.csv.");
   }
   const existing = new Set(state.leads.map((l) => normalizePhone(l.telepon)).filter(Boolean));
+  const added = [];
   let ditambah = 0, duplikat = 0, dilewati = 0;
   for (const cells of rows.slice(1)) {
     const lead = rowToLead(headers, cells);
@@ -235,10 +239,11 @@ function importCSVText(text) {
     if (existing.has(phoneKey)) { duplikat++; continue; }
     existing.add(phoneKey);
     state.leads.push(lead);
+    added.push(lead);
     ditambah++;
   }
   saveState();
-  return { ditambah, duplikat, dilewati };
+  return { ditambah, duplikat, dilewati, leads: added };
 }
 
 function downloadCSV(filename, text) {
@@ -453,13 +458,14 @@ function bindProspek() {
   });
   const bulk = document.getElementById("bulkCrmBtn");
   if (bulk) bulk.onclick = () => {
-    let n = 0;
+    const changed = [];
     for (const id of selectedIds) {
       const lead = leadById(id);
-      if (lead && !lead.inCRM) { lead.inCRM = true; lead.status = "Belum dihubungi"; n++; }
+      if (lead && !lead.inCRM) { lead.inCRM = true; lead.status = "Belum dihubungi"; changed.push(lead); }
     }
+    const n = changed.length;
     selectedIds.clear();
-    saveState(); render();
+    saveState(); syncLeads(changed); render();
     showNotice(n + " prospek dimasukkan ke CRM.");
   };
   const bulkClear = document.getElementById("bulkClearBtn");
@@ -487,6 +493,7 @@ function setStatus(lead, status) {
   lead.inCRM = true;
   lead.status = status;
   saveState();
+  syncLead(lead);
 }
 
 function viewCRM() {
@@ -664,7 +671,7 @@ function bindTemplate() {
       if (!t) return;
       t.nama = document.getElementById("tpl-nama-" + t.id).value.trim() || t.nama;
       t.isi = document.getElementById("tpl-isi-" + t.id).value;
-      saveState(); render();
+      saveState(); syncTemplate(t); render();
       showNotice('Template "' + t.nama + '" disimpan.');
     };
   });
@@ -804,7 +811,7 @@ function openDetail(id) {
     lead.followupTindakan = document.getElementById("dFollowupTindakan").value.trim();
     lead.nilaiDeal = Number(document.getElementById("dNilaiDeal").value) || 0;
     lead.catatan = document.getElementById("dCatatan").value;
-    saveState();
+    saveState(); syncLead(lead);
     closeDetail();
     render();
     showNotice("Perubahan " + lead.nama + " disimpan.");
@@ -823,7 +830,7 @@ function openDetail(id) {
       tanggal: new Date().toISOString(),
       catatan: 'Pesan WhatsApp template "' + tpl.nama + '" dibuka untuk dikirim.',
     });
-    saveState();
+    saveState(); syncLead(lead);
     openDetail(lead.id);
     render();
     showNotice("WhatsApp dibuka untuk " + lead.nama + "; riwayat tercatat, status: " + lead.status + ".");
@@ -833,6 +840,342 @@ function openDetail(id) {
 function closeDetail() {
   document.getElementById("modalBackdrop").hidden = true;
   detailLeadId = null;
+}
+
+
+/* ---------- Supabase: auth + sinkronisasi database ----------
+   Mode lokal (belum login / CDN gagal dimuat): aplikasi berjalan persis
+   seperti sebelumnya dengan localStorage. Setelah login, leads dan
+   templates dimuat dari database dan setiap perubahan di-upsert. */
+let sbClient = null;
+let sbUser = null;
+let sbLoadedFor = null;      // user id yang datanya sudah dimuat
+let localSnapshot = null;    // state lokal sebelum data database dimuat
+let syncStatusText = "";
+let syncStatusError = false;
+
+function leadToDb(lead, ownerId) {
+  return {
+    owner_id: ownerId,
+    client_id: String(lead.id),
+    skor: Number(lead.skor) || 0,
+    tier: lead.tier || "",
+    wilayah: lead.wilayah || "",
+    kota: lead.kota || "",
+    nama: lead.nama || "",
+    kategori: lead.kategori || "",
+    alamat: lead.alamat || "",
+    telepon: lead.telepon || "",
+    telepon_normalized: normalizePhone(lead.telepon),
+    link_wa: lead.linkWA || "",
+    status_website: lead.statusWebsite || "",
+    jam_operasional: lead.jamOperasional || "",
+    muncul_di_pencarian: String(lead.munculDiPencarian == null ? "" : lead.munculDiPencarian),
+    listing_telepon_sama: String(lead.listingTeleponSama == null ? "" : lead.listingTeleponSama),
+    alasan_skor: lead.alasanSkor || "",
+    maps: lead.maps || "",
+    latitude: String(lead.latitude == null ? "" : lead.latitude),
+    longitude: String(lead.longitude == null ? "" : lead.longitude),
+    place_id: lead.placeId || "",
+    in_crm: !!lead.inCRM,
+    status: lead.status || "Belum dihubungi",
+    catatan: lead.catatan || "",
+    followup_tanggal: lead.followupTanggal ? lead.followupTanggal : null,
+    followup_tindakan: lead.followupTindakan || "",
+    followup_selesai: !!lead.followupSelesai,
+    preferensi: lead.preferensi || "Boleh dihubungi",
+    nilai_deal: Number(lead.nilaiDeal) || 0,
+    riwayat: Array.isArray(lead.riwayat) ? lead.riwayat : [],
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function dbToLead(row) {
+  return {
+    id: row.client_id,
+    skor: Number(row.skor) || 0,
+    tier: row.tier || "",
+    wilayah: row.wilayah || "",
+    kota: row.kota || "",
+    nama: row.nama || "",
+    kategori: row.kategori || "",
+    alamat: row.alamat || "",
+    telepon: row.telepon || "",
+    linkWA: row.link_wa || "",
+    statusWebsite: row.status_website || "",
+    jamOperasional: row.jam_operasional || "",
+    munculDiPencarian: row.muncul_di_pencarian || "",
+    listingTeleponSama: row.listing_telepon_sama || "",
+    alasanSkor: row.alasan_skor || "",
+    maps: row.maps || "",
+    latitude: row.latitude || "",
+    longitude: row.longitude || "",
+    placeId: row.place_id || "",
+    inCRM: !!row.in_crm,
+    status: row.status || "Belum dihubungi",
+    catatan: row.catatan || "",
+    followupTanggal: row.followup_tanggal || "",
+    followupTindakan: row.followup_tindakan || "",
+    followupSelesai: !!row.followup_selesai,
+    preferensi: row.preferensi || "Boleh dihubungi",
+    nilaiDeal: Number(row.nilai_deal) || 0,
+    riwayat: Array.isArray(row.riwayat) ? row.riwayat : [],
+  };
+}
+
+function templateToDb(tpl, ownerId) {
+  return {
+    owner_id: ownerId,
+    slug: String(tpl.id),
+    nama: tpl.nama || "",
+    isi: tpl.isi || "",
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function dbToTemplate(row) {
+  return { id: row.slug, nama: row.nama || "", isi: row.isi || "" };
+}
+
+/* Buang duplikat berdasarkan nomor ternormalisasi (yang pertama menang),
+   agar unggahan awal tidak menabrak unique index telepon per pemilik. */
+function dedupeLeadsByPhone(leads) {
+  const seen = new Set();
+  const out = [];
+  for (const lead of leads) {
+    const key = normalizePhone(lead.telepon);
+    if (key) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    out.push(lead);
+  }
+  return out;
+}
+
+function setSyncStatus(text, isError) {
+  syncStatusText = text;
+  syncStatusError = !!isError;
+  if (typeof document === "undefined") return;
+  const el = document.getElementById("syncStatus");
+  if (el) {
+    el.textContent = text;
+    el.className = "sync-status" + (isError ? " error" : "");
+  }
+}
+
+function syncError(action, error) {
+  const msg = (error && error.message) || String(error || "kesalahan tidak dikenal");
+  setSyncStatus("Database: gagal sinkron", true);
+  showNotice("Gagal sinkron ke database (" + action + "): " + msg +
+    ". Perubahan tersimpan lokal, coba lagi setelah koneksi pulih.", true);
+}
+
+/* Upsert batch leads (chunk 500). Mengembalikan true bila sukses / mode lokal. */
+async function syncLeads(leads) {
+  if (!sbClient || !sbUser || !leads || !leads.length) return true;
+  try {
+    setSyncStatus("Database: menyinkronkan…");
+    const rows = leads.map((l) => leadToDb(l, sbUser.id));
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await sbClient.from("leads")
+        .upsert(rows.slice(i, i + 500), { onConflict: "owner_id,client_id" });
+      if (error) throw error;
+    }
+    setSyncStatus("Database: terhubung");
+    return true;
+  } catch (e) {
+    syncError("menyimpan lead", e);
+    return false;
+  }
+}
+
+function syncLead(lead) { return syncLeads(lead ? [lead] : []); }
+
+async function syncTemplates(templates) {
+  if (!sbClient || !sbUser || !templates || !templates.length) return true;
+  try {
+    const rows = templates.map((t) => templateToDb(t, sbUser.id));
+    const { error } = await sbClient.from("templates")
+      .upsert(rows, { onConflict: "owner_id,slug" });
+    if (error) throw error;
+    setSyncStatus("Database: terhubung");
+    return true;
+  } catch (e) {
+    syncError("menyimpan template", e);
+    return false;
+  }
+}
+
+function syncTemplate(tpl) { return syncTemplates(tpl ? [tpl] : []); }
+
+async function deleteRemoteLeads() {
+  if (!sbClient || !sbUser) return true;
+  try {
+    setSyncStatus("Database: menyinkronkan…");
+    const { error } = await sbClient.from("leads").delete().eq("owner_id", sbUser.id);
+    if (error) throw error;
+    setSyncStatus("Database: terhubung");
+    return true;
+  } catch (e) {
+    syncError("mengosongkan data", e);
+    return false;
+  }
+}
+
+/* Ambil semua baris tabel milik pengguna, 1000 per halaman. */
+async function fetchAllRows(table) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sbClient.from(table)
+      .select("*").order("created_at", { ascending: true })
+      .range(from, from + 999);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return rows;
+}
+
+async function loadRemoteData() {
+  setSyncStatus("Database: memuat data…");
+  try {
+    const [leadRows, tplRows] = await Promise.all([
+      fetchAllRows("leads"), fetchAllRows("templates"),
+    ]);
+    if (leadRows.length) {
+      /* Database berisi data: jadikan sumber utama. */
+      state.leads = leadRows.map(dbToLead);
+      selectedIds.clear();
+      prospekPage = 1;
+    } else if (state.leads.length) {
+      /* Database kosong, ada data lokal: unggah otomatis (dedupe telepon). */
+      const upload = dedupeLeadsByPhone(state.leads);
+      const skipped = state.leads.length - upload.length;
+      state.leads = upload;
+      if (await syncLeads(upload)) {
+        showNotice(upload.length + " lead lokal diunggah ke database akun Anda." +
+          (skipped ? " " + skipped + " duplikat nomor dilewati." : ""));
+      }
+    }
+    if (tplRows.length) {
+      state.templates = tplRows.map(dbToTemplate);
+    } else {
+      await syncTemplates(state.templates);
+    }
+    saveState();
+    setSyncStatus("Database: terhubung");
+    render();
+  } catch (e) {
+    syncError("memuat data", e);
+  }
+}
+
+function renderAccountPanel() {
+  const panel = document.getElementById("accountPanel");
+  if (!panel) return;
+  const note = document.getElementById("storageNote");
+  if (!sbClient) {
+    panel.innerHTML = "<h2>Akun &amp; Database</h2>" +
+      '<p class="account-note">Database tidak tersedia (library Supabase gagal dimuat). Aplikasi berjalan dalam mode lokal.</p>';
+    return;
+  }
+  if (sbUser) {
+    panel.innerHTML = "<h2>Akun &amp; Database</h2>" +
+      '<p class="account-email">' + esc(sbUser.email || "") + "</p>" +
+      '<p class="sync-status' + (syncStatusError ? " error" : "") + '" id="syncStatus">' +
+        esc(syncStatusText || "Database: terhubung") + "</p>" +
+      '<div class="account-actions"><button class="btn btn-sm" id="signOutBtn" type="button">Keluar</button></div>';
+    if (note) note.textContent = "Data tersinkron ke database Supabase akun Anda; salinan cache tetap ada di browser ini.";
+    document.getElementById("signOutBtn").onclick = async () => {
+      const { error } = await sbClient.auth.signOut();
+      if (error) showNotice("Gagal keluar: " + error.message, true);
+    };
+    return;
+  }
+  panel.innerHTML = "<h2>Akun &amp; Database</h2>" +
+    '<form id="authForm">' +
+    '<label for="authEmail">Email</label>' +
+    '<input id="authEmail" type="email" autocomplete="email" required placeholder="nama@email.com">' +
+    '<label for="authPassword">Password</label>' +
+    '<input id="authPassword" type="password" autocomplete="current-password" required minlength="6" placeholder="Minimal 6 karakter">' +
+    '<div class="account-actions">' +
+    '<button class="btn btn-sm btn-primary" id="signInBtn" type="submit">Masuk</button>' +
+    '<button class="btn btn-sm" id="signUpBtn" type="button">Daftar</button>' +
+    "</div></form>" +
+    '<p class="account-note" style="margin-top:.55rem">Belum masuk = mode lokal di browser ini. Masuk untuk menyimpan data ke database dan mengaksesnya dari perangkat lain.</p>';
+  if (note) note.textContent = "Mode lokal: data tersimpan di browser ini (localStorage). Masuk akun untuk menyimpan ke database Supabase.";
+  const creds = () => ({
+    email: document.getElementById("authEmail").value.trim(),
+    password: document.getElementById("authPassword").value,
+  });
+  document.getElementById("authForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const { email, password } = creds();
+    const { error } = await sbClient.auth.signInWithPassword({ email, password });
+    if (error) showNotice("Gagal masuk: " + error.message, true);
+    else showNotice("Berhasil masuk sebagai " + email + ".");
+  };
+  document.getElementById("signUpBtn").onclick = async () => {
+    const { email, password } = creds();
+    if (!email || password.length < 6) {
+      showNotice("Isi email dan password minimal 6 karakter untuk daftar.", true);
+      return;
+    }
+    const { data, error } = await sbClient.auth.signUp({ email, password });
+    if (error) showNotice("Gagal daftar: " + error.message, true);
+    else if (!data.session) showNotice("Pendaftaran diterima. Cek email Anda untuk konfirmasi, lalu masuk.");
+    else showNotice("Akun dibuat dan Anda sudah masuk sebagai " + email + ".");
+  };
+}
+
+function handleSession(user) {
+  sbUser = user || null;
+  if (!sbUser) {
+    sbLoadedFor = null;
+    if (localSnapshot) {
+      state = localSnapshot;
+      localSnapshot = null;
+      selectedIds.clear();
+      prospekPage = 1;
+      saveState();
+      render();
+    }
+    setSyncStatus("");
+    renderAccountPanel();
+    return;
+  }
+  renderAccountPanel();
+  if (sbLoadedFor === sbUser.id) return;
+  sbLoadedFor = sbUser.id;
+  if (!localSnapshot) localSnapshot = JSON.parse(JSON.stringify(state));
+  loadRemoteData();
+}
+
+function initSupabase() {
+  const cfg = typeof window !== "undefined" ? window.RAZOPROSPEK_SUPABASE : null;
+  if (!cfg || !cfg.url || !cfg.publishableKey ||
+      typeof window === "undefined" || !window.supabase ||
+      typeof window.supabase.createClient !== "function") {
+    sbClient = null;
+    renderAccountPanel();
+    return;
+  }
+  try {
+    sbClient = window.supabase.createClient(cfg.url, cfg.publishableKey);
+  } catch (e) {
+    sbClient = null;
+    renderAccountPanel();
+    showNotice("Database tidak tersedia: " + e.message + ". Mode lokal tetap berjalan.", true);
+    return;
+  }
+  renderAccountPanel();
+  sbClient.auth.getSession()
+    .then(({ data }) => handleSession(data && data.session ? data.session.user : null))
+    .catch((e) => showNotice("Gagal memeriksa sesi login: " + e.message, true));
+  sbClient.auth.onAuthStateChange((_event, session) => {
+    handleSession(session ? session.user : null);
+  });
 }
 
 /* ---------- Render & navigasi ---------- */
@@ -878,6 +1221,7 @@ function init() {
     file.text().then((text) => {
       try {
         const r = importCSVText(text);
+        syncLeads(r.leads);
         prospekPage = 1;
         render();
         showNotice("Import selesai: " + r.ditambah + " lead ditambah, " +
@@ -891,6 +1235,7 @@ function init() {
   document.getElementById("loadSampleBtn").onclick = () => {
     try {
       const r = importCSVText(SAMPLE_CSV);
+      syncLeads(r.leads);
       render();
       showNotice(r.ditambah
         ? r.ditambah + " lead contoh fiktif dimuat. Ganti dengan Import CSV data asli Anda."
@@ -900,9 +1245,11 @@ function init() {
     }
   };
 
-  document.getElementById("clearDataBtn").onclick = () => {
-    if (!state.leads.length) { showNotice("Data sudah kosong."); return; }
-    if (!confirm("Kosongkan semua data lead, CRM, catatan, dan riwayat di browser ini? Template tetap disimpan. Tindakan ini tidak bisa dibatalkan.")) return;
+  document.getElementById("clearDataBtn").onclick = async () => {
+    if (!state.leads.length && !sbUser) { showNotice("Data sudah kosong."); return; }
+    const where = sbUser ? "di database akun Anda dan browser ini" : "di browser ini";
+    if (!confirm("Kosongkan semua data lead, CRM, catatan, dan riwayat " + where + "? Template tetap disimpan. Tindakan ini tidak bisa dibatalkan.")) return;
+    if (sbUser && !(await deleteRemoteLeads())) return; // error sudah ditampilkan
     state.leads = [];
     selectedIds.clear();
     prospekPage = 1;
@@ -927,16 +1274,17 @@ function init() {
     else if (btn.dataset.action === "to-crm") {
       lead.inCRM = true;
       lead.status = "Belum dihubungi";
-      saveState(); render();
+      saveState(); syncLead(lead); render();
       showNotice(lead.nama + " dimasukkan ke CRM.");
     } else if (btn.dataset.action === "done-followup") {
       lead.followupSelesai = true;
-      saveState(); render();
+      saveState(); syncLead(lead); render();
       showNotice("Follow-up " + lead.nama + " ditandai selesai.");
     }
   });
 
   render();
+  initSupabase();
 }
 
 if (typeof document !== "undefined") {
@@ -946,5 +1294,5 @@ if (typeof document !== "undefined") {
 
 /* Ekspor fungsi murni untuk pengujian Node (tidak berpengaruh di browser). */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { parseCSV, toCSV, csvEscape, normalizePhone, waNumber, fillTemplate, SAMPLE_CSV, CSV_HEADERS };
+  module.exports = { parseCSV, toCSV, csvEscape, normalizePhone, waNumber, fillTemplate, leadToDb, dbToLead, templateToDb, dbToTemplate, dedupeLeadsByPhone, SAMPLE_CSV, CSV_HEADERS };
 }

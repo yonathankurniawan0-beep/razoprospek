@@ -138,3 +138,14 @@ code{background:#f1f5f9;padding:.08rem .35rem;border-radius:6px;font-size:.86em}
   .bar-row{grid-template-columns:110px 1fr 56px}
 }
 @media (max-width:520px){.filters{grid-template-columns:1fr}.topbar{padding:.8rem 1rem}}
+
+/* Panel akun Supabase */
+.account-panel{padding:.9rem;border:1px solid var(--line);border-radius:12px;background:var(--teal-bg)}
+.account-panel h2{font-size:.85rem;margin:0 0 .6rem;color:var(--teal-dark)}
+.account-panel label{font-size:.78rem}
+.account-panel input{margin:.2rem 0 .55rem;padding:.45rem .55rem}
+.account-actions{display:flex;gap:.45rem;flex-wrap:wrap}
+.account-email{font-weight:700;word-break:break-all;margin:0 0 .35rem}
+.sync-status{color:var(--green);font-size:.8rem;font-weight:600;margin:.35rem 0 .6rem}
+.sync-status.error{color:var(--red)}
+.account-note{color:var(--muted);font-size:.8rem;margin:0}
