@@ -101,6 +101,7 @@ td .sub{color:var(--muted);font-size:.82rem}
 .kempty{color:var(--muted);font-size:.85rem;text-align:center;padding:1rem .4rem}
 
 /* Modal */
+[hidden]{display:none!important}
 .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:50;display:grid;place-items:center;padding:1rem}
 .modal{background:#fff;border-radius:16px;max-width:860px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.25)}
 .modal-head{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.3rem;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}

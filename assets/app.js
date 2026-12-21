@@ -272,6 +272,10 @@ function websitePill(lead) {
   return '<span class="pill' + (noWeb ? " no-web" : "") + '">' +
     esc(lead.statusWebsite || "Status website tidak diketahui") + "</span>";
 }
+function waLink(lead) {
+  if (lead.preferensi === "Jangan dihubungi") return '<span class="hint">Jangan dihubungi</span>';
+  return '<a class="btn btn-sm" href="https://wa.me/' + waNumber(lead.telepon) + '" target="_blank" rel="noopener">WhatsApp</a>';
+}
 function statusPill(lead) {
   if (!lead.inCRM) return '<span class="hint">Belum masuk CRM</span>';
   return '<span class="pill status">' + esc(lead.status) + "</span>";
@@ -378,7 +382,7 @@ function viewProspek() {
       <td>${statusPill(l)}<div class="sub">${esc(l.alasanSkor)}</div></td>
       <td><div class="row-actions">
         ${l.maps ? `<a class="btn btn-sm" href="${esc(l.maps)}" target="_blank" rel="noopener">Buka Maps</a>` : ""}
-        <a class="btn btn-sm" href="https://wa.me/${waNumber(l.telepon)}" target="_blank" rel="noopener">WhatsApp</a>
+        ${waLink(l)}
         <button class="btn btn-sm" data-action="detail" data-id="${l.id}">Detail</button>
         ${l.inCRM ? "" : `<button class="btn btn-sm btn-primary" data-action="to-crm" data-id="${l.id}">+ CRM</button>`}
       </div></td>
@@ -410,7 +414,7 @@ function viewProspek() {
     <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></div>` : ""}
   <div class="table-wrap"><table>
     <thead><tr>
-      <th><input type="checkbox" id="checkAll" aria-label="Pilih semua di halaman ini" style="width:auto"></th>
+      <th><input type="checkbox" id="checkAll" aria-label="Pilih semua di halaman ini" style="width:auto" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
       <th>Skor</th><th>Usaha</th><th>Telepon / Website</th><th>Status / Alasan Skor</th><th>Aksi</th>
     </tr></thead>
     <tbody>${rows || '<tr><td colspan="6" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
@@ -513,7 +517,7 @@ function crmPipeline(crm) {
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
         </select>
         <button class="btn btn-sm" data-action="detail" data-id="${l.id}">Detail</button>
-        <a class="btn btn-sm" href="https://wa.me/${waNumber(l.telepon)}" target="_blank" rel="noopener">WhatsApp</a>
+        ${waLink(l)}
       </article>`).join("");
     return `<section class="kcol" data-drop-status="${esc(status)}">
       <h3>${esc(status)} <span>${items.length}</span></h3>
@@ -557,7 +561,7 @@ function crmList(crm) {
       <td>${esc(l.catatan || "-")}</td>
       <td><div class="row-actions">
         <button class="btn btn-sm" data-action="detail" data-id="${l.id}">Detail</button>
-        <a class="btn btn-sm" href="https://wa.me/${waNumber(l.telepon)}" target="_blank" rel="noopener">WhatsApp</a>
+        ${waLink(l)}
       </div></td></tr>`).join("") ||
       '<tr><td colspan="5" class="empty">Tidak ada prospek yang cocok.</td></tr>'}
     </tbody></table></div>`;
@@ -632,9 +636,9 @@ function viewAktivitas() {
 /* ---------- Template ---------- */
 function fillTemplate(text, lead) {
   return String(text || "")
-    .replace(/\{\{\s*nama_bisnis\s*\}\}/g, lead ? lead.nama : "{{nama_bisnis}}")
-    .replace(/\{\{\s*kota\s*\}\}/g, lead ? lead.kota : "{{kota}}")
-    .replace(/\{\{\s*kategori\s*\}\}/g, lead ? lead.kategori : "{{kategori}}");
+    .replace(/\{\{\s*nama_bisnis\s*\}\}/g, () => lead ? lead.nama : "{{nama_bisnis}}")
+    .replace(/\{\{\s*kota\s*\}\}/g, () => lead ? lead.kota : "{{kota}}")
+    .replace(/\{\{\s*kategori\s*\}\}/g, () => lead ? lead.kategori : "{{kategori}}");
 }
 
 function viewTemplate() {
@@ -767,7 +771,7 @@ function openDetail(id) {
     <div class="wa-preview" id="dWaPreview"></div>
     <div class="modal-actions">
       <button class="btn btn-primary" id="dSendWa" type="button">Kirim via WhatsApp</button>
-      <span class="hint">Membuka WhatsApp dengan pesan terisi. Setelah terkirim, riwayat tercatat dan status menjadi Dihubungi.</span>
+      <span class="hint">Membuka WhatsApp dengan pesan terisi; riwayat langsung tercatat dan status menjadi Dihubungi, jadi pastikan pesan benar-benar kamu kirim di WhatsApp.</span>
     </div>`}
 
     <h3 class="section-title">Riwayat Kontak</h3>
@@ -866,6 +870,7 @@ function init() {
   document.getElementById("menuBtn").onclick = () =>
     document.getElementById("sidebar").classList.toggle("open");
 
+  document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
   document.getElementById("importFile").addEventListener("change", (e) => {
     const file = e.target.files[0];
     e.target.value = "";
