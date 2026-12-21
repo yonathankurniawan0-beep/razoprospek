@@ -1,0 +1,8 @@
+# Data lead asli tidak boleh masuk repo (privasi nomor telepon)
+data/*.csv
+!data/contoh-lead.csv
+
+# File lokal / sistem
+.DS_Store
+*.log
+.env
