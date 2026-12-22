@@ -974,8 +974,8 @@ body.sidebar-collapsed .sidebar{display:none}
 /* Tab CRM ala referensi + popup Broadcast WhatsApp (2026-12-22) */
 .crm-back{background:none;border:0;padding:.2rem 0;margin-bottom:1.1rem;color:var(--teal-dark);font-weight:650;font-size:.93rem}
 .crm-back:hover{text-decoration:underline}
-.crm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.2rem;flex-wrap:wrap;margin-bottom:1.2rem}
-.crm-head-text{min-width:0}
+.crm-head{display:flex;align-items:center;justify-content:space-between;gap:1.2rem;flex-wrap:wrap;margin-bottom:1.1rem}
+.crm-head .crm-back{margin-bottom:0}
 .crm-title{margin:0;font-size:1.9rem;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere}
 .crm-subtitle{margin:.45rem 0 0;color:var(--muted);font-size:.95rem}
 .crm-broadcast-btn{padding:.75rem 1.4rem;border-radius:11px;font-size:.98rem;flex:none}

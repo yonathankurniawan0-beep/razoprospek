@@ -388,13 +388,8 @@ function viewCRM() {
   const meta = crmProjectMeta(crmFilter.projectId);
   const crm = meta.crm;
   const header = `
-    <button type="button" class="crm-back" id="crmBackBtn">← Semua proyek CRM</button>
     <div class="crm-head">
-      <div class="crm-head-text">
-        <p class="page-eyebrow">CRM Proyek</p>
-        <h2 class="crm-title">${esc(meta.nama)}</h2>
-        <p class="crm-subtitle">${esc(meta.subtitle)}</p>
-      </div>
+      <button type="button" class="crm-back" id="crmBackBtn">← Semua proyek CRM</button>
       <button type="button" class="btn btn-primary crm-broadcast-btn" id="crmBroadcastBtn">Broadcast WhatsApp</button>
     </div>
     <div class="crm-mode-toggle" role="tablist" aria-label="Mode tampilan CRM">
