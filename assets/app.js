@@ -405,8 +405,7 @@ function crmPipeline(crm) {
       ${cards || '<p class="kempty">Belum ada prospek di tahap ini.</p>'}
     </section>`;
   }).join("");
-  return `<p class="hint">Seret kartu untuk memindah tahap, atau gunakan dropdown di kartu.</p>
-    <div class="kanban" style="--kcols:${STATUSES.length}">${cols}</div>`;
+  return `<div class="kanban" style="--kcols:${STATUSES.length}">${cols}</div>`;
 }
 
 /* ---------- Edit funnel CRM ----------
