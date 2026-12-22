@@ -30,6 +30,12 @@
   /* Tab terakhir di aplikasi (disimpan app.js) agar setelah login
      pengguna kembali ke halaman yang terakhir ditempati. */
   function appUrl() {
+    /* Tujuan setelah login dari gerbang aplikasi (app.html?next=...):
+       hanya terima app.html + hash tab/detail yang aman. */
+    try {
+      var next = new URLSearchParams(window.location.search).get("next") || "";
+      if (/^app\.html(#[a-z0-9][a-z0-9/_-]*)?$/i.test(next)) return next;
+    } catch (e) {}
     try {
       var saved = JSON.parse(localStorage.getItem("toolsProspekWebsite.ui.v1") || "null");
       var views = ["dashboard", "proyek", "prospek", "crm", "aktivitas", "template", "laporan"];
@@ -159,7 +165,7 @@
       client = null;
       showNotice(
         "Layanan login tidak tersedia (library Supabase gagal dimuat, mungkin koneksi internet bermasalah). " +
-        "Anda tetap bisa mencoba aplikasi tanpa akun dalam mode lokal.",
+        "Periksa koneksi internet Anda, lalu muat ulang halaman ini.",
         true
       );
       els.submitBtn.disabled = true;
@@ -171,7 +177,7 @@
       client = window.supabase.createClient(cfg.url, cfg.publishableKey);
     } catch (e) {
       client = null;
-      showNotice("Layanan login tidak tersedia: " + e.message + ". Anda tetap bisa mencoba aplikasi tanpa akun.", true);
+      showNotice("Layanan login tidak tersedia: " + e.message + ". Coba muat ulang halaman.", true);
       els.submitBtn.disabled = true;
       els.googleBtn.disabled = true;
       return false;
@@ -198,7 +204,7 @@
     e.preventDefault();
     if (busy) return;
     if (!client) {
-      showNotice("Layanan login tidak tersedia. Coba muat ulang halaman, atau gunakan aplikasi tanpa akun.", true);
+      showNotice("Layanan login tidak tersedia. Coba muat ulang halaman.", true);
       return;
     }
     var email = els.email.value.trim();
@@ -246,7 +252,7 @@
   els.googleBtn.addEventListener("click", function () {
     if (busy) return;
     if (!client) {
-      showNotice("Layanan login tidak tersedia. Coba muat ulang halaman, atau gunakan aplikasi tanpa akun.", true);
+      showNotice("Layanan login tidak tersedia. Coba muat ulang halaman.", true);
       return;
     }
     hideNotice();

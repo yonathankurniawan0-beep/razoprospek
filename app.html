@@ -11,6 +11,18 @@
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
+<div class="auth-gate" id="authGate" role="status" aria-live="polite">
+  <div class="auth-gate-card">
+    <img class="brand-mark auth-gate-mark" src="assets/icon.svg" alt="" aria-hidden="true" width="52" height="52">
+    <div class="auth-spinner" id="authGateSpinner" aria-hidden="true"></div>
+    <p class="auth-gate-title" id="authGateText">Memeriksa sesi login…</p>
+    <p class="auth-gate-sub" id="authGateSub">Sebentar, kami memastikan akun Anda.</p>
+    <div class="auth-gate-actions" id="authGateActions" hidden>
+      <a class="btn btn-primary" href="login.html">Masuk</a>
+      <button class="btn" id="authGateReload" type="button">Muat ulang</button>
+    </div>
+  </div>
+</div>
 <div class="layout">
   <button class="sidebar-scrim" id="sidebarScrim" type="button" aria-label="Tutup menu" hidden></button>
   <aside class="sidebar" id="sidebar">
@@ -32,10 +44,6 @@
       <button type="button" data-view="template"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9A1.5 1.5 0 0 1 18.5 16H9l-5 4z"/></svg><span class="nav-text">Template</span></button>
     </nav>
     <div class="sidebar-bottom">
-      <div class="sidebar-foot" id="sidebarFoot">
-        <p><a href="index.html">← Halaman awal</a></p>
-        <p id="storageNote">Mode lokal: data hanya tersimpan di browser ini dan tidak masuk database. Masuk akun agar semua data tersimpan di database Supabase.</p>
-      </div>
       <div class="account-panel" id="accountPanel"></div>
     </div>
   </aside>

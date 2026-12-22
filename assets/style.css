@@ -1746,3 +1746,24 @@ body.sidebar-collapsed .sidebar{display:none}
   border-color:rgba(255,255,255,.65)}
 .landing-home .cta-band .cta-actions .btn:not(.btn-primary):hover{background:rgba(255,255,255,.12);
   border-color:#fff;color:#fff}
+
+/* Gerbang login (mode lokal dihapus 2026-12-22): overlay penuh selama
+   sesi diperiksa / data akun dimuat, agar dashboard kosong tidak
+   sempat terlihat. Hilang (hidden) begitu aplikasi siap. */
+.auth-gate{position:fixed;inset:0;z-index:200;display:grid;place-items:center;
+  padding:1.25rem;background:radial-gradient(900px 520px at 50% -10%,#ccfbf1 0%,var(--bg) 62%)}
+.auth-gate[hidden]{display:none}
+.auth-gate-card{display:grid;justify-items:center;gap:.55rem;text-align:center;
+  background:#fff;border:1px solid var(--line);border-radius:20px;
+  padding:2.2rem 2.4rem;box-shadow:var(--shadow);max-width:400px;width:100%}
+.auth-gate-mark{width:52px;height:52px;border-radius:15px}
+.auth-spinner{width:30px;height:30px;border-radius:50%;margin-top:.4rem;
+  border:3px solid var(--teal-soft);border-top-color:var(--teal);
+  animation:auth-spin .8s linear infinite}
+.auth-spinner[hidden]{display:none}
+@keyframes auth-spin{to{transform:rotate(360deg)}}
+.auth-gate-title{margin:.35rem 0 0;font-size:1.08rem;font-weight:750;color:var(--ink)}
+.auth-gate-sub{margin:0;color:var(--muted);font-size:.9rem;line-height:1.55}
+.auth-gate-actions{display:flex;gap:.6rem;margin-top:.7rem;flex-wrap:wrap;justify-content:center}
+.auth-gate-actions[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.auth-spinner{animation:none}}

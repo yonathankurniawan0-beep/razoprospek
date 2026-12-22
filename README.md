@@ -5,21 +5,25 @@ saring prospek, masukkan ke CRM, kirim WhatsApp satu-satu dengan template,
 jadwalkan follow-up, dan pantau funnel penjualan sampai closing.
 
 Dibuat dengan HTML + CSS + JavaScript vanilla, **tanpa build step**.
-Tanpa login, data tersimpan lokal di `localStorage` browser Anda. Setelah
-masuk akun, data tersinkron ke database **Supabase** (lihat bagian
-"Database Supabase" di bawah).
+Aplikasi **wajib login** (tidak ada mode lokal): tanpa sesi, `app.html`
+mengalihkan ke `login.html`. Setelah masuk akun, data tersinkron ke
+database **Supabase** (lihat bagian "Database Supabase" di bawah);
+`localStorage` browser hanya cache tampilan akun + antrean sinkron.
 
 ## Struktur halaman
 
 - `index.html` — **landing page**: penjelasan produk, fitur, cara kerja,
-  dan tombol Masuk / Daftar / Coba tanpa akun.
+  dan tombol Masuk / Daftar.
 - `login.html` — **halaman login**: masuk atau daftar akun Supabase
   (`login.html#daftar` langsung membuka mode daftar). Setelah berhasil,
   Anda diarahkan ke aplikasi. Bila sesi masih aktif, halaman ini
   menampilkan status akun dan tombol lanjut ke aplikasi.
 - `app.html` — **aplikasi** RazoProspek (dashboard, proyek, prospek, CRM,
-  aktivitas, template, laporan) dengan panel akun di sidebar. Sesi login
-  dari `login.html` terbaca di sini, dan sebaliknya.
+  aktivitas, template, laporan) dengan panel akun di sidebar. Wajib
+  login: tanpa sesi aktif, halaman ini menampilkan gerbang
+  "Memeriksa sesi login…" lalu mengalihkan ke `login.html` (tab yang
+  dibuka dipertahankan). Sesi login dari `login.html` terbaca di sini,
+  dan sebaliknya.
 
 ## Cara menjalankan
 
@@ -52,7 +56,7 @@ Pilih salah satu:
    "No HP", "WhatsApp", "Situs", "Link Maps"), tidak peka huruf besar/kecil,
    dan pemisah koma/titik koma/tab terdeteksi otomatis. Format lama seperti
    `data/contoh-lead.csv` tetap diterima.
-2. Buka aplikasi (`app.html`, atau tombol **Coba tanpa akun** di landing page), klik **+ Tambah prospek** di tab Prospek.
+2. Masuk akun lalu buka aplikasi (`app.html`), klik **+ Tambah prospek** di tab Prospek.
    Muncul panduan format + preview template dan pilihan **proyek tujuan**:
    tanpa proyek, proyek yang sudah ada, atau buat proyek baru langsung dari
    modal import. Lalu pilih file tersebut.
@@ -64,11 +68,11 @@ Pilih salah satu:
 5. Kolom CSV opsional `Rating` dan `Jumlah Ulasan` dikenali bila ada; opsi
    urutan rating/ulasan di menu Prospek hanya muncul bila datanya tersedia.
 
-Tanpa login, data hasil import hanya hidup di browser yang Anda pakai.
-Gunakan **Export CSV Hasil Filter** di menu Prospek untuk cadangan/berbagi
+Data hasil import tersimpan di database akun Anda. Gunakan
+**Export CSV Hasil Filter** di menu Prospek untuk cadangan/berbagi
 hasil saringan.
 
-## Database Supabase (opsional, disarankan)
+## Database Supabase
 
 RazoProspek terhubung ke project Supabase lewat
 `assets/supabase-config.js` (URL project + publishable key; key ini aman di
@@ -76,8 +80,8 @@ frontend karena akses data dibatasi Row Level Security).
 
 1. Klik **Daftar** di landing page (atau buka `login.html#daftar`), isi
    email + password untuk membuat akun (cek email bila diminta konfirmasi),
-   lalu masuk. Saat belum masuk, panel akun di sidebar aplikasi
-   menampilkan tombol **Masuk** ke halaman login (email/password atau Google).
+   lalu masuk — atau masuk dengan Google. Aplikasi tidak bisa dibuka
+   tanpa akun: `app.html` tanpa sesi mengalihkan ke halaman login.
 2. Setelah masuk, **database adalah sumber kebenaran tunggal**: leads,
    proyek, dan template dimuat dari database (menggantikan cache browser,
    tidak digabung balik), dan setiap perubahan (import CSV, buat/edit/hapus
@@ -100,16 +104,17 @@ frontend karena akses data dibatasi Row Level Security).
    agar catatan pembelian, metadata lampiran, dan bucket privat `lampiran`
    tersedia (tanpanya pembelian/lampiran hanya tersimpan lokal dan muncul
    pemberitahuan).
-3. Data mode lokal di browser ini diunggah ke database **sekali saja**,
-   saat pertama kali masuk akun (duplikat nomor telepon dilewati), lalu
-   penyimpanan lokal dibersihkan agar semua data menyatu di database.
-   Login berikutnya selalu memakai isi database apa adanya.
+3. Data lama dari mode lokal di browser ini (versi sebelum mode lokal
+   dihapus) diunggah ke database **sekali saja**, saat pertama kali masuk
+   akun (duplikat nomor telepon dilewati), lalu penyimpanan tanpa pemilik
+   dibersihkan agar semua data menyatu di database. Login berikutnya
+   selalu memakai isi database apa adanya.
 4. Data tersimpan **per akun**: Row Level Security memastikan setiap
    pengguna hanya bisa membaca dan mengubah leads/templates miliknya
    sendiri. Skema tabel ada di `supabase/schema.sql`.
-5. **Belum masuk = mode lokal**: aplikasi tetap bekerja penuh dengan
-   `localStorage` di browser ini, tanpa mengirim data ke mana pun. Klik
-   **Keluar** untuk kembali ke mode lokal.
+5. **Belum masuk = dialihkan ke login**: tidak ada mode lokal. Klik
+   **Keluar** di panel akun untuk mengakhiri sesi; aplikasi langsung
+   kembali ke halaman login.
 
 ### Login dengan Google (perlu diaktifkan sekali)
 
@@ -197,8 +202,7 @@ terhubung; fitur lain tidak terpengaruh.
   menjadi jadwal follow-up), **Riwayat** (kartu Riwayat aktivitas +
   kartu Riwayat pengiriman WhatsApp khusus pengiriman gateway), dan
   **Lampiran prospek** (upload gambar/PDF maks 5 MB per file dan 20 file
-  per prospek ke bucket privat Supabase Storage `lampiran`; mode lokal
-  hanya mencatat nama file, file-nya tidak tersimpan).
+  per prospek ke bucket privat Supabase Storage `lampiran`).
 - **CRM** — langsung membuka list CRM; pemilih proyek, toggle
   Daftar/Pipeline, dan tombol Broadcast WA ada di header.
   Pemilih proyek (Semua proyek / proyek tertentu / Tanpa proyek)

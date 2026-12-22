@@ -1,10 +1,11 @@
 "use strict";
 /* RazoProspek — vanilla JS.
-   Tanpa login: data hanya hidup di localStorage browser (mode lokal),
-   tidak masuk database.
+   Aplikasi wajib login: tanpa sesi, app.html mengalihkan ke login.html.
    Setelah login Supabase: database adalah sumber kebenaran tunggal
    (Row Level Security: tiap pengguna hanya mengakses datanya sendiri);
-   localStorage hanya cache tampilan + antrean sinkron (outbox). */
+   localStorage hanya cache tampilan akun + antrean sinkron (outbox).
+   Data lama dari mode lokal (key tanpa pemilik) hanya dibaca sekali
+   sebagai kandidat migrasi ke akun saat pertama masuk, lalu dibersihkan. */
 
 const STORAGE_KEY = "toolsProspekWebsite.v1";
 const ACCOUNT_STORAGE_PREFIX = "toolsProspekWebsite.account.";
@@ -266,7 +267,7 @@ function readStoredState(ownerId) {
     const parsed = normalizeState(JSON.parse(raw));
     if (String(parsed.ownerId || "") !== String(ownerId || "")) {
       /* Cache lama tanpa penanda pemilik yang ternyata milik akun:
-         pindahkan ke key akunnya, jangan tampilkan sebagai mode lokal. */
+         pindahkan ke key akunnya, jangan tampilkan tanpa login. */
       if (parsed.ownerId) {
         try { localStorage.setItem(storageKeyFor(parsed.ownerId), JSON.stringify(parsed)); } catch (e) {}
       }

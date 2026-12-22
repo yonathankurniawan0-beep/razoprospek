@@ -1917,7 +1917,6 @@ function viewDetailRiwayat(lead) {
 
 function viewDetailLampiran(lead) {
   const attachments = attachmentsForLead(lead.id);
-  const loggedIn = !!(sbClient && sbUser);
   const full = attachments.length >= ATTACHMENT_MAX_PER_LEAD;
   return `<div class="card detail-tab-card">
     <h3 class="detail-card-title">Lampiran prospek</h3>
@@ -1925,7 +1924,7 @@ function viewDetailLampiran(lead) {
       <thead><tr><th>Nama file</th><th>Ukuran</th><th>Tanggal</th><th>Aksi</th></tr></thead>
       <tbody>${attachments.map((a) => `<tr>
         <td><strong>${esc(a.nama)}</strong>
-          ${a.localOnly ? '<div class="sub">File belum terunggah (mode lokal)</div>' : ""}</td>
+          ${a.localOnly ? '<div class="sub">File belum terunggah — unggah ulang file-nya</div>' : ""}</td>
         <td>${esc(fmtFileSize(a.ukuran))}</td>
         <td>${a.dibuatPada ? esc(fmtDate(String(a.dibuatPada).slice(0, 10))) : "—"}</td>
         <td><div class="row-actions">
@@ -1943,7 +1942,6 @@ function viewDetailLampiran(lead) {
         aria-label="Pilih lampiran" ${full ? "disabled" : ""}>
       <p class="hint detail-lampiran-note">Maksimal 5 MB per file dan 20 file per prospek. Lampiran hanya tersedia untuk akun Anda dan tidak otomatis dikirim melalui WhatsApp.</p>
       ${full ? '<p class="hint">Batas 20 file tercapai. Hapus lampiran lama untuk mengunggah yang baru.</p>' : ""}
-      ${loggedIn ? "" : '<p class="hint">Mode lokal: hanya nama file yang dicatat di browser ini — file-nya sendiri tidak tersimpan. Masuk akun agar file benar-benar terunggah.</p>'}
       <button class="btn btn-primary detail-full-btn detail-upload-btn" id="aUpload" type="submit"
         ${detailBusy || full ? "disabled" : ""}>${detailBusy ? "Mengunggah…" : "Unggah lampiran"}</button>
     </form>
@@ -2331,12 +2329,8 @@ function bindDetail() {
     const problem = validateAttachmentFile(file);
     if (problem) { showNotice(problem, true); return; }
     if (!sbClient || !sbUser) {
-      addAttachmentRecord(lead.id, {
-        nama: file.name, ukuran: file.size, tipe: file.type, localOnly: true,
-      });
-      render();
-      showNotice("Lampiran dicatat sebagai metadata lokal saja — file tidak tersimpan. " +
-        "Masuk akun lalu upload ulang agar file benar-benar tersimpan.", true);
+      showNotice("Sesi login tidak ditemukan. Masuk lagi untuk mengunggah lampiran.", true);
+      redirectToLogin();
       return;
     }
     detailBusy = true;
@@ -2448,12 +2442,12 @@ function closeDetail() {
 
 
 /* ---------- Supabase: auth + sinkronisasi database ----------
-   Mode lokal (belum login / CDN gagal dimuat): data hanya di
-   localStorage browser ini, tidak masuk database.
-   Setelah login, DATABASE adalah sumber kebenaran tunggal: saat masuk,
+   Aplikasi WAJIB login (mode lokal dihapus 2026-12-22): tanpa sesi,
+   gerbang login mengalihkan ke login.html dan dashboard tidak pernah
+   dirender. Setelah login, DATABASE adalah sumber kebenaran tunggal: saat masuk,
    leads/proyek/template dimuat dari database dan menggantikan cache
    (cache tidak pernah digabung balik, jadi data yang dihapus di
-   perangkat lain tidak hidup lagi). Data mode lokal diunggah SEKALI
+   perangkat lain tidak hidup lagi). Data lama mode lokal diunggah SEKALI
    saat pertama masuk (penanda migrasi per akun), lalu dibersihkan dari
    penyimpanan lokal. Setiap perubahan ditulis ke database lewat
    antrean persisten (outbox): bila koneksi putus, operasi tetap
@@ -2473,6 +2467,48 @@ let followupsTableMissing = false;  // tabel followups/kolom PIC belum dimigrasi
 let stagesTableMissing = false;     // tabel crm_stages belum dimigrasi
 let migrationNoticeShown = false;
 let sessionGeneration = 0;
+/* Gerbang login: "checking" (periksa sesi) -> "loading" (muat data akun)
+   -> "ready" (aplikasi tampil). "error" bila library/sesi gagal diperiksa,
+   "redirecting" saat mengalihkan ke login.html. Selama belum "ready",
+   render() ditahan agar tidak ada kilasan dashboard kosong. */
+let authGateState = "checking";
+let loadingForUserId = null;
+let redirectingToLogin = false;
+
+function setAuthGate(nextState, title, sub) {
+  authGateState = nextState;
+  if (typeof document === "undefined") return;
+  const gate = document.getElementById("authGate");
+  if (!gate) return;
+  gate.hidden = nextState === "ready";
+  const spinner = document.getElementById("authGateSpinner");
+  if (spinner) spinner.hidden = nextState === "error";
+  const text = document.getElementById("authGateText");
+  if (text && title) text.textContent = title;
+  const subEl = document.getElementById("authGateSub");
+  if (subEl && sub) subEl.textContent = sub;
+  const actions = document.getElementById("authGateActions");
+  if (actions) actions.hidden = nextState !== "error";
+  const reload = document.getElementById("authGateReload");
+  if (reload && !reload.onclick) {
+    reload.onclick = () => { if (typeof window !== "undefined") window.location.reload(); };
+  }
+}
+/* Tujuan login dengan tab/detail yang sedang dibuka dipertahankan. */
+function loginUrlWithNext() {
+  return "login.html?next=" + encodeURIComponent("app.html" + hashForCurrentView());
+}
+function redirectToLogin() {
+  if (redirectingToLogin) return;
+  redirectingToLogin = true;
+  setAuthGate("redirecting", "Mengarahkan ke halaman masuk…",
+    "Aplikasi ini memerlukan akun. Sebentar…");
+  persistUiState();
+  if (typeof window !== "undefined" && window.location &&
+      typeof window.location.replace === "function") {
+    window.location.replace(loginUrlWithNext());
+  }
+}
 
 function migrationNotice() {
   if (migrationNoticeShown) return;
@@ -2833,7 +2869,7 @@ function markMigrated(ownerId) {
 
 /* Masukkan operasi ke antrean lalu proses. Mengembalikan Promise<boolean>:
    true bila operasi ini sudah terkirim ke database, false bila masih
-   mengantre (akan dicoba lagi otomatis). Mode lokal: selalu true. */
+   mengantre (akan dicoba lagi otomatis). Tanpa sesi: tidak ada yang dikirim. */
 function enqueueSync(op) {
   if (!sbClient || !sbUser) return Promise.resolve(true);
   const ownerId = sbUser.id;
@@ -3322,7 +3358,7 @@ async function fetchAllRows(table) {
 }
 
 /* Muat data dari database (sumber kebenaran tunggal saat login).
-   localData = data mode lokal di browser ini; hanya diunggah SEKALI
+   localData = data lama mode lokal di browser ini; hanya diunggah SEKALI
    (migrasi pertama per akun), setelah itu tidak pernah digabung lagi. */
 async function loadRemoteData(generation, localData) {
   const ownerId = sbUser && sbUser.id;
@@ -3393,7 +3429,7 @@ async function loadRemoteData(generation, localData) {
     const remotePurchases = purchaseRows ? purchaseRows.map(dbToPurchase) : null;
     const remoteFollowups = followupRows ? followupRows.map(dbToFollowup) : null;
     const remoteAttachments = attachmentRows ? attachmentRows.map(dbToAttachment) : null;
-    /* Lampiran metadata-saja (mode lokal, file belum terunggah) tidak ada
+    /* Lampiran metadata-saja lama (file belum terunggah) tidak ada
        di database; pertahankan catatannya di cache akun agar tidak hilang
        diam-diam saat login. */
     const preservedLocalAttachments = [
@@ -3501,15 +3537,15 @@ async function loadRemoteData(generation, localData) {
       if (!stillCurrent()) return false;
       if (results.every(Boolean)) {
         markMigrated(ownerId);
-        /* Data lokal sudah menyatu di database: bersihkan penyimpanan
-           mode lokal agar tidak ada salinan kedua yang membingungkan. */
+        /* Data lama sudah menyatu di database: bersihkan penyimpanan
+           tanpa pemilik agar tidak ada salinan kedua yang membingungkan. */
         const emptyLocal = defaultState();
         saveState(emptyLocal);
         if (localSnapshot && !localSnapshot.ownerId) localSnapshot = emptyLocal;
         const total = uploadLeads.length + uploadProjects.length +
           uploadPurchases.length + uploadFollowups.length;
         if (total) {
-          showNotice(total + " data lokal diunggah ke database akun Anda. " +
+          showNotice(total + " data lama di browser ini diunggah ke database akun Anda. " +
             "Mulai sekarang semua data tersimpan di database.");
         }
       }
@@ -3546,105 +3582,91 @@ function renderTopbarAvatar(initial, avatarUrl, label) {
 function renderAccountPanel() {
   const panel = document.getElementById("accountPanel");
   if (!panel) return;
-  const note = document.getElementById("storageNote");
-  const foot = document.getElementById("sidebarFoot");
-  const head = "";
-  if (!sbClient) {
-    panel.innerHTML = head +
-      '<div class="account-user">' +
-      '<span class="account-avatar account-avatar-local" aria-hidden="true">!</span>' +
-      '<div class="account-identity">' +
-      '<p class="account-name">Mode lokal</p>' +
-      '<p class="account-email">Database tidak tersedia</p></div></div>' +
-      '<p class="account-note">Library Supabase gagal dimuat, aplikasi berjalan ' +
-      'dalam mode lokal. <a href="login.html">Coba halaman login</a>.</p>';
-    renderTopbarAvatar("!", "", "Mode lokal — database tidak tersedia");
-    if (foot) foot.hidden = false;
-    if (note) { note.hidden = false; note.textContent = "Mode lokal: data tersimpan di browser ini (localStorage). Database sedang tidak tersedia."; }
-    return;
-  }
-  if (sbUser) {
-    const meta = sbUser.user_metadata || {};
-    const email = sbUser.email || "";
-    const name = String(meta.full_name || meta.name || "").trim();
-    const avatarUrl = String(meta.avatar_url || meta.picture || "").trim();
-    const initial = (name || email || "?").trim().charAt(0).toUpperCase() || "?";
-    const avatar = '<span class="account-avatar" aria-hidden="true">' + esc(initial) +
-      (/^https:\/\//.test(avatarUrl)
-        ? '<img src="' + esc(avatarUrl) + '" alt="" referrerpolicy="no-referrer">'
-        : "") + "</span>";
-    const view = syncStatusView(syncStatusText || "Database: terhubung", syncStatusError);
-    panel.innerHTML = head +
-      '<div class="account-user">' +
-      '<span class="account-avatar-wrap">' + avatar +
-      '<span class="sync-dot' + view.cls + '" id="syncStatus" role="status" title="' +
-      esc(view.label) + '" aria-label="' + esc(view.label) + '"></span></span>' +
-      '<div class="account-identity">' +
-      (name
-        ? '<p class="account-name" title="' + esc(name) + '">' + esc(name) + "</p>" +
-          '<p class="account-email" title="' + esc(email) + '">' + esc(email) + "</p>"
-        : '<p class="account-name" title="' + esc(email) + '">' + esc(email) + "</p>") +
-      "</div>" +
-      '<button class="account-signout-icon" id="signOutBtn" type="button" title="Keluar" aria-label="Keluar">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>' +
-      "</button></div>";
-    renderTopbarAvatar(initial, avatarUrl, name || email || "Akun");
-    if (note) { note.textContent = ""; note.hidden = true; }
-    if (foot) foot.hidden = true;
-    const img = panel.querySelector(".account-avatar img");
-    if (img) img.onerror = () => img.remove();
-    document.getElementById("signOutBtn").onclick = async () => {
-      const { error } = await sbClient.auth.signOut();
-      if (error) showNotice("Gagal keluar: " + error.message, true);
-    };
-    return;
-  }
-  panel.innerHTML = head +
+  if (!sbUser) { panel.innerHTML = ""; return; }
+  const meta = sbUser.user_metadata || {};
+  const email = sbUser.email || "";
+  const name = String(meta.full_name || meta.name || "").trim();
+  const avatarUrl = String(meta.avatar_url || meta.picture || "").trim();
+  const initial = (name || email || "?").trim().charAt(0).toUpperCase() || "?";
+  const avatar = '<span class="account-avatar" aria-hidden="true">' + esc(initial) +
+    (/^https:\/\//.test(avatarUrl)
+      ? '<img src="' + esc(avatarUrl) + '" alt="" referrerpolicy="no-referrer">'
+      : "") + "</span>";
+  const view = syncStatusView(syncStatusText || "Database: terhubung", syncStatusError);
+  panel.innerHTML =
     '<div class="account-user">' +
-    '<span class="account-avatar account-avatar-local" aria-hidden="true">\u25cb</span>' +
+    '<span class="account-avatar-wrap">' + avatar +
+    '<span class="sync-dot' + view.cls + '" id="syncStatus" role="status" title="' +
+    esc(view.label) + '" aria-label="' + esc(view.label) + '"></span></span>' +
     '<div class="account-identity">' +
-    '<p class="account-name">Mode lokal</p>' +
-    '<p class="account-email">Belum masuk akun</p></div></div>' +
-    '<p class="account-note">Data akun Anda muncul setelah masuk. ' +
-    'Mode lokal hanya menampilkan data di browser ini.</p>' +
-    '<a class="btn btn-sm btn-primary account-login-btn" href="login.html">Masuk</a>';
-  renderTopbarAvatar("\u25cb", "", "Mode lokal \u2014 belum masuk akun");
-  if (foot) foot.hidden = false;
-  if (note) { note.hidden = false; note.textContent = "Mode lokal: data hanya tersimpan di browser ini dan tidak masuk database. Masuk akun agar data akun Anda tampil dan tersimpan di database Supabase."; }
+    (name
+      ? '<p class="account-name" title="' + esc(name) + '">' + esc(name) + "</p>" +
+        '<p class="account-email" title="' + esc(email) + '">' + esc(email) + "</p>"
+      : '<p class="account-name" title="' + esc(email) + '">' + esc(email) + "</p>") +
+    "</div>" +
+    '<button class="account-signout-icon" id="signOutBtn" type="button" title="Keluar" aria-label="Keluar">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>' +
+    "</button></div>";
+  renderTopbarAvatar(initial, avatarUrl, name || email || "Akun");
+  const img = panel.querySelector(".account-avatar img");
+  if (img) img.onerror = () => img.remove();
+  document.getElementById("signOutBtn").onclick = async () => {
+    const { error } = await sbClient.auth.signOut();
+    if (error) showNotice("Gagal keluar: " + error.message, true);
+    /* Berhasil keluar: onAuthStateChange(null) mengalihkan ke login. */
+  };
 }
 
 async function handleSession(user) {
-  const generation = ++sessionGeneration;
-  sbUser = user || null;
-  if (!sbUser) {
+  if (!user) {
+    ++sessionGeneration;
+    sbUser = null;
     sbLoadedFor = null;
-    if (state.ownerId) saveState(); // cache akun tetap terpisah, tidak tampil lokal
-    state = localSnapshot && !localSnapshot.ownerId ? localSnapshot : loadState();
-    localSnapshot = null;
+    loadingForUserId = null;
+    if (state.ownerId) saveState(); // cache akun tetap terpisah per akun
     selectedIds.clear();
-    saveState();
-    render();
-    setSyncStatus("");
     renderAccountPanel();
+    redirectToLogin();
     return;
   }
-  /* Data mode lokal browser ini (kandidat migrasi sekali) vs cache akun
-     untuk tampilan cepat sebelum muatan database selesai. */
+  /* getSession() dan onAuthStateChange bisa melaporkan sesi yang sama
+     dua kali; muat data akun cukup sekali. */
+  if (loadingForUserId === user.id) return;
+  if (sbLoadedFor === user.id && state.ownerId === user.id) {
+    sbUser = user;
+    setAuthGate("ready");
+    renderAccountPanel();
+    render();
+    processOutbox(user.id);
+    return;
+  }
+  const generation = ++sessionGeneration;
+  sbUser = user;
+  loadingForUserId = user.id;
+  setAuthGate("loading", "Memuat data akun…",
+    "Mengambil prospek dan CRM Anda dari database.");
+  /* Data lama mode lokal browser ini (kandidat migrasi sekali) vs cache
+     akun untuk tampilan cepat setelah muatan database selesai. */
   const localData = !state.ownerId ? state
     : (localSnapshot && !localSnapshot.ownerId ? localSnapshot : loadState());
   localSnapshot = localData;
   if (state.ownerId !== sbUser.id) {
     state = readStoredState(sbUser.id) || { ...defaultState(), ownerId: sbUser.id };
     selectedIds.clear();
-    render();
   }
   renderAccountPanel();
-  if (sbLoadedFor === sbUser.id && state.ownerId === sbUser.id) {
-    processOutbox(sbUser.id);
-    return;
+  try {
+    const ok = await loadRemoteData(generation, localData);
+    if (generation !== sessionGeneration) return;
+    if (ok) sbLoadedFor = sbUser.id;
+    /* Gagal memuat (mis. koneksi putus): sesi tetap valid, tampilkan
+       cache akun + pemberitahuan error sinkron; dicoba lagi saat online. */
+    setAuthGate("ready");
+    renderAccountPanel();
+    render();
+  } finally {
+    if (loadingForUserId === user.id) loadingForUserId = null;
   }
-  const ok = await loadRemoteData(generation, localData);
-  if (ok && generation === sessionGeneration) sbLoadedFor = sbUser.id;
 }
 
 function initSupabase() {
@@ -3653,30 +3675,46 @@ function initSupabase() {
       typeof window === "undefined" || !window.supabase ||
       typeof window.supabase.createClient !== "function") {
     sbClient = null;
-    renderAccountPanel();
+    setAuthGate("error", "Layanan login tidak tersedia",
+      "Library login gagal dimuat, mungkin koneksi internet bermasalah. " +
+      "Periksa koneksi Anda, lalu muat ulang halaman ini.");
     return;
   }
   try {
     sbClient = window.supabase.createClient(cfg.url, cfg.publishableKey);
   } catch (e) {
     sbClient = null;
-    renderAccountPanel();
-    showNotice("Database tidak tersedia: " + e.message + ". Mode lokal tetap berjalan.", true);
+    setAuthGate("error", "Layanan login tidak tersedia",
+      "Gagal menyiapkan login: " + e.message + ". Coba muat ulang halaman ini.");
     return;
   }
-  renderAccountPanel();
-  sbClient.auth.getSession()
-    .then(({ data, error }) => {
-      if (error) showNotice("Gagal memeriksa sesi login: " + error.message, true);
-      handleSession(data && data.session ? data.session.user : null);
-    })
-    .catch((e) => showNotice("Gagal memeriksa sesi login: " + e.message, true));
+  /* Dengarkan perubahan sesi dulu (termasuk hasil redirect Google),
+     baru periksa sesi tersimpan; handleSession men-dedupe laporan ganda. */
   sbClient.auth.onAuthStateChange((_event, session) => {
     handleSession(session ? session.user : null);
   });
+  sbClient.auth.getSession()
+    .then(({ data, error }) => {
+      if (error) {
+        if (!sbUser) {
+          setAuthGate("error", "Gagal memeriksa sesi login",
+            error.message + ". Coba muat ulang halaman, atau masuk lagi.");
+        }
+        return;
+      }
+      handleSession(data && data.session ? data.session.user : null);
+    })
+    .catch((e) => {
+      if (!sbUser) {
+        setAuthGate("error", "Gagal memeriksa sesi login",
+          e.message + ". Coba muat ulang halaman, atau masuk lagi.");
+      }
+    });
   if (typeof window !== "undefined" && window.addEventListener) {
     window.addEventListener("online", () => {
-      if (sbUser) processOutbox(sbUser.id);
+      if (!sbUser) return;
+      if (sbLoadedFor === sbUser.id) processOutbox(sbUser.id);
+      else handleSession(sbUser); // muatan awal sempat gagal: coba lagi
     });
   }
 }
@@ -3797,6 +3835,9 @@ function persistUiState() {
 }
 
 function render() {
+  /* Gerbang login: dashboard tidak dirender sebelum sesi terkonfirmasi
+     dan data akun termuat (tidak ada kilasan tampilan kosong). */
+  if (authGateState !== "ready" || !sbUser) return;
   persistUiState();
   const app = document.getElementById("app");
   const active = document.activeElement;
@@ -4061,7 +4102,8 @@ function init() {
   });
 
   window.addEventListener("storage", (e) => {
-    if (e.key !== storageKeyFor(state.ownerId || "")) return;
+    if (!sbUser || !state.ownerId) return; // gerbang login: abaikan
+    if (e.key !== storageKeyFor(state.ownerId)) return;
     if (!document.getElementById("modalBackdrop").hidden) return;
     /* Jangan timpa isian form detail yang belum disimpan. */
     if (currentView === "detail") return;
@@ -4077,7 +4119,8 @@ function init() {
     if (window.innerWidth > 820) setSidebarOpen(false);
     else if (!document.getElementById("sidebar").classList.contains("open")) setSidebarOpen(false);
   });
-  render();
+  setAuthGate("checking", "Memeriksa sesi login…",
+    "Sebentar, kami memastikan akun Anda.");
   initSupabase();
 }
 
@@ -4123,6 +4166,9 @@ if (typeof module !== "undefined" && module.exports) {
     firstStageName, secondStageName, dealStageName, isDealStage, isLostStage, progressRank,
     getStatuses: () => STATUSES.slice(),
     processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
+    loginUrlWithNext, redirectToLogin, setAuthGate,
+    getAuthGateState: () => authGateState,
+    isRedirectingToLogin: () => redirectingToLogin,
     getSessionGeneration: () => sessionGeneration,
     setSessionGeneration: (n) => { sessionGeneration = n; },
     restoreUiState, persistUiState, viewFromHash,
@@ -4137,6 +4183,8 @@ if (typeof module !== "undefined" && module.exports) {
     setState: (s) => { state = normalizeState(s); },
     setSupabaseForTest: (client, user) => {
       sbClient = client; sbUser = user;
+      authGateState = user ? "ready" : "checking";
+      loadingForUserId = null; redirectingToLogin = false;
       projectsTableMissing = false; leadsColumnsMissing = false;
       purchasesTableMissing = false; followupsTableMissing = false;
       stagesTableMissing = false; stagesMigrationNoticeShown = false;

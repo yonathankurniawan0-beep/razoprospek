@@ -25,9 +25,10 @@ dalam satu lembar kerja — menggantikan spreadsheet yang tidak rapi.
 
 ## Keputusan desain MVP
 
-- **Tanpa server, tanpa build step**: HTML/CSS/JS vanilla, data di
-  `localStorage` browser pengguna. Mudah dijalankan dan di-hosting statis
-  (mis. GitHub Pages), data lead tidak pernah meninggalkan perangkat.
+- **Tanpa build step, wajib login**: HTML/CSS/JS vanilla di-hosting
+  statis; aplikasi hanya bisa dibuka setelah masuk akun, data tersimpan
+  per akun di database Supabase (Row Level Security). `localStorage`
+  browser hanya cache tampilan + antrean sinkron.
 - **Tanpa broadcast massal**: pengiriman WhatsApp satu-satu lewat `wa.me`
   untuk mengurangi risiko nomor diblokir dan menjaga kesopanan outreach.
 - **Preferensi kontak** per prospek (boleh/jangan dihubungi) dihormati UI:
@@ -39,6 +40,5 @@ dalam satu lembar kerja — menggantikan spreadsheet yang tidak rapi.
 
 - Pencarian/scraping lead baru langsung dari aplikasi.
 - Cek nomor WhatsApp aktif secara massal.
-- Multi-pengguna, login, dan sinkronisasi antar perangkat.
 - Lampiran, kontak PIC terstruktur, dan label prospek.
 - Gateway WhatsApp resmi dan pencatatan balasan otomatis.
