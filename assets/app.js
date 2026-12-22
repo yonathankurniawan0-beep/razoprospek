@@ -287,10 +287,12 @@ function openImportModal(preselectedProjectId) {
   };
 }
 
-/* Modal tambah prospek manual satu per satu (tab Prospek): field sama
-   dengan kolom yang ditampilkan; proyek dipilih dari yang ada atau
-   dibuat baru sekalian. "Simpan & tambah lagi" untuk entri beruntun —
-   proyek/kategori/kota dipertahankan, sisanya dikosongkan. */
+/* Modal tambah prospek manual satu per satu (tab Prospek). Kontak
+   dari media sosial (mis. Threads) sering tidak lengkap: hanya Nama
+   Bisnis yang wajib, nomor telepon boleh kosong asal ada
+   username/link profil. Proyek dipilih dari yang ada atau dibuat
+   baru sekalian. "Simpan & tambah lagi" untuk entri beruntun —
+   sumber/proyek/kategori/kota dipertahankan, sisanya dikosongkan. */
 function openManualProspekModal() {
   document.getElementById("modalTitle").textContent = "Tambah Prospek Manual";
   const hasProjects = state.projects.length > 0;
@@ -301,8 +303,15 @@ function openManualProspekModal() {
       <div class="form-grid manual-grid">
         <div><label for="mNama">Nama Bisnis *</label>
           <input id="mNama" placeholder="Contoh: CV Contoh Interior" autocomplete="off" required></div>
-        <div><label for="mTelepon">Nomor Telepon *</label>
-          <input id="mTelepon" placeholder="08… atau 62…" inputmode="tel" autocomplete="off" required></div>
+        <div><label for="mSumber">Sumber kontak</label>
+          <select id="mSumber">
+            ${SUMBER_KONTAK_OPTIONS.map((o) =>
+              `<option value="${esc(o)}">${esc(o)}</option>`).join("")}
+          </select></div>
+        <div><label for="mUsername">Username / link profil</label>
+          <input id="mUsername" placeholder="@username atau link profil" autocomplete="off"></div>
+        <div><label for="mTelepon">Nomor Telepon</label>
+          <input id="mTelepon" placeholder="08… atau 62… (boleh kosong)" inputmode="tel" autocomplete="off"></div>
         <div><label for="mKategori">Kategori</label>
           <input id="mKategori" placeholder="Contoh: interior designer" autocomplete="off"></div>
         <div><label for="mKota">Kota</label>
@@ -319,8 +328,10 @@ function openManualProspekModal() {
           <input id="mProyekBaru" placeholder="Contoh: Renovasi Depok" autocomplete="off"></div>
         <div class="manual-wide"><label for="mMaps">Link Google Maps</label>
           <input id="mMaps" placeholder="https://maps.google.com/…" inputmode="url" autocomplete="off"></div>
+        <div class="manual-wide"><label for="mCatatan">Catatan singkat</label>
+          <input id="mCatatan" placeholder="Contoh: tanya harga renovasi dapur di Threads" autocomplete="off"></div>
       </div>
-      <p class="hint manual-hint">* wajib diisi. Nomor yang sudah terdaftar tidak akan ditambahkan lagi.</p>
+      <p class="hint manual-hint">* wajib diisi. Data boleh tidak lengkap — isi minimal satu jalur kontak: nomor telepon atau username/link profil. Kontak yang sudah terdaftar tidak akan ditambahkan lagi.</p>
       <div class="modal-actions manual-actions">
         <button class="btn" type="button" id="manualCancel">Batal</button>
         <button class="btn" type="submit" id="manualSaveMore">Simpan &amp; tambah lagi</button>
@@ -345,9 +356,15 @@ function openManualProspekModal() {
     e.preventDefault();
     const nama = $("mNama").value.trim();
     const telepon = $("mTelepon").value.trim();
+    const username = $("mUsername").value.trim();
     if (!nama) { showNotice("Nama bisnis wajib diisi.", true); $("mNama").focus(); return; }
-    if (!isValidMobilePhone(telepon)) {
-      showNotice("Nomor telepon tidak valid — pakai nomor HP format 08… atau 62… (10–13 digit).", true);
+    if (!telepon && !username) {
+      showNotice("Isi minimal satu jalur kontak: nomor telepon atau username/link profil (mis. @username Threads).", true);
+      $("mUsername").focus();
+      return;
+    }
+    if (telepon && !isValidMobilePhone(telepon)) {
+      showNotice("Nomor telepon tidak valid — pakai nomor HP format 08… atau 62… (10–13 digit), atau kosongkan bila hanya punya username.", true);
       $("mTelepon").focus();
       return;
     }
@@ -368,13 +385,16 @@ function openManualProspekModal() {
     }
     const result = addManualLead({
       nama, telepon,
+      sumberKontak: $("mSumber").value, usernameSosmed: username,
       kategori: $("mKategori").value, kota: $("mKota").value,
       alamat: $("mAlamat").value, maps: $("mMaps").value,
+      catatan: $("mCatatan").value,
       projectId: newProjectName ? "" : projectId,
     });
     if (result.error) {
       showNotice(result.error, true);
-      $(result.duplicate ? "mTelepon" : "mMaps").focus();
+      $({ nama: "mNama", telepon: "mTelepon", username: "mUsername",
+        maps: "mMaps" }[result.field] || "mNama").focus();
       return;
     }
     const lead = result.lead;
@@ -398,8 +418,10 @@ function openManualProspekModal() {
       showNotice('Prospek "' + lead.nama + '" ditambahkan. Silakan isi berikutnya.');
       $("mNama").value = "";
       $("mTelepon").value = "";
+      $("mUsername").value = "";
       $("mAlamat").value = "";
       $("mMaps").value = "";
+      $("mCatatan").value = "";
       $("mNama").focus();
       return;
     }
@@ -845,7 +867,8 @@ function crmList(crm) {
   const list = crm.filter((l) => {
     if (crmFilter.dueOnly) { if (!followupDue(l)) return false; }
     else if (crmFilter.status && l.status !== crmFilter.status) return false;
-    if (q && !(l.nama + " " + l.telepon + " " + l.catatan).toLowerCase().includes(q)) return false;
+    if (q && !(l.nama + " " + l.telepon + " " + l.catatan + " " +
+      (l.usernameSosmed || "") + " " + (l.sumberKontak || "")).toLowerCase().includes(q)) return false;
     return true;
   }).sort((a, b) => b.skor - a.skor);
   const dueCount = crm.filter(followupDue).length;
@@ -1728,12 +1751,20 @@ function detailProfileRows(lead) {
     ["Alamat lengkap", lead.alamat || "—"],
     ["Kategori bisnis", lead.kategori || "—"],
     ["Telepon / WhatsApp", null], // khusus: nomor + keterangan WA
+    ...(lead.sumberKontak ? [["Sumber kontak", lead.sumberKontak]] : []),
+    ...(lead.usernameSosmed ? [["Username / profil", null]] : []),
     ["Rating Google Maps", rating ? String(lead.rating).replace(".", ",") + " / 5" : "—"],
     ["Jumlah ulasan", lead.ulasan ? ulasanNum(lead.ulasan).toLocaleString("id-ID") + " ulasan" : "—"],
   ];
   return rows.map(([label, value]) => {
     let body;
-    if (label === "Telepon / WhatsApp") {
+    if (label === "Username / profil") {
+      const url = profileUrl(lead);
+      body = url
+        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' +
+          esc(usernameDisplay(lead)) + " ↗</a>"
+        : esc(usernameDisplay(lead));
+    } else if (label === "Telepon / WhatsApp") {
       body = esc(lead.telepon || "—") +
         (waBadge(lead) ? '<span class="detail-wa-badge">' + waBadge(lead) + "</span>" : "") +
         (isJanganDihubungi(lead)
@@ -2638,7 +2669,7 @@ function migrationNotice() {
 }
 function isMissingSchemaError(error) {
   const msg = String((error && (error.message || error.code)) || error || "");
-  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|purchases|attachments|followups|crm_stages|pic_name|pic_role|pic_phone|pic_email|labels|preferensi_alasan|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
+  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|purchases|attachments|followups|crm_stages|pic_name|pic_role|pic_phone|pic_email|labels|preferensi_alasan|rating|ulasan|sumber_kontak|username_sosmed|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
 }
 let stagesMigrationNoticeShown = false;
 function stagesMigrationNotice() {
@@ -2702,6 +2733,8 @@ function leadToDb(lead, ownerId) {
     wa_checked_at: lead.waCheckedAt ? lead.waCheckedAt : null,
     riwayat: Array.isArray(lead.riwayat) ? lead.riwayat : [],
     project_client_id: lead.projectId || "",
+    sumber_kontak: lead.sumberKontak || "",
+    username_sosmed: lead.usernameSosmed || "",
     pic_name: lead.picNama || "",
     pic_role: lead.picJabatan || "",
     pic_phone: lead.picTelepon || "",
@@ -2749,6 +2782,8 @@ function dbToLead(row) {
     waCheckedAt: row.wa_checked_at || "",
     riwayat: Array.isArray(row.riwayat) ? row.riwayat : [],
     projectId: row.project_client_id || "",
+    sumberKontak: row.sumber_kontak || "",
+    usernameSosmed: row.username_sosmed || "",
     picNama: row.pic_name || "",
     picJabatan: row.pic_role || "",
     picTelepon: row.pic_phone || "",
@@ -3035,7 +3070,7 @@ async function sendSyncOp(op, ownerId) {
       }
     };
     let rows = op.items.map((l) => leadToDb(l, ownerId));
-    const strip = (rs) => rs.map(({ project_client_id, rating, ulasan, max_status_rank, wa_status, wa_checked_at, pic_name, pic_role, pic_phone, pic_email, labels, preferensi_alasan, ...rest }) => rest);
+    const strip = (rs) => rs.map(({ project_client_id, rating, ulasan, max_status_rank, wa_status, wa_checked_at, pic_name, pic_role, pic_phone, pic_email, labels, preferensi_alasan, sumber_kontak, username_sosmed, ...rest }) => rest);
     if (leadsColumnsMissing) rows = strip(rows);
     try {
       await upsertRows(rows);

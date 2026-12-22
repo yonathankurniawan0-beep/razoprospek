@@ -40,6 +40,8 @@ create table public.leads (
   pic_email text not null default '',
   labels text not null default '',
   preferensi_alasan text not null default '',
+  sumber_kontak text not null default '',
+  username_sosmed text not null default '',
   rating text not null default '',
   ulasan text not null default '',
   created_at timestamptz not null default now(),

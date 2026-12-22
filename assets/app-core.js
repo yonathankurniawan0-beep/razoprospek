@@ -99,7 +99,12 @@ const EXPORT_HEADERS = [...CSV_HEADERS, "Rating", "Jumlah Ulasan", "Proyek",
   "Masuk CRM", "Status CRM", "Catatan", "Tanggal Follow-up", "Tindakan Follow-up",
   "Follow-up Selesai", "Preferensi Kontak", "Nilai Deal", "Status WA", "Dicek WA Pada",
   "Nama PIC", "Jabatan PIC", "Nomor Kontak PIC", "Email PIC", "Label",
-  "Alasan Preferensi Kontak"];
+  "Alasan Preferensi Kontak", "Sumber Kontak", "Username/Link Profil"];
+
+/* Sumber kontak prospek manual: kontak dari media sosial (mis. Threads)
+   sering tidak lengkap — tanpa nomor HP, hanya username. */
+const SUMBER_KONTAK_OPTIONS = ["Threads", "Instagram", "Facebook",
+  "Google Maps", "Lainnya"];
 const DEFAULT_TEMPLATES = [
   {
     id: "perkenalan",
@@ -179,7 +184,7 @@ function normalizeState(s) {
         "alasanSkor","maps","latitude","longitude","placeId","catatan",
         "followupTanggal","followupTindakan","rating","ulasan",
         "picNama","picJabatan","picTelepon","picEmail","label",
-        "preferensiAlasan"]) {
+        "preferensiAlasan","sumberKontak","usernameSosmed"]) {
         out[k] = out[k] == null ? "" : String(out[k]);
       }
       out.projectId = projectIds.has(String(out.projectId || "")) ? String(out.projectId) : "";
@@ -323,6 +328,38 @@ function waNumber(phone) {
   const digits = normalizePhone(phone);
   return digits.startsWith("0") ? "62" + digits.slice(1) : digits;
 }
+/* Kunci username untuk cek duplikat: "@Budi.Interior",
+   "budi.interior", dan "https://www.threads.net/@budi.interior"
+   semuanya menjadi "budi.interior". */
+function usernameKey(value) {
+  let v = String(value || "").trim().toLowerCase();
+  if (!v) return "";
+  v = v.replace(/^https?:\/\/(www\.)?/, "");
+  if (v.includes("/")) v = v.split("/").filter(Boolean).pop() || "";
+  return v.replace(/^@/, "").replace(/[?#].*$/, "").trim();
+}
+function usernameDisplay(lead) {
+  const u = String((lead && lead.usernameSosmed) || "").trim();
+  if (!u) return "";
+  if (/^https?:\/\//i.test(u)) {
+    const key = usernameKey(u);
+    return key ? "@" + key : u;
+  }
+  return u.startsWith("@") ? u : "@" + u;
+}
+/* Tautan profil dari username/link yang disimpan, mengikuti sumbernya. */
+function profileUrl(lead) {
+  const u = String((lead && lead.usernameSosmed) || "").trim();
+  if (!u) return "";
+  if (/^https?:\/\//i.test(u)) return u;
+  const key = usernameKey(u);
+  if (!key) return "";
+  const sumber = String((lead && lead.sumberKontak) || "");
+  if (sumber === "Threads") return "https://www.threads.net/@" + key;
+  if (sumber === "Instagram") return "https://www.instagram.com/" + key;
+  if (sumber === "Facebook") return "https://www.facebook.com/" + key;
+  return "";
+}
 function fmtRupiah(n) {
   const num = Number(n) || 0;
   return "Rp " + num.toLocaleString("id-ID");
@@ -408,6 +445,9 @@ const HEADER_ALIASES = {
   "Email PIC": ["email pic", "email"],
   "Label": ["label", "labels"],
   "Alasan Preferensi Kontak": ["alasan preferensi kontak"],
+  "Sumber Kontak": ["sumber kontak", "sumber"],
+  "Username/Link Profil": ["username/link profil", "username", "link profil",
+    "profil", "akun sosmed", "username sosmed"],
 };
 function normalizeHeaderName(h) {
   return String(h || "").trim().toLowerCase()
@@ -532,6 +572,8 @@ function rowToLead(headers, cells) {
     picEmail: get("Email PIC"),
     label: get("Label"),
     preferensiAlasan: get("Alasan Preferensi Kontak"),
+    sumberKontak: get("Sumber Kontak"),
+    usernameSosmed: get("Username/Link Profil"),
     riwayat: [],
   };
 }
@@ -551,6 +593,7 @@ function leadToRow(lead) {
     lead.waCheckedAt || "",
     lead.picNama || "", lead.picJabatan || "", lead.picTelepon || "",
     lead.picEmail || "", lead.label || "", lead.preferensiAlasan || "",
+    lead.sumberKontak || "", lead.usernameSosmed || "",
   ];
 }
 
@@ -600,25 +643,56 @@ function importCSVText(text, projectId) {
 }
 
 /* Tambah prospek manual satu per satu (form di tab Prospek).
-   Validasi sama dengan import: nama wajib, nomor HP valid, dan nomor
-   yang sudah terdaftar ditolak sebagai duplikat (tidak menimpa data).
-   Mengembalikan {lead} bila berhasil, atau {error, duplicate?}. */
+   Kontak dari media sosial (mis. Threads) sering tidak lengkap:
+   hanya Nama Bisnis yang wajib; nomor telepon boleh kosong asal ada
+   username/link profil (minimal satu jalur kontak). Nomor yang diisi
+   harus HP valid. Duplikat dicek dari nomor (bila ada) dan dari
+   username+sumber (bila ada), tidak menimpa data lama.
+   Mengembalikan {lead} bila berhasil, atau {error, duplicate?, field?}. */
 function addManualLead(data) {
   const nama = String((data && data.nama) || "").trim();
   const telepon = String((data && data.telepon) || "").trim();
-  if (!nama) return { error: "Nama bisnis wajib diisi." };
-  if (!isValidMobilePhone(telepon)) {
-    return { error: "Nomor telepon tidak valid — pakai nomor HP format 08… atau 62… (10–13 digit)." };
+  const sumberKontak = String((data && data.sumberKontak) || "").trim();
+  const usernameSosmed = String((data && data.usernameSosmed) || "").trim();
+  if (!nama) return { error: "Nama bisnis wajib diisi.", field: "nama" };
+  if (!telepon && !usernameSosmed) {
+    return { error: "Isi minimal satu jalur kontak: nomor telepon atau " +
+      "username/link profil (mis. @username Threads).", field: "telepon" };
+  }
+  if (telepon && !isValidMobilePhone(telepon)) {
+    return { error: "Nomor telepon tidak valid — pakai nomor HP format 08… atau 62… (10–13 digit), " +
+      "atau kosongkan bila hanya punya username.", field: "telepon" };
+  }
+  if (usernameSosmed && /\s/.test(usernameSosmed)) {
+    return { error: "Username/link profil tidak boleh mengandung spasi — " +
+      "isi @username atau link profilnya saja.", field: "username" };
   }
   const maps = String((data && data.maps) || "").trim();
   if (maps && !safeHttpUrl(maps)) {
-    return { error: "Link Google Maps harus diawali http:// atau https://." };
+    return { error: "Link Google Maps harus diawali http:// atau https://.", field: "maps" };
   }
-  const phoneKey = normalizePhone(telepon);
-  const duplicate = state.leads.find((l) => normalizePhone(l.telepon) === phoneKey);
-  if (duplicate) {
-    return { duplicate, error: "Nomor " + telepon + " sudah terdaftar untuk \"" +
-      duplicate.nama + "\" — prospek tidak ditambahkan lagi." };
+  if (telepon) {
+    const phoneKey = normalizePhone(telepon);
+    const duplicate = state.leads.find((l) =>
+      l.telepon && normalizePhone(l.telepon) === phoneKey);
+    if (duplicate) {
+      return { duplicate, field: "telepon", error: "Nomor " + telepon +
+        " sudah terdaftar untuk \"" + duplicate.nama +
+        "\" — prospek tidak ditambahkan lagi." };
+    }
+  }
+  if (usernameSosmed) {
+    const key = usernameKey(usernameSosmed);
+    const duplicate = key && state.leads.find((l) =>
+      usernameKey(l.usernameSosmed) === key &&
+      String(l.sumberKontak || "") === sumberKontak);
+    if (duplicate) {
+      return { duplicate, field: "username", error: "Username " +
+        usernameDisplay({ usernameSosmed }) +
+        (sumberKontak ? " (" + sumberKontak + ")" : "") +
+        " sudah terdaftar untuk \"" + duplicate.nama +
+        "\" — prospek tidak ditambahkan lagi." };
+    }
   }
   const lead = {
     id: uid(),
@@ -633,7 +707,9 @@ function addManualLead(data) {
     rating: "", ulasan: "",
     projectId: data && data.projectId && projectById(data.projectId) ? data.projectId : "",
     inCRM: false, status: firstStageName(), maxStatusRank: 0,
-    catatan: "", followupTanggal: "", followupTindakan: "",
+    catatan: String((data && data.catatan) || "").trim(),
+    sumberKontak, usernameSosmed,
+    followupTanggal: "", followupTindakan: "",
     followupSelesai: false, preferensi: "Boleh dihubungi", nilaiDeal: 0,
     waStatus: "", waCheckedAt: "",
     picNama: "", picJabatan: "", picTelepon: "", picEmail: "",
@@ -1005,6 +1081,9 @@ function projectPill(lead) {
 }
 function waLink(lead) {
   if (isJanganDihubungi(lead)) return '<span class="hint">Jangan dihubungi</span>';
+  if (!isValidMobilePhone(lead.telepon)) {
+    return '<span class="hint" title="Prospek ini belum punya nomor HP valid">Tanpa nomor WA</span>';
+  }
   return '<a class="btn btn-sm" href="https://wa.me/' + waNumber(lead.telepon) + '" target="_blank" rel="noopener">WhatsApp</a>';
 }
 /* Keterangan status WhatsApp hasil pengecekan gateway (tombol Cek
@@ -1224,7 +1303,8 @@ function filteredProspek() {
   const q = f.q.trim().toLowerCase();
   let list = prospekPool().filter((l) => {
     if (q && !(l.nama + " " + l.alamat + " " + l.telepon + " " + l.kota + " " +
-      l.wilayah + " " + l.kategori + " " + projectName(l.projectId)).toLowerCase().includes(q)) return false;
+      l.wilayah + " " + l.kategori + " " + (l.usernameSosmed || "") + " " +
+      (l.sumberKontak || "") + " " + projectName(l.projectId)).toLowerCase().includes(q)) return false;
     if (!matchProjectFilter(l, f.projectId)) return false;
     if (f.wa === "ada" && !isValidMobilePhone(l.telepon)) return false;
     if (f.wa === "tidak" && isValidMobilePhone(l.telepon)) return false;
@@ -1318,12 +1398,18 @@ function viewProspek() {
       <td class="col-project">${proyek
         ? `<span class="project-name" title="${esc(proyek)}">${esc(proyek)}</span>`
         : '<span class="hint">Tanpa proyek</span>'}</td>
-      <td class="col-phone"><span class="phone-num${waAktif ? " wa-aktif-num" : ""}"${waTitle ? ` title="${esc(waTitle)}" aria-label="${esc(l.telepon)} — ${esc(waTitle)}"` : ""}>${esc(l.telepon) || "—"}</span>
+      <td class="col-phone">${l.telepon
+        ? `<span class="phone-num${waAktif ? " wa-aktif-num" : ""}"${waTitle ? ` title="${esc(waTitle)}" aria-label="${esc(l.telepon)} — ${esc(waTitle)}"` : ""}>${esc(l.telepon)}</span>`
+        : (usernameDisplay(l)
+          ? `<span class="username-num" title="${esc([l.sumberKontak, usernameDisplay(l)].filter(Boolean).join(" · "))}">${esc(usernameDisplay(l))}</span>`
+          : '<span class="hint">—</span>')}
         ${l.preferensi === "Jangan dihubungi"
           ? '<div class="sub"><span class="hint">Jangan dihubungi</span></div>'
-          : (isValidMobilePhone(l.telepon)
-            ? ""
-            : '<div class="sub"><span class="hint">Bukan nomor HP valid</span></div>')}</td>
+          : (!isValidMobilePhone(l.telepon) && usernameDisplay(l)
+            ? `<div class="sub"><span class="hint">${esc(l.sumberKontak || "Media sosial")} · belum ada nomor HP</span></div>`
+            : (l.telepon && !isValidMobilePhone(l.telepon)
+              ? '<div class="sub"><span class="hint">Bukan nomor HP valid</span></div>'
+              : ""))}</td>
       <td class="col-maps">${safeHttpUrl(l.maps)
         ? `<a class="maps-btn maps-icon-btn" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener" title="Buka Google Maps" aria-label="Buka Google Maps ${esc(l.nama)}">${pinIcon}</a>`
         : '<span class="hint">—</span>'}</td>

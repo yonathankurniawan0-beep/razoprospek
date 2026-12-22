@@ -183,10 +183,15 @@ terhubung; fitur lain tidak terpengaruh.
   sini). Pencarian nama/alamat/telepon; filter status WA, proyek, wilayah,
   kota, kategori; urut skor, nama A–Z/Z–A, wilayah, ulasan;
   pagination 25 per halaman; export CSV hasil filter; tombol **+ Tambah manual**
-  untuk menambah prospek satu per satu lewat form (validasi nomor HP,
-  nomor duplikat ditolak, ada **Simpan & tambah lagi** untuk entri beruntun).
+  untuk menambah prospek satu per satu lewat form — data boleh tidak
+  lengkap (kontak dari Threads/Instagram/Facebook): hanya nama bisnis
+  yang wajib, plus minimal satu jalur kontak (nomor telepon atau
+  username/link profil, dengan pilihan sumber kontak dan catatan
+  singkat); duplikat nomor maupun username+sumber ditolak, ada
+  **Simpan & tambah lagi** untuk entri beruntun.
 - **Detail prospek** — halaman penuh (klik **Detail** di CRM/Prospek):
-  profil bisnis di kiri (alamat, kategori, telepon/WA + status WA, rating,
+  profil bisnis di kiri (alamat, kategori, telepon/WA + status WA,
+  sumber kontak + username/profil bila ada, rating,
   jumlah ulasan, tombol Buka Google Maps) dan kartu lipat
   **Kontak PIC & label** (nama PIC, jabatan/peran, nomor kontak, email,
   label), tab di kanan:
