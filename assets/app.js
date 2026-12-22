@@ -422,13 +422,6 @@ function viewCRMProjects() {
     </article>`;
   }).join("");
   return `
-    <div class="crm-head">
-      <div class="crm-head-text">
-        <p class="page-eyebrow">CRM</p>
-        <h2 class="crm-title">Semua proyek CRM</h2>
-        <p class="crm-subtitle">${crmAll.length} prospek di CRM dari ${state.projects.length} proyek. Pilih proyek untuk mengelola prospek dan broadcast WhatsApp-nya.</p>
-      </div>
-    </div>
     <div class="card crm-projects-card">${rows ||
       '<p class="hint">Belum ada proyek. Buat proyek di menu Proyek, import lead, lalu masukkan prospek ke CRM.</p>'}
     </div>
