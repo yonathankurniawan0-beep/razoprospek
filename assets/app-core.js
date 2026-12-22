@@ -53,7 +53,6 @@ let prospekPage = 1;
 let prospekFiltersVisible = true; // toggle show/hide field filter tab Prospek
 const PAGE_SIZE = 25;
 let selectedIds = new Set();
-let selectedProjectIds = new Set();
 let crmMode = "daftar"; // "daftar" | "pipeline" (bawaan Daftar, ala referensi)
 let detailLeadId = null;
 
@@ -1198,22 +1197,20 @@ function restoreFocus(id) {
 
 /* ---------- Proyek prospek ---------- */
 function viewProyek() {
-  for (const id of [...selectedProjectIds]) {
-    if (!state.projects.some((p) => p.id === id)) selectedProjectIds.delete(id);
-  }
   const cards = state.projects.map((p) => {
     const s = projectStats(p.id);
     const unnamed = isUnnamedProject(p);
     const displayName = projectDisplayName(p);
-    return `<div class="project-item${selectedProjectIds.has(p.id) ? " selected" : ""}">
+    const meta = [p.kataKunci, p.area].map((x) => String(x || "").trim()).filter(Boolean);
+    if (p.dibuatPada) meta.push("dibuat " + fmtDate(String(p.dibuatPada).slice(0, 10)));
+    return `<div class="project-item">
       <div class="project-head">
-        <input type="checkbox" class="project-check check-input" data-id="${esc(p.id)}"
-          ${selectedProjectIds.has(p.id) ? "checked" : ""} aria-label="Pilih proyek ${esc(displayName)}">
-        <h3${unnamed ? ' class="project-unnamed"' : ""}>${esc(displayName)}</h3>
+        <span class="project-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h9A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></span>
+        <div class="project-head-text">
+          <h3${unnamed ? ' class="project-unnamed"' : ""} title="${esc(displayName)}">${esc(displayName)}</h3>
+          ${meta.length ? `<p class="project-meta">${esc(meta.join(" · "))}</p>` : ""}
+        </div>
       </div>
-      ${(() => { const meta = [p.kataKunci, p.area].map((x) => String(x || "").trim()).filter(Boolean);
-        if (p.dibuatPada) meta.push("dibuat " + fmtDate(String(p.dibuatPada).slice(0, 10)));
-        return meta.length ? `<p class="project-meta">${esc(meta.join(" · "))}</p>` : ""; })()}
       <div class="project-stats">
         <div><strong>${s.prospek}</strong><span>Prospek</span></div>
         <div><strong>${s.webBelumTerdeteksi}</strong><span>Web belum terdeteksi</span></div>
@@ -1241,16 +1238,9 @@ function viewProyek() {
       </div>
       <div class="daftar-head-actions">
         <span class="count-badge">${state.projects.length} Proyek Aktif</span>
-        ${state.projects.length ? `<label class="select-all-label">
-          <input type="checkbox" id="projectCheckAll" class="check-input"
-            ${state.projects.every((p) => selectedProjectIds.has(p.id)) ? "checked" : ""}
-            aria-label="Pilih semua proyek"> Pilih semua</label>` : ""}
         <button class="btn btn-primary btn-sm" type="button" id="buatProyekBtn">+ Buat proyek</button>
       </div>
     </div>
-    ${selectedProjectIds.size ? `<div class="bulkbar"><strong>${selectedProjectIds.size} proyek dipilih</strong>
-      <button class="btn btn-sm btn-danger" id="bulkDeleteProjectsBtn" type="button">Hapus terpilih</button>
-      <button class="btn btn-sm" id="bulkClearProjectsBtn" type="button">Batal pilih</button></div>` : ""}
     ${state.projects.length
       ? `<div class="project-list">${cards}</div>`
       : `<div class="daftar-empty"><strong>Belum ada proyek</strong>

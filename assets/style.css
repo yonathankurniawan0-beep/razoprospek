@@ -966,14 +966,9 @@ body.sidebar-collapsed .sidebar{display:none}
   .dash-outline-btn{width:100%}
 }
 
-/* Hapus massal proyek (2026-12-22) */
+/* Tombol bahaya & daftar konfirmasi hapus massal prospek */
 .btn-danger{background:var(--red);border-color:var(--red);color:#fff}
 .btn-danger:hover{background:#991b1b;border-color:#991b1b;color:#fff}
-.project-head{display:flex;align-items:center;gap:.55rem;min-width:0}
-.project-head h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.project-check{flex:none}
-.project-item.selected{border-color:var(--teal);background:var(--teal-bg)}
-.select-all-label{display:inline-flex;align-items:center;gap:.4rem;font-size:.86rem;font-weight:600;color:var(--muted);cursor:pointer;margin:0}
 .bulk-delete-list{margin:.4rem 0 .8rem;padding-left:1.2rem;max-height:11rem;overflow:auto}
 
 /* Tab CRM ala referensi + popup Broadcast WhatsApp (2026-12-22) */
@@ -1081,4 +1076,84 @@ body.sidebar-collapsed .sidebar{display:none}
   .detail-tabs{gap:1rem}
   .detail-save-row .btn{width:100%;justify-content:center}
   .detail-attachment-form .btn{width:100%;justify-content:center}
+}
+
+/* Tab Proyek lebih estetik, tanpa fitur centang (2026-12-22):
+   kartu dalam grid proporsional (satu kartu tidak melebar penuh),
+   ikon folder, panel statistik menyatu, aksi berjenjang rapi. */
+.daftar-card{border-radius:18px;padding:1.6rem 1.7rem}
+.daftar-head{align-items:center;margin-bottom:1.25rem}
+.daftar-card .card-title-lg{font-size:1.2rem;font-weight:750}
+.daftar-card .card-sub{font-size:.9rem;margin-top:.25rem}
+.daftar-head-actions{gap:.7rem}
+.daftar-head .count-badge{
+  margin-top:0;background:var(--teal-bg);color:var(--teal-dark);
+  border:1px solid var(--teal-soft);padding:.42rem .85rem;
+}
+.daftar-head-actions .btn-sm{padding:.5rem 1rem;font-size:.88rem;border-radius:10px}
+.project-list{
+  grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));
+  gap:1.1rem;
+}
+.project-item{
+  border-color:#e6edf3;border-radius:16px;padding:1.3rem 1.35rem;
+  box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 28px rgba(15,23,42,.05);
+  transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.project-item:hover{
+  border-color:var(--teal-soft);transform:translateY(-2px);
+  box-shadow:0 2px 4px rgba(15,23,42,.05),0 16px 36px rgba(15,118,110,.10);
+}
+@media (prefers-reduced-motion:reduce){
+  .project-item{transition:none}
+  .project-item:hover{transform:none}
+}
+.project-head{display:flex;align-items:center;gap:.85rem;min-width:0;margin-bottom:1.05rem}
+.project-icon{
+  flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(145deg,var(--teal-soft),var(--teal-bg));
+  color:var(--teal-dark);border:1px solid var(--teal-soft);
+}
+.project-icon svg{width:21px;height:21px}
+.project-head-text{min-width:0}
+.project-head h3{
+  font-size:1.06rem;font-weight:750;letter-spacing:-.01em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.project-head .project-meta{margin:.12rem 0 0;font-size:.84rem}
+.project-item .project-stats{
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:0;
+  background:linear-gradient(180deg,#f7fcfb,var(--teal-bg));
+  border:1px solid var(--teal-soft);border-radius:13px;padding:.35rem 0;
+}
+.project-item .project-stats div{
+  background:transparent;border:0;border-radius:0;padding:.55rem .85rem;
+}
+.project-item .project-stats div+div{border-left:1px solid var(--teal-soft)}
+.project-item .project-stats strong{font-size:1.35rem;letter-spacing:-.02em}
+.project-item .project-stats span{font-size:.74rem;color:#5b7a76}
+.project-actions{margin-top:1.05rem;padding-top:1rem}
+.project-actions .btn-sm{padding:.48rem .92rem;border-radius:10px}
+.project-icon-btn{
+  width:36px;height:36px;border:1px solid var(--line);border-radius:10px;
+  background:#fff;color:#8aa0b4;
+}
+.project-icon-btn:hover{border-color:var(--teal-soft)}
+.project-delete-btn:hover{border-color:#fecaca}
+.project-item-tanpa{
+  margin-top:1.1rem;border-style:dashed;border-color:#99d8cf;border-radius:16px;
+  padding:1.3rem 1.35rem;box-shadow:none;
+}
+.project-item-tanpa:hover{transform:none;box-shadow:none;border-color:#5ec2b4}
+.project-item-tanpa h3{font-size:1.06rem;font-weight:750}
+.project-item-tanpa .project-meta{margin:.35rem 0 .95rem;max-width:72ch}
+.project-item-tanpa .project-actions{margin-top:0;padding-top:0;border-top:0}
+.daftar-empty{padding:2.6rem 1.2rem;border-radius:16px;background:#fbfdff}
+@media (max-width:640px){
+  .daftar-card{padding:1.25rem 1.1rem}
+  .daftar-head{align-items:flex-start}
+  .project-item{padding:1.15rem 1.1rem}
+  .project-item .project-stats{grid-template-columns:1fr 1fr}
+  .project-item .project-stats div:nth-child(odd){border-left:0}
+  .project-item .project-stats div:nth-child(n+3){border-top:1px solid var(--teal-soft)}
 }

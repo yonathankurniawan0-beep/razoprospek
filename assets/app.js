@@ -8,47 +8,6 @@ function bindDashboard() {
   });
 }
 
-/* Konfirmasi hapus massal proyek: lead TIDAK ikut terhapus,
-   menjadi tanpa proyek (sama seperti hapus satu proyek). */
-function openProjectBulkDeleteConfirm(ids) {
-  const projects = ids.map((id) => projectById(id)).filter(Boolean);
-  if (!projects.length) return;
-  const leadCount = projects.reduce((n, p) => n + projectLeads(p.id).length, 0);
-  const names = projects.slice(0, 8).map((p) => `<li>${esc(projectDisplayName(p))}</li>`).join("");
-  const more = projects.length > 8
-    ? `<li>…dan ${projects.length - 8} proyek lainnya</li>` : "";
-  document.getElementById("modalTitle").textContent = "Hapus " + projects.length + " proyek?";
-  document.getElementById("modalBody").innerHTML = `
-    <p style="margin-top:0">Proyek berikut akan dihapus permanen:</p>
-    <ul class="bulk-delete-list">${names}${more}</ul>
-    <p><strong>${leadCount} lead</strong> di dalam proyek tersebut <strong>tidak ikut
-      terhapus</strong> — mereka menjadi <strong>tanpa proyek</strong> dan tetap ada
-      di daftar prospek/CRM.</p>
-    <div class="modal-actions">
-      <button class="btn btn-danger" type="button" id="bulkDeleteProjectsConfirm">Ya, hapus ${projects.length} proyek</button>
-      <button class="btn" type="button" id="bulkDeleteProjectsCancel">Batal</button>
-    </div>`;
-  openModal("sm");
-  document.getElementById("bulkDeleteProjectsCancel").onclick = closeDetail;
-  document.getElementById("bulkDeleteProjectsConfirm").onclick = async () => {
-    const changedLeads = [];
-    let deleted = 0;
-    for (const p of projects) {
-      const result = deleteProject(p.id);
-      if (!result) continue;
-      deleted++;
-      changedLeads.push(...result.changedLeads);
-    }
-    selectedProjectIds.clear();
-    closeDetail();
-    await syncLeads(changedLeads);
-    for (const p of projects) await deleteRemoteProject(p.id);
-    render();
-    showNotice(deleted + " proyek dihapus; " + changedLeads.length +
-      " lead menjadi tanpa proyek.");
-  };
-}
-
 /* Ringkasan filter Prospek yang aktif, untuk konteks modal hapus massal. */
 function prospekFilterSummary() {
   const f = prospekFilter;
@@ -175,29 +134,6 @@ function bindProyek() {
   if (buat) buat.onclick = () => openProjectCreate();
   const beriNamaTanpa = document.getElementById("beriNamaTanpaBtn");
   if (beriNamaTanpa) beriNamaTanpa.onclick = () => openTanpaProjectName();
-  document.querySelectorAll(".project-check").forEach((cb) => {
-    cb.onchange = () => {
-      if (cb.checked) selectedProjectIds.add(cb.dataset.id);
-      else selectedProjectIds.delete(cb.dataset.id);
-      render();
-    };
-  });
-  const checkAll = document.getElementById("projectCheckAll");
-  if (checkAll) {
-    const boxes = [...document.querySelectorAll(".project-check")];
-    const checked = boxes.filter((cb) => cb.checked).length;
-    checkAll.indeterminate = checked > 0 && checked < boxes.length;
-    checkAll.onchange = () => {
-      selectedProjectIds = checkAll.checked
-        ? new Set(state.projects.map((p) => p.id)) : new Set();
-      render();
-    };
-  }
-  const bulkDelete = document.getElementById("bulkDeleteProjectsBtn");
-  if (bulkDelete) bulkDelete.onclick = () =>
-    openProjectBulkDeleteConfirm([...selectedProjectIds]);
-  const bulkClear = document.getElementById("bulkClearProjectsBtn");
-  if (bulkClear) bulkClear.onclick = () => { selectedProjectIds.clear(); render(); };
   document.querySelectorAll("[data-project-action]").forEach((b) => {
     b.onclick = async () => {
       const id = b.dataset.id;
