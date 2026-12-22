@@ -3605,61 +3605,12 @@ function renderAccountPanel() {
     '<div class="account-identity">' +
     '<p class="account-name">Mode lokal</p>' +
     '<p class="account-email">Belum masuk akun</p></div></div>' +
-    '<form id="authForm" class="account-form">' +
-    '<label for="authEmail">Email</label>' +
-    '<input id="authEmail" type="email" autocomplete="email" required placeholder="nama@email.com">' +
-    '<label for="authPassword">Password</label>' +
-    '<input id="authPassword" type="password" autocomplete="current-password" required minlength="6" placeholder="Minimal 6 karakter">' +
-    '<div class="account-actions">' +
-    '<button class="btn btn-sm btn-primary" id="signInBtn" type="submit">Masuk</button>' +
-    '<button class="btn btn-sm" id="signUpBtn" type="button">Daftar</button>' +
-    "</div></form>" +
-    '<p class="account-note">Masuk untuk menyimpan data ke database dan mengaksesnya dari perangkat lain.</p>';
-  renderTopbarAvatar("○", "", "Mode lokal — belum masuk akun");
+    '<p class="account-note">Data akun Anda muncul setelah masuk. ' +
+    'Mode lokal hanya menampilkan data di browser ini.</p>' +
+    '<a class="btn btn-sm btn-primary account-login-btn" href="login.html">Masuk</a>';
+  renderTopbarAvatar("\u25cb", "", "Mode lokal \u2014 belum masuk akun");
   if (foot) foot.hidden = false;
-  if (note) { note.hidden = false; note.textContent = "Mode lokal: data hanya tersimpan di browser ini dan tidak masuk database. Masuk akun agar semua data tersimpan di database Supabase."; }
-  const creds = () => ({
-    email: document.getElementById("authEmail").value.trim(),
-    password: document.getElementById("authPassword").value,
-  });
-  const setAuthBusy = (busy) => {
-    for (const id of ["authEmail", "authPassword", "signInBtn", "signUpBtn"]) {
-      const el = document.getElementById(id);
-      if (el) el.disabled = busy;
-    }
-  };
-  document.getElementById("authForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const { email, password } = creds();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 6) {
-      showNotice("Isi email valid dan password minimal 6 karakter.", true); return;
-    }
-    setAuthBusy(true);
-    try {
-      const { error } = await sbClient.auth.signInWithPassword({ email, password });
-      if (error) showNotice("Gagal masuk: " + error.message, true);
-      else showNotice("Berhasil masuk sebagai " + email + ".");
-    } catch (err) {
-      showNotice("Gagal masuk: " + err.message, true);
-    } finally { setAuthBusy(false); }
-  };
-  document.getElementById("signUpBtn").onclick = async () => {
-    const { email, password } = creds();
-    document.getElementById("authPassword").setAttribute("autocomplete", "new-password");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 6) {
-      showNotice("Isi email valid dan password minimal 6 karakter untuk daftar.", true);
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const { data, error } = await sbClient.auth.signUp({ email, password });
-      if (error) showNotice("Gagal daftar: " + error.message, true);
-      else if (!data.session) showNotice("Pendaftaran diterima. Cek email Anda untuk konfirmasi, lalu masuk.");
-      else showNotice("Akun dibuat dan Anda sudah masuk sebagai " + email + ".");
-    } catch (err) {
-      showNotice("Gagal daftar: " + err.message, true);
-    } finally { setAuthBusy(false); }
-  };
+  if (note) { note.hidden = false; note.textContent = "Mode lokal: data hanya tersimpan di browser ini dan tidak masuk database. Masuk akun agar data akun Anda tampil dan tersimpan di database Supabase."; }
 }
 
 async function handleSession(user) {

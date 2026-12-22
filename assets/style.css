@@ -652,14 +652,9 @@ body.modal-open{overflow:hidden}
 .sidebar .account-signout:hover{
   border-color:transparent;color:var(--red);background:#fef2f2;
 }
-.sidebar .account-form{margin-top:.75rem}
-.sidebar .account-panel label{font-size:.78rem;margin:0 0 .3rem}
-.sidebar .account-panel input{
-  margin:0 0 .55rem;padding:.45rem .65rem;min-height:38px;border-radius:10px;border-color:#cbd5e1;
-  background:#fff;transition:border-color .15s,box-shadow .15s;
-}
-.sidebar .account-panel input:focus{
-  border-color:var(--teal);box-shadow:0 0 0 3px rgba(20,184,166,.18);
+.sidebar .account-login-btn{
+  display:flex;align-items:center;justify-content:center;width:100%;
+  min-height:40px;margin-top:.7rem;text-decoration:none;
 }
 .sidebar .account-note{margin:.65rem 0 0;line-height:1.5;font-size:.78rem}
 .sidebar .account-note a{font-weight:700}

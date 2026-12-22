@@ -76,8 +76,8 @@ frontend karena akses data dibatasi Row Level Security).
 
 1. Klik **Daftar** di landing page (atau buka `login.html#daftar`), isi
    email + password untuk membuat akun (cek email bila diminta konfirmasi),
-   lalu masuk. Panel **Akun & Database** di sidebar aplikasi juga bisa
-   dipakai untuk masuk/daftar tanpa meninggalkan aplikasi.
+   lalu masuk. Saat belum masuk, panel akun di sidebar aplikasi
+   menampilkan tombol **Masuk** ke halaman login (email/password atau Google).
 2. Setelah masuk, **database adalah sumber kebenaran tunggal**: leads,
    proyek, dan template dimuat dari database (menggantikan cache browser,
    tidak digabung balik), dan setiap perubahan (import CSV, buat/edit/hapus
