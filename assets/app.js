@@ -69,8 +69,9 @@ function prospekFilterSummary() {
   return parts.join(", ");
 }
 
-/* Konfirmasi hapus massal prospek (tombol "Hapus terpilih" di header
-   kartu Daftar prospek): lead dihapus permanen, termasuk data CRM-nya. */
+/* Konfirmasi hapus massal prospek (tombol "Hapus terpilih" di bar
+   pilihan, sejajar "Masukkan ke CRM"): lead dihapus permanen,
+   termasuk data CRM-nya. */
 function openProspekBulkDeleteConfirm(ids) {
   const leads = ids.map((id) => leadById(id)).filter(Boolean);
   if (!leads.length) return;

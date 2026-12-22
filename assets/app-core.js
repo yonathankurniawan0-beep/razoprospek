@@ -868,8 +868,6 @@ function viewProspek() {
         <p class="card-sub">${list.length} dari ${state.leads.length} prospek ditampilkan · ${waSubtitle}</p>
       </div>
       <div class="prospek-head-actions">
-        ${selectedIds.size >= 2 ? `<button class="btn btn-danger" id="bulkDeleteBtn" type="button"
-          title="Hapus ${selectedIds.size} prospek terpilih">Hapus terpilih (${selectedIds.size})</button>` : ""}
         <button class="btn" id="exportBtn" type="button">Export CSV (${list.length})</button>
         <button class="btn" id="tambahProspekBtn" type="button">+ Tambah prospek</button>
         <button class="btn btn-primary" id="cekWaBtn" type="button"
@@ -912,6 +910,8 @@ function viewProspek() {
       ${pageAllSelected && !allFilteredSelected && list.length > pageItems.length
         ? `<button class="btn btn-sm" id="bulkSelectAllFilteredBtn" type="button">Pilih semua ${list.length} hasil filter</button>` : ""}
       <button class="btn btn-sm btn-primary" id="bulkCrmBtn" type="button">Masukkan ke CRM</button>
+      ${selectedIds.size >= 2 ? `<button class="btn btn-sm btn-danger" id="bulkDeleteBtn" type="button"
+        title="Hapus ${selectedIds.size} prospek terpilih">Hapus terpilih (${selectedIds.size})</button>` : ""}
       <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></div>` : ""}
     <div class="table-wrap prospek-table-wrap"><table class="prospek-table">
       <colgroup><col class="c-check"><col class="c-name"><col class="c-phone"><col class="c-web"><col class="c-maps"><col class="c-aksi"></colgroup>
