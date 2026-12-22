@@ -48,6 +48,72 @@ function openProjectBulkDeleteConfirm(ids) {
   };
 }
 
+/* Ringkasan filter Prospek yang aktif, untuk konteks modal hapus massal. */
+function prospekFilterSummary() {
+  const f = prospekFilter;
+  const parts = [];
+  if (f.q.trim()) parts.push('pencarian "' + f.q.trim() + '"');
+  if (f.website === "belum") parts.push("web belum terdeteksi");
+  if (f.website === "punya") parts.push("punya website");
+  const waLabels = { aktif: "WA aktif", tidak_aktif: "WA tidak aktif",
+    belum: "WA belum dicek", ada: "punya nomor WA", tidak: "tanpa nomor WA valid" };
+  if (waLabels[f.wa]) parts.push(waLabels[f.wa]);
+  if (f.projectId === "__tanpa") parts.push("tanpa proyek");
+  else if (f.projectId) parts.push("proyek " + projectName(f.projectId));
+  if (f.wilayah) parts.push("wilayah " + f.wilayah);
+  if (f.kota) parts.push("kota/kabupaten " + f.kota);
+  if (f.kategori) parts.push("kategori " + f.kategori);
+  if (f.tier) parts.push("tier " + f.tier);
+  if (f.status === "__belum_crm") parts.push("belum masuk CRM");
+  else if (f.status) parts.push("status CRM " + f.status);
+  return parts.join(", ");
+}
+
+/* Konfirmasi hapus massal prospek (tombol "Hapus terpilih" di header
+   kartu Daftar prospek): lead dihapus permanen, termasuk data CRM-nya. */
+function openProspekBulkDeleteConfirm(ids) {
+  const leads = ids.map((id) => leadById(id)).filter(Boolean);
+  if (!leads.length) return;
+  const filtered = filteredProspek();
+  const allFiltered = filtered.length > 0 &&
+    filtered.every((l) => selectedIds.has(l.id)) && leads.length >= filtered.length;
+  const crmCount = leads.filter((l) => l.inCRM).length;
+  const names = leads.slice(0, 8).map((l) => `<li>${esc(l.nama)}</li>`).join("");
+  const more = leads.length > 8
+    ? `<li>…dan ${leads.length - 8} prospek lainnya</li>` : "";
+  const filterSummary = prospekFilterSummary();
+  document.getElementById("modalTitle").textContent =
+    "Hapus " + leads.length + " prospek?";
+  document.getElementById("modalBody").innerHTML = `
+    ${allFiltered ? `<p style="margin-top:0">Pilihan ini mencakup <strong>semua
+      ${filtered.length} prospek hasil filter</strong>${filterSummary
+        ? " (" + esc(filterSummary) + ")" : ""}.</p>` : ""}
+    <p${allFiltered ? "" : ' style="margin-top:0"'}><strong>${leads.length} prospek</strong>
+      berikut akan dihapus <strong>permanen</strong> dari daftar prospek dan CRM,
+      termasuk status CRM, catatan, riwayat, dan jadwal follow-up-nya.
+      Tindakan ini tidak bisa dibatalkan.</p>
+    <ul class="bulk-delete-list">${names}${more}</ul>
+    ${crmCount ? `<p>Di antaranya <strong>${crmCount} prospek</strong> sudah masuk CRM
+      dan akan hilang dari pipeline juga.</p>` : ""}
+    <div class="modal-actions">
+      <button class="btn btn-danger" type="button" id="bulkDeleteProspekConfirm">Ya, hapus ${leads.length} prospek</button>
+      <button class="btn" type="button" id="bulkDeleteProspekCancel">Batal</button>
+    </div>`;
+  openModal();
+  document.getElementById("bulkDeleteProspekCancel").onclick = closeDetail;
+  document.getElementById("bulkDeleteProspekConfirm").onclick = async () => {
+    const idSet = new Set(leads.map((l) => String(l.id)));
+    state.leads = state.leads.filter((l) => !idSet.has(String(l.id)));
+    selectedIds.clear();
+    if (detailLeadId && idSet.has(String(detailLeadId))) detailLeadId = null;
+    saveState();
+    closeDetail();
+    await deleteRemoteLeadsByIds([...idSet]);
+    render();
+    showNotice(leads.length + " prospek dihapus.");
+  };
+}
+
 function bindProyek() {
   const buat = document.getElementById("buatProyekBtn");
   if (buat) buat.onclick = () => openProjectCreate();
@@ -895,8 +961,9 @@ function enqueueSync(op) {
   if (op.type === "deleteProject" || op.type === "deleteLead") {
     /* Upsert yang belum terkirim untuk entitas ini tidak relevan lagi. */
     const upsertType = op.type === "deleteProject" ? "projects" : "leads";
+    const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
     for (const o of ops) {
-      if (o.type === upsertType) o.items = o.items.filter((x) => String(x.id) !== String(op.clientId));
+      if (o.type === upsertType) o.items = o.items.filter((x) => !deletedIds.has(String(x.id)));
     }
     ops.push(op);
   } else {
@@ -958,9 +1025,14 @@ async function sendSyncOp(op, ownerId) {
     if (error) throw error;
   }
   if (op.type === "deleteLead") {
-    const { error } = await sbClient.from("leads").delete()
-      .eq("owner_id", ownerId).eq("client_id", String(op.clientId));
-    if (error) throw error;
+    /* Satu operasi bisa memuat banyak id (hapus massal): hapus per
+       potongan 500 id agar URL query tidak kepanjangan. */
+    const ids = (op.clientIds || [op.clientId]).map(String);
+    for (let i = 0; i < ids.length; i += 500) {
+      const { error } = await sbClient.from("leads").delete()
+        .eq("owner_id", ownerId).in("client_id", ids.slice(i, i + 500));
+      if (error) throw error;
+    }
   }
 }
 
@@ -1012,6 +1084,11 @@ function syncProject(project) { return syncProjects(project ? [project] : []); }
 function deleteRemoteLead(clientId) {
   if (!sbClient || !sbUser) return Promise.resolve(true);
   return enqueueSync({ type: "deleteLead", clientId: String(clientId) });
+}
+/* Hapus massal: satu operasi outbox untuk semua id terpilih. */
+function deleteRemoteLeadsByIds(clientIds) {
+  if (!sbClient || !sbUser || !clientIds.length) return Promise.resolve(true);
+  return enqueueSync({ type: "deleteLead", clientIds: clientIds.map(String) });
 }
 function deleteRemoteProject(clientId) {
   if (!sbClient || !sbUser) return Promise.resolve(true);
@@ -1178,7 +1255,8 @@ function applyOutboxToState(ownerId) {
       for (const item of op.items) byId.set(String(item.id), item);
       state.templates = [...byId.values()];
     } else if (op.type === "deleteLead") {
-      state.leads = state.leads.filter((l) => String(l.id) !== String(op.clientId));
+      const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
+      state.leads = state.leads.filter((l) => !deletedIds.has(String(l.id)));
     } else if (op.type === "deleteProject") {
       state.projects = state.projects.filter((pr) => String(pr.id) !== String(op.clientId));
     }
@@ -1869,6 +1947,8 @@ if (typeof module !== "undefined" && module.exports) {
     projectById, projectLeads, projectStats, projectReportRows,
     websiteGroup, websiteCounts, filteredProspek, viewDashboard, viewProyek, viewProspek,
     viewCRM, viewLaporan, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
+    deleteRemoteLeadsByIds, prospekFilterSummary, openProspekBulkDeleteConfirm,
+    getSelectedIds: () => selectedIds,
     syncLeads, syncTemplates, processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
     restoreUiState, persistUiState, viewFromHash,
     getCurrentView: () => currentView,

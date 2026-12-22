@@ -842,6 +842,17 @@ function viewProspek() {
     </tr>`;
   }).join("");
 
+  /* Cakupan pilihan: checkbox header memilih halaman ini saja; bila
+     seluruh halaman terpilih dan hasil filter lebih banyak, tawarkan
+     memilih semua hasil filter (untuk hapus massal lintas halaman). */
+  const pageAllSelected = pageItems.length > 0 &&
+    pageItems.every((l) => selectedIds.has(l.id));
+  const allFilteredSelected = list.length > 0 &&
+    list.every((l) => selectedIds.has(l.id));
+  const selectionLabel = allFilteredSelected && list.length > PAGE_SIZE
+    ? "Semua " + list.length + " prospek hasil filter dipilih"
+    : selectedIds.size + " prospek dipilih";
+
   const sortOptions = [
     ["skor-desc", "Skor tertinggi"], ["skor-asc", "Skor terendah"],
     ["ulasan-desc", "Ulasan terbanyak"], ["ulasan-asc", "Ulasan tersedikit"],
@@ -857,6 +868,11 @@ function viewProspek() {
         <p class="card-sub">${list.length} dari ${state.leads.length} prospek ditampilkan · ${waSubtitle}</p>
       </div>
       <div class="prospek-head-actions">
+        <button class="btn btn-danger" id="bulkDeleteBtn" type="button"
+          ${selectedIds.size ? "" : "disabled"}
+          title="${selectedIds.size
+            ? "Hapus " + selectedIds.size + " prospek terpilih"
+            : "Pilih prospek dulu untuk menghapus"}">Hapus terpilih${selectedIds.size ? " (" + selectedIds.size + ")" : ""}</button>
         <button class="btn" id="exportBtn" type="button">Export CSV (${list.length})</button>
         <button class="btn" id="tambahProspekBtn" type="button">+ Tambah prospek</button>
         <button class="btn btn-primary" id="cekWaBtn" type="button"
@@ -895,7 +911,9 @@ function viewProspek() {
       ${filterSelect("fTier", "Tier", opts(uniqueSorted(state.leads.map((l) => l.tier)), "Semua tier"), f.tier)}
       ${filterSelect("fStatus", "Status CRM", [["", "Semua status"], ["__belum_crm", "Belum masuk CRM"], ...STATUSES.map((s) => [s, s])], f.status)}
     </div>
-    ${selectedIds.size ? `<div class="bulkbar"><strong>${selectedIds.size} prospek dipilih</strong>
+    ${selectedIds.size ? `<div class="bulkbar"><strong>${selectionLabel}</strong>
+      ${pageAllSelected && !allFilteredSelected && list.length > pageItems.length
+        ? `<button class="btn btn-sm" id="bulkSelectAllFilteredBtn" type="button">Pilih semua ${list.length} hasil filter</button>` : ""}
       <button class="btn btn-sm btn-primary" id="bulkCrmBtn" type="button">Masukkan ke CRM</button>
       <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></div>` : ""}
     <div class="table-wrap prospek-table-wrap"><table class="prospek-table">
@@ -979,6 +997,15 @@ function bindProspek() {
   };
   const bulkClear = document.getElementById("bulkClearBtn");
   if (bulkClear) bulkClear.onclick = () => { selectedIds.clear(); render(); };
+  const bulkSelectAllFiltered = document.getElementById("bulkSelectAllFilteredBtn");
+  if (bulkSelectAllFiltered) bulkSelectAllFiltered.onclick = () => {
+    for (const lead of filteredProspek()) selectedIds.add(lead.id);
+    render();
+  };
+  const bulkDelete = document.getElementById("bulkDeleteBtn");
+  if (bulkDelete) bulkDelete.onclick = () => {
+    if (selectedIds.size) openProspekBulkDeleteConfirm([...selectedIds]);
+  };
   const tambah = document.getElementById("tambahProspekBtn");
   if (tambah) tambah.onclick = () => openImportModal("");
   const cekWa = document.getElementById("cekWaBtn");
