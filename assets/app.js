@@ -1,4 +1,6 @@
 function bindProyek() {
+  const tambah = document.getElementById("tambahProspekBtn");
+  if (tambah) tambah.onclick = () => openImportModal("");
   const form = document.getElementById("projectForm");
   if (form) form.onsubmit = (e) => {
     e.preventDefault();
@@ -16,6 +18,7 @@ function bindProyek() {
     syncProject(project);
     render();
     showNotice('Proyek "' + project.nama + '" dibuat. Import CSV untuk mengisi prospeknya.');
+    openImportModal(project.id);
   };
   document.querySelectorAll("[data-project-action]").forEach((b) => {
     b.onclick = async () => {
@@ -1091,6 +1094,19 @@ async function loadRemoteData(generation, localData) {
   }
 }
 
+function renderTopbarAvatar(initial, avatarUrl, label) {
+  const el = document.getElementById("topbarAvatar");
+  if (!el) return;
+  el.innerHTML = "<span aria-hidden=\"true\">" + esc(initial) + "</span>" +
+    (/^https:\/\//.test(avatarUrl || "")
+      ? '<img src="' + esc(avatarUrl) + '" alt="" referrerpolicy="no-referrer">'
+      : "");
+  el.title = label;
+  el.setAttribute("aria-label", label);
+  const img = el.querySelector("img");
+  if (img) img.onerror = () => img.remove();
+}
+
 function renderAccountPanel() {
   const panel = document.getElementById("accountPanel");
   if (!panel) return;
@@ -1111,6 +1127,7 @@ function renderAccountPanel() {
       statusRow(" error", "Tidak terhubung ke database") +
       '<p class="account-note">Library Supabase gagal dimuat, aplikasi berjalan ' +
       'dalam mode lokal. <a href="login.html">Coba halaman login</a>.</p>';
+    renderTopbarAvatar("!", "", "Mode lokal — database tidak tersedia");
     if (foot) foot.hidden = false;
     if (note) { note.hidden = false; note.textContent = "Mode lokal: data tersimpan di browser ini (localStorage). Database sedang tidak tersedia."; }
     return;
@@ -1136,6 +1153,7 @@ function renderAccountPanel() {
       "</div></div>" +
       statusRow(view.cls, view.label) +
       '<div class="account-actions"><button class="btn btn-sm account-signout" id="signOutBtn" type="button">Keluar</button></div>';
+    renderTopbarAvatar(initial, avatarUrl, name || email || "Akun");
     if (note) { note.textContent = ""; note.hidden = true; }
     if (foot) foot.hidden = true;
     const img = panel.querySelector(".account-avatar img");
@@ -1163,6 +1181,7 @@ function renderAccountPanel() {
     '<button class="btn btn-sm" id="signUpBtn" type="button">Daftar</button>' +
     "</div></form>" +
     '<p class="account-note">Masuk untuk menyimpan data ke database dan mengaksesnya dari perangkat lain.</p>';
+  renderTopbarAvatar("○", "", "Mode lokal — belum masuk akun");
   if (foot) foot.hidden = false;
   if (note) { note.hidden = false; note.textContent = "Mode lokal: data hanya tersimpan di browser ini dan tidak masuk database. Masuk akun agar semua data tersimpan di database Supabase."; }
   const creds = () => ({
@@ -1281,8 +1300,8 @@ function initSupabase() {
 
 /* ---------- Render & navigasi ---------- */
 const VIEW_TITLES = {
-  dashboard: "Dashboard", proyek: "Proyek Pencarian", prospek: "Prospek", crm: "CRM",
-  aktivitas: "Aktivitas", template: "Template WhatsApp", laporan: "Laporan",
+  dashboard: "Dashboard", proyek: "Proyek", prospek: "Prospek", crm: "CRM",
+  aktivitas: "Aktivitas", template: "Template", laporan: "Laporan",
 };
 
 function render() {
@@ -1314,6 +1333,13 @@ function render() {
   const badge = document.getElementById("badgeAktivitas");
   badge.hidden = due === 0;
   badge.textContent = due;
+  const bellBadge = document.getElementById("bellBadge");
+  if (bellBadge) bellBadge.textContent = due;
+  const bellBtn = document.getElementById("bellBtn");
+  if (bellBtn) {
+    bellBtn.title = due ? due + " follow-up jatuh tempo" : "Tidak ada follow-up jatuh tempo";
+    bellBtn.setAttribute("aria-label", bellBtn.title);
+  }
 
   if (currentView === "dashboard") app.innerHTML = viewDashboard();
   else if (currentView === "proyek") { app.innerHTML = viewProyek(); bindProyek(); }
@@ -1344,8 +1370,25 @@ function init() {
       render();
     };
   });
-  document.getElementById("menuBtn").onclick = () =>
-    setSidebarOpen(!document.getElementById("sidebar").classList.contains("open"));
+  document.getElementById("menuBtn").onclick = () => {
+    if (window.innerWidth <= 820) {
+      setSidebarOpen(!document.getElementById("sidebar").classList.contains("open"));
+    } else {
+      const collapsed = document.body.classList.toggle("sidebar-collapsed");
+      document.getElementById("menuBtn").setAttribute("aria-expanded", String(!collapsed));
+    }
+  };
+  document.getElementById("bellBtn").onclick = () => {
+    currentView = "aktivitas";
+    setSidebarOpen(false);
+    render();
+  };
+  document.getElementById("topbarAvatar").onclick = () => {
+    document.body.classList.remove("sidebar-collapsed");
+    if (window.innerWidth <= 820) setSidebarOpen(true);
+    const panel = document.getElementById("accountPanel");
+    if (panel) panel.scrollIntoView({ block: "end", behavior: "smooth" });
+  };
   document.getElementById("sidebarScrim").onclick = () => setSidebarOpen(false);
 
   document.getElementById("importBtn").onclick = () => openImportModal("");

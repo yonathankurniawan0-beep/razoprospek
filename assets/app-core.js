@@ -827,8 +827,8 @@ function maksHasilSelect(id, value) {
 function viewProyek() {
   const cards = state.projects.map((p) => {
     const s = projectStats(p.id);
-    return `<div class="card project-card">
-      <h2>${esc(p.nama)}</h2>
+    return `<div class="project-item">
+      <h3>${esc(p.nama)}</h3>
       <p class="hint" style="margin:.1rem 0 .7rem">${esc(p.kataKunci || "-")} · ${esc(p.area || "-")} ·
         maks ${p.maksHasil} hasil${p.dibuatPada ? " · dibuat " + esc(fmtDate(String(p.dibuatPada).slice(0, 10))) : ""}</p>
       <div class="project-stats">
@@ -848,14 +848,25 @@ function viewProyek() {
   }).join("");
   const tanpa = projectStats("");
   return `
-  <div class="card section-gap">
-    <h2>Cari Lead Potensial</h2>
-    <p class="hint" style="margin-top:0">Buat proyek pencarian berdasarkan kata kunci bisnis dan area,
-      seperti alur di video Gmap Prospek. <strong>Catatan jujur:</strong> pencarian Google Maps otomatis
-      belum tersedia di RazoProspek — proyek diisi lewat <strong>Import CSV</strong> (tombol di atas atau
-      di kartu proyek), lalu disaring dengan filter website dan dikelola di CRM.</p>
+  <div class="page-head">
+    <div class="page-head-text">
+      <p class="page-eyebrow">Proyek</p>
+      <h2 class="page-title">Proyek Prospek</h2>
+      <p class="page-sub">Temukan calon pelanggan dan kelola setiap proyek di satu tempat.</p>
+    </div>
+    <button class="btn btn-primary page-head-action" type="button" id="tambahProspekBtn">Tambah prospek</button>
+  </div>
+  <div class="card section-gap search-card">
+    <h3 class="card-title-lg">Cari Lead Potensial</h3>
+    <p class="card-sub">Cari lead potensial berdasarkan kata kunci dan lokasi.</p>
+    <div class="card-divider" aria-hidden="true"></div>
+    <p class="search-note">Hasil disaring otomatis: hanya bisnis yang memiliki nomor kontak yang masuk.
+      Isi jenis usaha calon pelanggan Anda sebagai kata kunci.
+      <strong>Catatan:</strong> pencarian Google Maps otomatis belum tersedia di RazoProspek —
+      proyek yang dibuat di sini diisi lewat <strong>Import CSV</strong>, lalu hasilnya disaring
+      dengan filter website di menu Prospek dan dikelola di CRM.</p>
     <form id="projectForm">
-      <div class="form-grid">
+      <div class="search-form-grid">
         <div><label for="pNama">Nama Proyek</label>
           <input id="pNama" placeholder="Opsional: Restoran Bekasi"></div>
         <div><label for="pKataKunci">Kata Kunci Bisnis</label>
@@ -865,23 +876,32 @@ function viewProyek() {
         <div><label for="pMaksHasil">Maksimal Hasil</label>
           ${maksHasilSelect("pMaksHasil", 20)}</div>
       </div>
-      <button class="btn btn-primary" type="submit">+ Buat Proyek</button>
+      <div class="search-form-actions">
+        <button class="btn btn-primary" type="submit"><span aria-hidden="true">+</span> Cari Lead Potensial</button>
+      </div>
     </form>
   </div>
-  <h2 class="section-heading">Daftar Proyek
-    <span class="pill">${state.projects.length} Proyek Aktif</span></h2>
-  ${state.projects.length
-    ? `<div class="grid grid-2">${cards}</div>`
-    : emptyState("Belum ada proyek pencarian",
-        "Buat proyek pertama di atas, lalu import CSV lead ke proyek tersebut.")}
-  ${tanpa.prospek ? `<div class="card" style="margin-top:1rem">
-    <h2>Tanpa proyek</h2>
-    <p class="hint" style="margin:0">${tanpa.prospek} lead belum tergabung ke proyek mana pun
-      (${tanpa.webBelumTerdeteksi} web belum terdeteksi, ${tanpa.masukCRM} masuk CRM).
-      Pindahkan lewat detail prospek atau import ulang CSV ke proyek tujuan.</p>
-    <div class="row-actions" style="margin-top:.8rem">
-      <button class="btn btn-sm" data-project-action="prospek" data-id="__tanpa">Lihat Prospek Tanpa Proyek</button>
-    </div></div>` : ""}`;
+  <div class="card daftar-card">
+    <div class="daftar-head">
+      <div>
+        <h3 class="card-title-lg">Daftar Proyek</h3>
+        <p class="card-sub">Kelola data setiap proyek dan pantau perkembangan prospeknya.</p>
+      </div>
+      <span class="count-badge">${state.projects.length} Proyek Aktif</span>
+    </div>
+    ${state.projects.length
+      ? `<div class="project-list">${cards}</div>`
+      : `<div class="daftar-empty"><strong>Belum ada proyek pencarian</strong>
+          <p>Buat proyek pertama lewat formulir di atas, lalu import CSV lead ke proyek tersebut.</p></div>`}
+    ${tanpa.prospek ? `<div class="project-item project-item-tanpa">
+      <h3>Tanpa proyek</h3>
+      <p class="hint" style="margin:0">${tanpa.prospek} lead belum tergabung ke proyek mana pun
+        (${tanpa.webBelumTerdeteksi} web belum terdeteksi, ${tanpa.masukCRM} masuk CRM).
+        Pindahkan lewat detail prospek atau import ulang CSV ke proyek tujuan.</p>
+      <div class="row-actions" style="margin-top:.8rem">
+        <button class="btn btn-sm" data-project-action="prospek" data-id="__tanpa">Lihat Prospek Tanpa Proyek</button>
+      </div></div>` : ""}
+  </div>`;
 }
 
 function openProjectEdit(id) {
