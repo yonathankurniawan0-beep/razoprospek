@@ -1007,13 +1007,6 @@ function viewProyek() {
   }).join("");
   const tanpa = projectStats("");
   return `
-  <div class="page-head">
-    <div class="page-head-text">
-      <p class="page-eyebrow">Proyek</p>
-      <h2 class="page-title">Proyek Prospek</h2>
-      <p class="page-sub">Kelola proyek dan prospek jasa website dalam satu tempat.</p>
-    </div>
-  </div>
   <div class="card daftar-card">
     <div class="daftar-head">
       <div>
