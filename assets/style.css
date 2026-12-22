@@ -35,7 +35,6 @@ label{font-size:.82rem;font-weight:600;color:var(--muted);display:block;margin-b
 .topbar-actions{display:flex;gap:.5rem;flex-wrap:wrap}
 .menu-btn{display:none;background:none;border:1px solid var(--line);border-radius:9px;padding:.35rem .6rem}
 .content{padding:1.4rem;max-width:1440px;width:100%;margin:0 auto}
-.footer{padding:1rem 1.4rem;color:var(--muted);font-size:.82rem;text-align:center}
 .notice{margin:1rem 1.4rem 0;padding:.7rem 1rem;border-radius:10px;background:var(--green-bg);color:var(--green);font-weight:600}
 .notice.error{background:var(--red-bg);color:var(--red)}
 
@@ -629,6 +628,7 @@ body.modal-open{overflow:hidden}
 .sidebar-foot{border-top:1px solid var(--line);padding-top:.9rem}
 .sidebar-foot p{margin:0 0 .45rem;line-height:1.55}
 .sidebar-foot p:last-child{margin-bottom:0}
+.sidebar-foot p:has(+ #storageNote[hidden]){margin-bottom:0}
 .sidebar-foot a{font-weight:700;text-decoration:none}
 .sidebar-foot a:hover{text-decoration:underline}
 

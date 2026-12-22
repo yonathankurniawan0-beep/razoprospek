@@ -1110,7 +1110,7 @@ function renderAccountPanel() {
       statusRow(" error", "Tidak terhubung ke database") +
       '<p class="account-note">Library Supabase gagal dimuat, aplikasi berjalan ' +
       'dalam mode lokal. <a href="login.html">Coba halaman login</a>.</p>';
-    if (note) note.textContent = "Mode lokal: data tersimpan di browser ini (localStorage). Database sedang tidak tersedia.";
+    if (note) { note.hidden = false; note.textContent = "Mode lokal: data tersimpan di browser ini (localStorage). Database sedang tidak tersedia."; }
     return;
   }
   if (sbUser) {
@@ -1134,7 +1134,7 @@ function renderAccountPanel() {
       "</div></div>" +
       statusRow(view.cls, view.label) +
       '<div class="account-actions"><button class="btn btn-sm account-signout" id="signOutBtn" type="button">Keluar</button></div>';
-    if (note) note.textContent = "Semua data tersimpan di database Supabase akun Anda. Cache browser hanya untuk tampilan cepat dan antrean sinkron saat koneksi terputus.";
+    if (note) { note.textContent = ""; note.hidden = true; }
     const img = panel.querySelector(".account-avatar img");
     if (img) img.onerror = () => img.remove();
     document.getElementById("signOutBtn").onclick = async () => {
@@ -1160,7 +1160,7 @@ function renderAccountPanel() {
     '<button class="btn btn-sm" id="signUpBtn" type="button">Daftar</button>' +
     "</div></form>" +
     '<p class="account-note">Masuk untuk menyimpan data ke database dan mengaksesnya dari perangkat lain.</p>';
-  if (note) note.textContent = "Mode lokal: data hanya tersimpan di browser ini dan tidak masuk database. Masuk akun agar semua data tersimpan di database Supabase.";
+  if (note) { note.hidden = false; note.textContent = "Mode lokal: data hanya tersimpan di browser ini dan tidak masuk database. Masuk akun agar semua data tersimpan di database Supabase."; }
   const creds = () => ({
     email: document.getElementById("authEmail").value.trim(),
     password: document.getElementById("authPassword").value,
