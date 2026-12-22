@@ -459,6 +459,7 @@ function leadById(id) { return state.leads.find((l) => l.id === id); }
 
 /* ---------- Pembelian & lampiran per prospek ---------- */
 const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+const ATTACHMENT_MAX_PER_LEAD = 20;
 const ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"];
 function purchasesForLead(leadId) {
   return state.purchases.filter((p) => p.leadId === String(leadId))

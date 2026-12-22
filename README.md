@@ -182,12 +182,17 @@ terhubung; fitur lain tidak terpengaruh.
   banyak jadwal per prospek dengan tanggal & jam WIB, bisa ditandai
   selesai/dihapus, tampil sebagai pengingat di Dashboard/Aktivitas;
   kartu Preferensi kontak — penanda Jangan dihubungi berlaku juga untuk
-  nomor yang sama di proyek lain), **WhatsApp** (template + isi pesan bisa
-  disunting, kirim via `wa.me`, tandai dihubungi), **Pembelian** (catatan
-  transaksi per prospek + total), **Riwayat** (perubahan status, pesan,
-  broadcast, pembelian, lampiran), dan **Lampiran** (upload gambar/PDF
-  maks 5 MB ke bucket privat Supabase Storage `lampiran`; mode lokal hanya
-  mencatat nama file, file-nya tidak tersimpan).
+  nomor yang sama di proyek lain), **WhatsApp** (template pesan + pratinjau
+  pesan bisa disunting; **Kirim melalui gateway** mengirim satu pesan lewat
+  Edge Function `broadcast-whatsapp` tanpa mengubah status prospek
+  otomatis, atau kirim via `wa.me`, tandai dihubungi), **Pembelian &
+  repeat order** (catat pembelian menjadikan prospek status Deal, nilai
+  terpisah dari estimasi nilai deal, pengingat penawaran ulang opsional
+  menjadi jadwal follow-up), **Riwayat** (kartu Riwayat aktivitas +
+  kartu Riwayat pengiriman WhatsApp khusus pengiriman gateway), dan
+  **Lampiran prospek** (upload gambar/PDF maks 5 MB per file dan 20 file
+  per prospek ke bucket privat Supabase Storage `lampiran`; mode lokal
+  hanya mencatat nama file, file-nya tidak tersimpan).
 - **CRM** — daftar proyek CRM; klik proyek untuk membuka CRM-nya: tampilan
   Daftar (tabel prospek, status dropdown, catatan inline, chip filter
   status/follow-up) dan Pipeline kanban 6 tahap (Belum dihubungi,

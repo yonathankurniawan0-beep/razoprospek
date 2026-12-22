@@ -1334,29 +1334,30 @@ function detailWaState(lead) {
   };
   return detailWaDraft;
 }
+let detailWaSending = false;
 function viewDetailWhatsApp(lead) {
   const wa = detailWaState(lead);
   const jangan = isJanganDihubungi(lead);
-  const broadcastCount = (lead.riwayat || [])
-    .filter((r) => /broadcast/i.test(r.catatan || "")).length;
   return `<div class="card detail-tab-card">
-    <h3 class="detail-card-title">Kirim WhatsApp</h3>
     <p class="detail-wa-meta"><span class="phone-num">${esc(lead.telepon || "—")}</span>
-      ${waBadge(lead)}
-      ${broadcastCount ? `<span class="hint">· pernah menerima ${broadcastCount} broadcast</span>` : ""}</p>
+      ${waBadge(lead)}</p>
     ${jangan
       ? '<p class="notice error detail-inline-notice">Prospek ini menandai preferensi: jangan dihubungi. Hormati permintaan tersebut.</p>'
       : `<label for="dTemplate">Template pesan</label>
     <select id="dTemplate">${state.templates.map((t) =>
       `<option value="${esc(t.id)}" ${t.id === wa.templateId ? "selected" : ""}>${esc(t.nama)}</option>`).join("")}</select>
-    <label for="dWaMessage" style="margin-top:.8rem">Isi pesan</label>
+    <label for="dWaMessage" style="margin-top:.9rem">Pratinjau pesan</label>
     <textarea id="dWaMessage" rows="8">${esc(wa.message)}</textarea>
-    <div class="modal-actions">
-      <button class="btn btn-primary" id="dSendWa" type="button">Kirim via WhatsApp</button>
+    <div class="detail-wa-actions">
+      <button class="btn btn-primary detail-save-btn" id="dSendGateway" type="button"
+        ${detailWaSending ? "disabled" : ""}>${detailWaSending ? "Mengirim…" : "Kirim melalui gateway"}</button>
+      <button class="btn" id="dSendWa" type="button">Kirim via WhatsApp (wa.me)</button>
       <button class="btn" id="dMarkContacted" type="button"
         ${lead.inCRM && lead.status !== "Belum dihubungi" ? "disabled" : ""}>Tandai dihubungi</button>
-      <span class="hint">Kirim membuka WhatsApp dengan pesan terisi; riwayat langsung tercatat dan status menjadi Dihubungi, jadi pastikan pesan benar-benar kamu kirim di WhatsApp.</span>
-    </div>`}
+    </div>
+    <p class="hint detail-gateway-note">Pengirim gateway: nomor gateway WhatsApp yang terhubung.</p>
+    <p class="hint detail-gateway-note">Pengiriman melalui gateway tidak otomatis mengubah status prospek. Perbarui status setelah menghubungi bisnis.</p>
+    <p class="hint detail-gateway-note">Kirim via WhatsApp (wa.me) membuka WhatsApp dengan pesan terisi; riwayat langsung tercatat dan status menjadi Dihubungi, jadi pastikan pesan benar-benar kamu kirim di WhatsApp.</p>`}
   </div>`;
 }
 
@@ -1364,32 +1365,11 @@ function viewDetailPembelian(lead) {
   const purchases = purchasesForLead(lead.id);
   const total = totalPembelian(lead.id);
   return `<div class="card detail-tab-card">
-    <h3 class="detail-card-title">Pembelian</h3>
-    <div class="detail-summary-row">
-      <div><span class="stat-label">Total pembelian</span>
-        <div class="detail-summary-num">${esc(fmtRupiah(total))}</div></div>
-      <div><span class="stat-label">Transaksi</span>
-        <div class="detail-summary-num">${purchases.length}</div></div>
-      <div><span class="stat-label">Pembelian terakhir</span>
-        <div class="detail-summary-num">${purchases.length ? esc(fmtDate(purchases[0].tanggal)) : "—"}</div></div>
-    </div>
-    <form id="purchaseForm" class="detail-purchase-form">
-      <div class="detail-form-row detail-form-row-3">
-        <div><label for="pTanggal">Tanggal</label>
-          <input id="pTanggal" type="date" value="${esc(todayStr())}" required></div>
-        <div><label for="pProduk">Produk / layanan</label>
-          <input id="pProduk" placeholder="mis. Website company profile" required></div>
-        <div><label for="pNilai">Nilai (Rupiah)</label>
-          <input id="pNilai" type="number" min="0" step="1000" value="0" required></div>
-      </div>
-      <label for="pCatatan">Catatan (opsional)</label>
-      <input id="pCatatan" placeholder="mis. DP 50%, pelunasan setelah tayang">
-      <div class="detail-save-row">
-        <button class="btn btn-primary" type="submit">Tambah pembelian</button>
-      </div>
-    </form>
-    ${purchases.length ? `<div class="table-wrap detail-table-wrap"><table class="detail-table">
-      <thead><tr><th>Tanggal</th><th>Produk / layanan</th><th>Nilai</th><th>Catatan</th><th>Aksi</th></tr></thead>
+    <h3 class="detail-card-title">Pembelian &amp; repeat order</h3>
+    ${purchases.length ? `<p class="detail-purchase-total">Total pembelian <strong>${esc(fmtRupiah(total))}</strong>
+      · ${purchases.length} transaksi · terakhir ${esc(fmtDate(purchases[0].tanggal))}</p>
+    <div class="table-wrap detail-table-wrap"><table class="detail-table">
+      <thead><tr><th>Tanggal</th><th>Produk / jasa yang dibeli</th><th>Nilai</th><th>Catatan</th><th>Aksi</th></tr></thead>
       <tbody>${purchases.map((p) => `<tr>
         <td>${esc(fmtDate(p.tanggal))}</td>
         <td><strong>${esc(p.produk)}</strong></td>
@@ -1398,74 +1378,119 @@ function viewDetailPembelian(lead) {
         <td><button class="crm-remove-btn" type="button" data-delete-purchase="${esc(p.id)}"
           title="Hapus catatan pembelian ${esc(p.produk)}">🗑 Hapus</button></td>
       </tr>`).join("")}</tbody></table></div>`
-      : '<p class="hint">Belum ada catatan pembelian untuk prospek ini.</p>'}
+      : '<p class="hint detail-purchase-empty">Belum ada pembelian tercatat.</p>'}
+    <form id="purchaseForm" class="detail-purchase-form">
+      <label for="pProduk">Produk / jasa yang dibeli</label>
+      <input id="pProduk" placeholder="mis. Website company profile" required>
+      <div class="detail-form-row" style="margin-top:1rem">
+        <div><label for="pTanggal">Tanggal pembelian</label>
+          <input id="pTanggal" type="date" value="${esc(todayStr())}" required></div>
+        <div><label for="pNilai">Nilai pembelian (Rp)</label>
+          <input id="pNilai" type="number" min="0" step="1000" placeholder="0" required></div>
+      </div>
+      <label for="pIngatkan">Ingatkan penawaran ulang (WIB, opsional)</label>
+      <input id="pIngatkan" type="datetime-local">
+      <label for="pCatatan" style="margin-top:.9rem">Catatan (opsional)</label>
+      <input id="pCatatan" placeholder="mis. DP 50%, pelunasan setelah tayang">
+      <p class="hint detail-purchase-note">Pembelian tercatat menjadikan prospek pelanggan dengan status Deal. Nilai pembelian dicatat terpisah dari estimasi nilai deal.</p>
+      <div class="detail-save-row">
+        <button class="btn btn-primary detail-save-btn" type="submit">Catat pembelian</button>
+      </div>
+    </form>
   </div>`;
 }
 
+function isGatewayRiwayat(r) {
+  return /diterima gateway/i.test(String((r && r.catatan) || ""));
+}
+function detailRiwayatJudul(catatan) {
+  const c = String(catatan || "");
+  if (/^Masuk CRM/i.test(c)) return ["Ditambahkan ke CRM", "Prospek ditambahkan ke CRM dari proyek."];
+  if (/^Dikeluarkan dari CRM/i.test(c)) return ["Dikeluarkan dari CRM", c];
+  if (/^Status CRM berubah/i.test(c)) return ["Status berubah", c];
+  if (/^Preferensi kontak/i.test(c)) return ["Preferensi kontak diubah", c];
+  if (/WhatsApp/i.test(c)) return ["Pesan WhatsApp", c];
+  if (/sudah dihubungi|ditandai/i.test(c)) return ["Ditandai dihubungi", c];
+  return [c, ""];
+}
+function fmtRiwayatWhen(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+    " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
 function detailTimeline(lead) {
   const items = [];
   for (const r of lead.riwayat || []) {
-    items.push({ tanggal: r.tanggal || "", teks: r.catatan || "", jenis: "Riwayat" });
+    if (isGatewayRiwayat(r)) continue;
+    const [judul, detail] = detailRiwayatJudul(r.catatan);
+    items.push({ tanggal: r.tanggal || "", judul, detail });
   }
   for (const p of purchasesForLead(lead.id)) {
     items.push({
-      tanggal: p.tanggal ? p.tanggal + "T00:00:00" : p.dibuatPada,
-      teks: "Pembelian " + p.produk + " senilai " + fmtRupiah(p.nilai) +
-        (p.catatan ? " — " + p.catatan : ""),
-      jenis: "Pembelian",
+      tanggal: p.dibuatPada || (p.tanggal ? p.tanggal + "T00:00:00" : ""),
+      judul: "Pembelian tercatat",
+      detail: p.produk + " senilai " + fmtRupiah(p.nilai) +
+        " pada " + fmtDate(p.tanggal) + (p.catatan ? " — " + p.catatan : ""),
     });
   }
   for (const a of attachmentsForLead(lead.id)) {
     items.push({
       tanggal: a.dibuatPada || "",
-      teks: (a.localOnly ? "Lampiran dicatat (file belum terunggah): " : "Lampiran diunggah: ") + a.nama,
-      jenis: "Lampiran",
+      judul: a.localOnly ? "Lampiran dicatat" : "Lampiran diunggah",
+      detail: a.nama + (a.localOnly ? " (file belum terunggah)" : ""),
     });
   }
   for (const f of followupsForLead(lead.id)) {
+    const jadwal = String(f.jadwal || "").slice(0, 19).replace("T", " ");
     items.push({
-      tanggal: f.jadwal,
-      teks: (f.selesai ? "Follow-up selesai: " : "Follow-up terjadwal: ") +
-        (f.tindakan || "Follow-up") + " (" + fmtFollowupWhen(f) + ")",
-      jenis: "Follow-up",
+      tanggal: f.dibuatPada || f.jadwal || "",
+      judul: f.selesai ? "Follow-up selesai" : "Follow-up dijadwalkan",
+      detail: "Jadwal: " + (f.tindakan || "Follow-up") + (jadwal ? " - " + jadwal : ""),
     });
   }
-  return items.filter((i) => i.teks)
+  return items.filter((i) => i.judul)
     .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+}
+function gatewayTimeline(lead) {
+  return (lead.riwayat || []).filter(isGatewayRiwayat)
+    .map((r) => ({
+      tanggal: r.tanggal || "",
+      judul: /broadcast/i.test(r.catatan || "")
+        ? "Broadcast diterima gateway" : "Pesan diterima gateway",
+      detail: r.catatan || "",
+    }))
+    .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+}
+function detailTimelineHtml(items) {
+  return `<ul class="detail-timeline">${items.map((i) => `<li>
+    <strong>${esc(i.judul)}</strong>
+    ${i.tanggal ? `<span class="detail-timeline-when">${esc(fmtRiwayatWhen(i.tanggal))}</span>` : ""}
+    ${i.detail ? `<span class="detail-timeline-detail">${esc(i.detail)}</span>` : ""}
+  </li>`).join("")}</ul>`;
 }
 function viewDetailRiwayat(lead) {
   const items = detailTimeline(lead);
+  const gateway = gatewayTimeline(lead);
   return `<div class="card detail-tab-card">
-    <h3 class="detail-card-title">Riwayat</h3>
-    ${items.length ? `<ul class="history detail-history">${items.map((i) => {
-      const when = i.tanggal
-        ? new Date(i.tanggal).toLocaleString("id-ID", {
-            day: "numeric", month: "short", year: "numeric",
-            hour: "2-digit", minute: "2-digit",
-          })
-        : "";
-      return `<li><span class="pill detail-history-kind">${esc(i.jenis)}</span>
-        <span class="when">${esc(when)}</span><br>${esc(i.teks)}</li>`;
-    }).join("")}</ul>`
-      : '<p class="hint">Belum ada riwayat untuk prospek ini. Perubahan status, pesan WhatsApp, pembelian, dan lampiran akan tercatat di sini.</p>'}
+    <h3 class="detail-card-title">Riwayat aktivitas</h3>
+    ${items.length ? detailTimelineHtml(items)
+      : '<p class="hint">Belum ada riwayat aktivitas untuk prospek ini. Perubahan status, pesan WhatsApp, pembelian, dan lampiran akan tercatat di sini.</p>'}
+  </div>
+  <div class="card detail-tab-card detail-stack-card">
+    <h3 class="detail-card-title">Riwayat pengiriman WhatsApp</h3>
+    ${gateway.length ? detailTimelineHtml(gateway)
+      : '<p class="detail-followup-empty">Belum ada pengiriman melalui gateway.</p>'}
   </div>`;
 }
 
 function viewDetailLampiran(lead) {
   const attachments = attachmentsForLead(lead.id);
   const loggedIn = !!(sbClient && sbUser);
+  const full = attachments.length >= ATTACHMENT_MAX_PER_LEAD;
   return `<div class="card detail-tab-card">
-    <h3 class="detail-card-title">Lampiran</h3>
-    <p class="hint detail-lampiran-hint">Gambar (PNG/JPG/WebP/GIF) atau PDF, maksimal 5 MB per file.
-      ${loggedIn
-        ? "File tersimpan privat di Supabase Storage dan hanya bisa diakses akun Anda."
-        : "Mode lokal: hanya nama file yang dicatat di browser ini — file-nya sendiri tidak tersimpan. Masuk akun agar file benar-benar terunggah."}</p>
-    <form id="attachmentForm" class="detail-attachment-form">
-      <input id="aFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
-        aria-label="Pilih file lampiran">
-      <button class="btn btn-primary" id="aUpload" type="submit" ${detailBusy ? "disabled" : ""}>
-        ${detailBusy ? "Mengunggah…" : loggedIn ? "Upload lampiran" : "Catat lampiran"}</button>
-    </form>
+    <h3 class="detail-card-title">Lampiran prospek</h3>
     ${attachments.length ? `<div class="table-wrap detail-table-wrap"><table class="detail-table">
       <thead><tr><th>Nama file</th><th>Ukuran</th><th>Tanggal</th><th>Aksi</th></tr></thead>
       <tbody>${attachments.map((a) => `<tr>
@@ -1481,7 +1506,17 @@ function viewDetailLampiran(lead) {
             title="Hapus lampiran ${esc(a.nama)}" ${detailBusy ? "disabled" : ""}>🗑 Hapus</button>
         </div></td>
       </tr>`).join("")}</tbody></table></div>`
-      : '<p class="hint">Belum ada lampiran untuk prospek ini.</p>'}
+      : '<p class="hint detail-lampiran-empty">Belum ada lampiran. Simpan katalog, penawaran, atau dokumen untuk prospek ini.</p>'}
+    <form id="attachmentForm" class="detail-attachment-form">
+      <label for="aFile">Pilih lampiran</label>
+      <input id="aFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+        aria-label="Pilih lampiran" ${full ? "disabled" : ""}>
+      <p class="hint detail-lampiran-note">Maksimal 5 MB per file dan 20 file per prospek. Lampiran hanya tersedia untuk akun Anda dan tidak otomatis dikirim melalui WhatsApp.</p>
+      ${full ? '<p class="hint">Batas 20 file tercapai. Hapus lampiran lama untuk mengunggah yang baru.</p>' : ""}
+      ${loggedIn ? "" : '<p class="hint">Mode lokal: hanya nama file yang dicatat di browser ini — file-nya sendiri tidak tersimpan. Masuk akun agar file benar-benar terunggah.</p>'}
+      <button class="btn btn-primary detail-full-btn detail-upload-btn" id="aUpload" type="submit"
+        ${detailBusy || full ? "disabled" : ""}>${detailBusy ? "Mengunggah…" : "Unggah lampiran"}</button>
+    </form>
   </div>`;
 }
 
@@ -1682,6 +1717,84 @@ function bindDetail() {
       };
     });
   }
+  const gatewayBtn = document.getElementById("dSendGateway");
+  if (gatewayBtn) gatewayBtn.onclick = async () => {
+    if (detailWaSending) return;
+    const tpl = state.templates.find((t) => t.id === (tplSel && tplSel.value)) || state.templates[0];
+    const message = String(waMessage ? waMessage.value : "").trim();
+    if (!message) { showNotice("Pratinjau pesan kosong, tidak dikirim.", true); return; }
+    if (isJanganDihubungi(lead)) {
+      showNotice("Prospek ini berpreferensi Jangan dihubungi, pesan tidak dikirim.", true);
+      return;
+    }
+    if (!isValidMobilePhone(lead.telepon)) {
+      showNotice("Nomor prospek bukan nomor HP valid, pesan tidak dikirim.", true);
+      return;
+    }
+    if (!lead.inCRM) {
+      showNotice("Masukkan prospek ke CRM dulu sebelum mengirim melalui gateway.", true);
+      return;
+    }
+    if (!sbClient || !sbUser) {
+      showNotice("Kirim melalui gateway butuh login dan gateway WhatsApp yang terhubung " +
+        "(Fonnte hosted atau WuzAPI di VPS sendiri). Masuk ke akun Anda dulu; " +
+        "panduan pemasangannya ada di docs/BROADCAST-SETUP.md.", true);
+      return;
+    }
+    detailWaSending = true;
+    render();
+    try {
+      const { data, error } = await sbClient.functions.invoke("broadcast-whatsapp", {
+        body: {
+          template_name: tpl ? tpl.nama : "WhatsApp",
+          update_status: false,
+          items: [{ client_id: lead.id, message }],
+        },
+      });
+      if (error) {
+        let payload = null;
+        try {
+          const ctx = error.context;
+          if (ctx && typeof ctx.json === "function") payload = await ctx.json();
+        } catch (e) { /* pesan umum di bawah */ }
+        const code = String(payload?.error || "");
+        const reason = code === "broadcast_not_configured"
+          ? "Gateway WhatsApp belum terhubung (secret belum diisi). Ikuti docs/BROADCAST-SETUP.md."
+          : /not found|404|failed to fetch|functions/i.test(String(error.message || error))
+            ? "Edge Function broadcast-whatsapp belum di-deploy. Ikuti docs/BROADCAST-SETUP.md."
+            : "Gateway menolak pengiriman" +
+              (payload?.reason ? ": " + String(payload.reason).slice(0, 120) : "") + ".";
+        showNotice(reason, true);
+        return;
+      }
+      const result = (Array.isArray(data?.results) ? data.results : [])
+        .find((r) => String(r.client_id) === String(lead.id));
+      if (!result || !result.ok) {
+        showNotice("Pesan gagal dikirim melalui gateway" +
+          (result && result.reason ? ": " + String(result.reason).slice(0, 160) : "") + ".", true);
+        return;
+      }
+      /* Backend sudah mencatat riwayat yang sama di database; catat
+         lokal + sync agar antrean outbox lama tidak menimpanya.
+         Status prospek TIDAK diubah (sesuai keterangan referensi). */
+      lead.riwayat = lead.riwayat || [];
+      lead.riwayat.push({
+        tanggal: new Date().toISOString(),
+        catatan: 'Pesan WhatsApp template "' + (tpl ? tpl.nama : "WhatsApp") +
+          '" diterima gateway.',
+      });
+      saveState();
+      await syncLead(lead);
+      showNotice("Pesan diterima gateway untuk " + lead.nama +
+        ". Status prospek tidak berubah otomatis.");
+    } catch (e) {
+      showNotice("Gagal menghubungi gateway: " +
+        String((e && e.message) || e).slice(0, 120), true);
+    } finally {
+      detailWaSending = false;
+      render();
+    }
+  };
   const sendBtn = document.getElementById("dSendWa");
   if (sendBtn) sendBtn.onclick = () => {
     const tpl = state.templates.find((t) => t.id === (tplSel && tplSel.value)) || state.templates[0];
@@ -1719,14 +1832,47 @@ function bindDetail() {
     const produk = document.getElementById("pProduk").value.trim();
     const nilai = Number(document.getElementById("pNilai").value);
     const catatan = document.getElementById("pCatatan").value.trim();
+    const ingatkan = document.getElementById("pIngatkan").value;
     if (!tanggal || !produk || !(nilai >= 0)) {
-      showNotice("Isi tanggal, produk/layanan, dan nilai pembelian yang valid.", true);
+      showNotice("Isi produk/jasa, tanggal pembelian, dan nilai pembelian yang valid.", true);
+      return;
+    }
+    if (ingatkan && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(ingatkan)) {
+      showNotice("Tanggal & jam pengingat penawaran ulang tidak valid.", true);
       return;
     }
     const purchase = addPurchaseRecord(lead.id, { tanggal, produk, nilai, catatan });
     syncPurchase(purchase);
+    /* Pembelian tercatat menjadikan prospek pelanggan status Deal;
+       nilai pembelian tetap terpisah dari estimasi nilai deal. */
+    const previousStatus = lead.inCRM ? lead.status : "";
+    lead.inCRM = true;
+    lead.status = "Deal";
+    lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0,
+      STATUSES.indexOf("Deal"));
+    if (previousStatus !== "Deal") {
+      lead.riwayat = lead.riwayat || [];
+      lead.riwayat.push({
+        tanggal: new Date().toISOString(),
+        catatan: previousStatus
+          ? "Status CRM berubah dari " + previousStatus + " menjadi Deal (pembelian tercatat)."
+          : "Masuk CRM dengan status Deal (pembelian tercatat).",
+      });
+    }
+    let reminder = null;
+    if (ingatkan) {
+      reminder = addFollowupRecord(lead.id, {
+        tindakan: "Penawaran ulang: " + produk,
+        jadwal: ingatkan.slice(0, 16) + ":00+07:00",
+      });
+      syncFollowup(reminder);
+    }
+    saveState();
+    syncLead(lead);
     render();
-    showNotice("Pembelian " + produk + " dicatat untuk " + lead.nama + ".");
+    showNotice("Pembelian " + produk + " dicatat untuk " + lead.nama +
+      "; status menjadi Deal." +
+      (reminder ? " Pengingat penawaran ulang dijadwalkan " + fmtFollowupWhen(reminder) + "." : ""));
   };
   document.querySelectorAll("[data-delete-purchase]").forEach((b) => {
     b.onclick = () => {
@@ -1748,6 +1894,10 @@ function bindDetail() {
     e.preventDefault();
     const input = document.getElementById("aFile");
     const file = input && input.files && input.files[0];
+    if (attachmentsForLead(lead.id).length >= ATTACHMENT_MAX_PER_LEAD) {
+      showNotice("Batas 20 file per prospek tercapai. Hapus lampiran lama dulu.", true);
+      return;
+    }
     const problem = validateAttachmentFile(file);
     if (problem) { showNotice(problem, true); return; }
     if (!sbClient || !sbUser) {
@@ -3444,7 +3594,7 @@ if (typeof module !== "undefined" && module.exports) {
     syncFollowups, syncFollowup, deleteRemoteFollowup, viewAktivitas,
     purchasesForLead, totalPembelian, addPurchaseRecord, deletePurchaseRecord,
     attachmentsForLead, addAttachmentRecord, deleteAttachmentRecord,
-    validateAttachmentFile, viewDetail, detailTimeline, applyDetailDraft,
+    validateAttachmentFile, ATTACHMENT_MAX_PER_LEAD, viewDetail, detailTimeline, gatewayTimeline, applyDetailDraft,
     syncPurchases, syncPurchase, syncAttachments, syncAttachment,
     deleteRemotePurchase, deleteRemoteAttachment, cleanupLeadChildren,
     uploadAttachment, routeFromHash, hashForCurrentView,

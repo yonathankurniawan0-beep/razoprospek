@@ -1238,3 +1238,24 @@ body.sidebar-collapsed .sidebar{display:none}
   .detail-followup-row{grid-template-columns:1fr}
   .detail-followup-item{align-items:flex-start}
 }
+/* Tab detail lain ala referensi: WhatsApp gateway, Pembelian, Riwayat, Lampiran */
+.detail-wa-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.1rem}
+.detail-gateway-note{margin:.9rem 0 0;line-height:1.55}
+.detail-purchase-empty{margin:0 0 1.1rem}
+.detail-purchase-total{margin:0 0 .9rem}
+.detail-purchase-form{border-top:1px solid var(--line);padding-top:1.1rem;margin-top:1.1rem}
+.detail-purchase-note{margin:1rem 0 0;line-height:1.55}
+.detail-timeline{list-style:none;margin:0;padding:0}
+.detail-timeline li{display:grid;gap:.15rem;padding:.8rem 0 .8rem 1rem;border-left:2px solid var(--line)}
+.detail-timeline li:first-child{padding-top:.1rem}
+.detail-timeline li:last-child{padding-bottom:.1rem}
+.detail-timeline-when{color:var(--muted);font-size:.85rem}
+.detail-timeline-detail{color:#475569;overflow-wrap:anywhere}
+.detail-lampiran-empty{margin:0 0 1.1rem}
+.detail-attachment-form{display:block;margin:0}
+.detail-attachment-form input[type=file]{width:100%}
+.detail-lampiran-note{margin:.9rem 0 0;line-height:1.55}
+.detail-upload-btn{margin-top:1.1rem}
+@media (max-width:640px){
+  .detail-wa-actions .btn{width:100%;justify-content:center}
+}
