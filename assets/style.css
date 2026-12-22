@@ -1017,11 +1017,9 @@ body.sidebar-collapsed .sidebar{display:none}
 .crm-chip-count{background:#f1f5f9;color:var(--muted);border-radius:999px;padding:.02rem .5rem;font-size:.8rem;font-weight:750}
 .crm-chip-count.amber{background:var(--amber-bg);color:var(--amber)}
 .crm-table-wrap{border:0;box-shadow:none;border-radius:0}
-.crm-table{min-width:920px}
+.crm-table{min-width:760px}
 .crm-table td{vertical-align:middle}
 .crm-status-select{width:auto;min-width:168px;padding:.55rem .7rem;border-radius:10px;background:#f8fafc}
-.crm-note-input{border:0;background:#f8fafc;border-radius:9px;padding:.55rem .7rem;min-width:190px}
-.crm-note-input:focus{outline:2px solid var(--teal-soft);background:#fff}
 .crm-row-actions{align-items:center;flex-wrap:nowrap}
 .crm-wa-btn{color:#15803d;border-color:#bbf7d0;background:#f0fdf4;gap:.4rem;white-space:nowrap}
 .crm-wa-btn svg{width:14px;height:14px;flex:none}
@@ -1384,7 +1382,7 @@ body.sidebar-collapsed .sidebar{display:none}
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .prospek-table{min-width:1088px}
 .prospek-table .c-no{width:48px}
-.crm-table{min-width:968px}
+.crm-table{min-width:808px}
 .crm-table .col-no{width:48px}
 @media (max-width:1180px){
   .topbar-crm{order:3;flex:1 1 100%;justify-content:flex-start}

@@ -715,7 +715,7 @@ function crmList(crm) {
         <span class="crm-chip-count${v === "__due" ? " amber" : ""}">${n}</span></button>`).join("")}
     </div>
     <div class="table-wrap crm-table-wrap"><table class="crm-table">
-      <thead><tr><th class="col-no">No.</th><th>Prospek</th><th>Status</th><th>Follow-up</th><th>Catatan</th><th>Aksi</th></tr></thead>
+      <thead><tr><th class="col-no">No.</th><th>Prospek</th><th>Status</th><th>Follow-up</th><th>Aksi</th></tr></thead>
       <tbody>${list.map((l, i) => `<tr>
         <td class="col-no">${i + 1}</td>
         <td><strong>${esc(l.nama)}</strong>
@@ -728,15 +728,13 @@ function crmList(crm) {
             (nearestFollowup(l).tindakan
               ? '<div class="sub">' + esc(nearestFollowup(l).tindakan) + "</div>" : "")
           : '<span class="hint">—</span>'}</td>
-        <td><input class="crm-note-input" data-crm-note="${esc(l.id)}" value="${esc(l.catatan || "")}"
-          placeholder="+ Tambahkan catatan" aria-label="Catatan ${esc(l.nama)}"></td>
         <td><div class="row-actions crm-row-actions">
           <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
           ${crmWaButton(l)}
           <button class="crm-remove-btn" type="button" data-crm-remove="${esc(l.id)}"
             title="Keluarkan ${esc(l.nama)} dari CRM">🗑 Hapus</button>
         </div></td></tr>`).join("") ||
-        '<tr><td colspan="6" class="empty">Tidak ada prospek yang cocok.</td></tr>'}
+        '<tr><td colspan="5" class="empty">Tidak ada prospek yang cocok.</td></tr>'}
       </tbody></table></div>
   </div>`;
 }
@@ -773,17 +771,6 @@ function bindCRM() {
       const lead = leadById(sel.dataset.statusSelect);
       if (lead) { setStatus(lead, sel.value); render(); showNotice(lead.nama + " → " + sel.value); }
     };
-  });
-  document.querySelectorAll("[data-crm-note]").forEach((input) => {
-    const save = () => {
-      const lead = leadById(input.dataset.crmNote);
-      if (!lead || lead.catatan === input.value) return;
-      lead.catatan = input.value;
-      saveState(); syncLead(lead);
-      showNotice("Catatan " + lead.nama + " disimpan.");
-    };
-    input.addEventListener("change", save);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); input.blur(); } });
   });
   document.querySelectorAll("[data-crm-remove]").forEach((b) => {
     b.onclick = () => openCRMRemoveConfirm(b.dataset.crmRemove);
