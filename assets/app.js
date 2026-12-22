@@ -361,7 +361,6 @@ function viewCRMProjects() {
         <span class="crm-summary-item${totalDue ? " crm-summary-due" : ""}"><strong>${totalDue}</strong> follow-up jatuh tempo</span>
         <span class="crm-summary-item"><strong>${totalDeal}</strong> deal</span>
       </div>
-      <button type="button" class="btn btn-sm btn-primary" data-crm-project="">Buka CRM semua proyek</button>
     </div>`;
   const folderIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h9A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>`;
   const cards = entries.map((m) => {

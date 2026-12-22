@@ -1175,7 +1175,7 @@ body.sidebar-collapsed .sidebar{display:none}
 .crm-project-card .project-actions{margin-top:auto}
 /* Ringkasan keseluruhan CRM di header landing (bukan kartu proyek). */
 .crm-summary{
-  display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;
+  display:flex;align-items:center;gap:1rem;flex-wrap:wrap;
   background:linear-gradient(180deg,#f7fcfb,var(--teal-bg));
   border:1px solid var(--teal-soft);border-radius:14px;
   padding:.85rem 1.1rem;margin-bottom:1.1rem;
@@ -1185,10 +1185,8 @@ body.sidebar-collapsed .sidebar{display:none}
 .crm-summary-item strong{color:var(--ink,#0f172a);font-size:1.08rem;font-weight:800;letter-spacing:-.01em;margin-right:.15rem}
 .crm-summary-due{color:var(--amber)}
 .crm-summary-due strong{color:var(--amber)}
-.crm-summary .btn{flex:none}
 @media (max-width:640px){
   .crm-summary{padding:.85rem 1rem}
-  .crm-summary .btn{width:100%}
 }
 .crm-project-tanpa{border-style:dashed;border-color:#99d8cf;box-shadow:none}
 .crm-project-tanpa:hover{transform:none;box-shadow:none;border-color:#5ec2b4}
