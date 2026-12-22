@@ -82,7 +82,7 @@ td .sub{color:var(--muted);font-size:.82rem}
 .pill.web-weak{background:var(--amber-bg);color:var(--amber);border-color:#fde68a}
 .pill.project{background:#eef2ff;color:#3730a3;border-color:#e0e7ff}
 .pill.status{background:#eef2ff;color:#3730a3;border-color:#e0e7ff}
-.bulkbar{display:flex;gap:.6rem;align-items:center;background:var(--amber-bg);border:1px solid #fde68a;border-radius:10px;padding:.55rem .9rem;margin-bottom:.8rem;flex-wrap:wrap}
+.bulkbar{display:flex;gap:.6rem;align-items:center;background:var(--teal-bg);border:1px solid var(--teal-soft);border-radius:10px;padding:.45rem .8rem;margin-bottom:.7rem;flex-wrap:wrap;font-size:.9rem;color:var(--teal-dark)}
 .pagination{display:flex;gap:.5rem;align-items:center;justify-content:flex-end;margin-top:.9rem;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
 
 /* Kanban */
@@ -764,35 +764,45 @@ body.sidebar-collapsed .sidebar{display:none}
   .bell-btn{padding:0 .65rem}
 }
 
-/* Tab Prospek: kartu daftar ala referensi */
-.prospek-card{border-radius:16px;padding:1.5rem 1.6rem}
-.prospek-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.15rem}
+/* Tab Prospek: kartu daftar ala referensi, dirapikan 2026-12-22 */
+.prospek-card{border-radius:16px;padding:1.35rem 1.5rem}
+.prospek-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.95rem}
 .prospek-head-actions{display:flex;gap:.55rem;flex-wrap:wrap}
-.prospek-filters{display:grid;grid-template-columns:minmax(170px,.9fr) minmax(160px,.85fr) minmax(170px,.9fr) minmax(220px,1.6fr);gap:.7rem;margin-bottom:.8rem}
-.prospek-filters select,.prospek-search input{min-height:44px;padding:.55rem .75rem;border-radius:10px;border-color:#dbe3ec}
+.prospek-filters{display:grid;grid-template-columns:minmax(170px,.9fr) minmax(160px,.85fr) minmax(170px,.9fr) minmax(220px,1.6fr);gap:.6rem;margin-bottom:.6rem}
+.prospek-filters select,.prospek-search input{min-height:40px;padding:.45rem .7rem;border-radius:10px;border-color:#dbe3ec;font-size:.92rem}
 .prospek-search{position:relative}
 .prospek-search svg{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);width:17px;height:17px;color:#94a3b8;pointer-events:none}
 .prospek-search input{padding-left:2.35rem}
 .prospek-search input::placeholder{color:#94a3b8}
-.prospek-filters-sub{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.7rem;margin-bottom:1rem}
-.prospek-filters-sub label{font-size:.76rem}
-.prospek-filters-sub select{min-height:38px;padding:.4rem .55rem;font-size:.88rem}
+.prospek-filters-sub{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.6rem;margin-bottom:.85rem}
+.prospek-filters-sub label{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.2rem;color:#94a3b8}
+.prospek-filters-sub select{min-height:36px;padding:.35rem .5rem;font-size:.86rem;border-radius:9px;border-color:#dbe3ec}
 .prospek-table-wrap{border:0;box-shadow:none;border-radius:0;overflow-x:auto}
-.prospek-table{min-width:900px}
-.prospek-table th{background:#fff;padding:.7rem .8rem;border-bottom:1px solid var(--line)}
-.prospek-table td{padding:1rem .8rem;vertical-align:middle}
-.prospek-table tbody tr:hover{background:#fbfefe}
+.prospek-table{min-width:920px;table-layout:fixed}
+.prospek-table .c-check{width:38px}
+.prospek-table .c-name{width:auto}
+.prospek-table .c-phone{width:178px}
+.prospek-table .c-web{width:196px}
+.prospek-table .c-maps{width:138px}
+.prospek-table .c-aksi{width:128px}
+.prospek-table th{background:#fff;padding:.55rem .7rem;border-bottom:1px solid var(--line);font-size:.72rem;letter-spacing:.06em}
+.prospek-table td{padding:.65rem .7rem;vertical-align:middle}
+.prospek-table tbody tr{transition:background .12s}
+.prospek-table tbody tr:hover{background:#f4fbfa}
 .th-sort{background:none;border:0;padding:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;font-weight:700;display:inline-flex;gap:.3rem;align-items:center}
 .th-sort:hover{color:var(--teal-dark)}
 .th-sort-active{color:var(--amber)}
-.col-check{width:40px}
-.col-name{min-width:260px}
-.prospek-name{background:none;border:0;padding:0;text-align:left;font:inherit;font-weight:650;color:var(--ink);line-height:1.4}
+.col-check{text-align:center}
+.col-check .check-input{vertical-align:middle}
+.prospek-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;border:0;padding:0;text-align:left;font:inherit;font-weight:650;color:var(--ink);line-height:1.35}
 .prospek-name:hover{color:var(--teal-dark);text-decoration:underline}
-.prospek-badges{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.45rem}
+.prospek-table td .sub{margin-top:.12rem;line-height:1.35}
+.prospek-table .sub-meta,.prospek-table .sub-addr{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prospek-badges{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.35rem}
+.prospek-badges .pill{padding:.05rem .5rem;font-size:.74rem}
 .pill.skor{background:#f1f5f9;color:#475569;border-color:var(--line)}
 .phone-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;font-weight:600;white-space:nowrap}
-.wa-badge-row{margin-top:.25rem}
+.wa-badge-row{margin-top:.18rem}
 .wa-status{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;white-space:nowrap}
 .wa-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .wa-aktif{color:#15803d}
@@ -800,32 +810,32 @@ body.sidebar-collapsed .sidebar{display:none}
 .wa-belum{color:#94a3b8}
 #cekWaBtn svg{width:18px;height:18px;flex:none}
 #cekWaBtn:disabled{opacity:.65;cursor:wait}
-.web-badge{display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .75rem;font-size:.82rem;white-space:nowrap}
+.web-badge{display:inline-flex;align-items:center;gap:.45rem;padding:.28rem .7rem;font-size:.8rem;white-space:nowrap}
 .web-dot{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none}
-.web-link{display:inline-flex;align-items:center;gap:.3rem;font-weight:650;text-decoration:none;white-space:nowrap}
-.web-link svg{width:14px;height:14px}
+.web-link{display:inline-flex;align-items:center;gap:.3rem;font-weight:650;text-decoration:none;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.web-link svg{width:14px;height:14px;flex:none}
 .web-link:hover{text-decoration:underline}
-.maps-btn{display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .85rem;border-radius:9px;background:#f1f5f9;color:#334155;font-weight:650;font-size:.88rem;text-decoration:none;white-space:nowrap}
+.maps-btn{display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .8rem;border-radius:9px;background:#f1f5f9;color:#334155;font-weight:650;font-size:.86rem;text-decoration:none;white-space:nowrap}
 .maps-btn svg{width:16px;height:16px;color:#e11d48}
 .maps-btn:hover{background:var(--teal-bg);color:var(--teal-dark)}
 .prospek-actions{align-items:center;flex-wrap:nowrap;justify-content:flex-end}
 .col-aksi{text-align:right}
-.crm-add-btn{border:1.5px solid var(--teal);background:#fff;color:var(--teal-dark);border-radius:999px;padding:.42rem 1rem;font-weight:700;font-size:.88rem;white-space:nowrap}
+.crm-add-btn{border:1.5px solid var(--teal);background:#fff;color:var(--teal-dark);border-radius:999px;padding:.38rem .95rem;font-weight:700;font-size:.86rem;white-space:nowrap}
 .crm-add-btn:hover{background:var(--teal);color:#fff}
-.crm-state{padding:.32rem .75rem;white-space:nowrap}
-.trash-btn{display:inline-grid;place-items:center;width:38px;height:38px;border:0;border-radius:9px;background:none;color:#94a3b8}
+.crm-state{padding:.28rem .7rem;white-space:nowrap}
+.trash-btn{display:inline-grid;place-items:center;width:36px;height:36px;border:0;border-radius:9px;background:none;color:#94a3b8;flex:none}
 .trash-btn svg{width:19px;height:19px}
 .trash-btn:hover{background:var(--red-bg);color:var(--red)}
 .trash-btn.confirming{background:var(--red);color:#fff;animation:trash-pulse 1s ease-in-out infinite}
 @keyframes trash-pulse{50%{opacity:.65}}
-.prospek-card .pagination{border-top:1px solid var(--line);padding-top:1rem;margin-top:0}
+.prospek-card .pagination{border-top:1px solid var(--line);padding-top:.85rem;margin-top:0}
 .prospek-card .pagination .hint{margin-right:auto}
 @media (max-width:1180px){
   .prospek-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .prospek-filters-sub{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (max-width:640px){
-  .prospek-card{padding:1.15rem 1rem}
+  .prospek-card{padding:1.1rem 1rem}
   .prospek-filters{grid-template-columns:1fr}
   .prospek-filters-sub{grid-template-columns:repeat(2,minmax(0,1fr))}
   .prospek-head-actions,.prospek-head-actions .btn{width:100%}

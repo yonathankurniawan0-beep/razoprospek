@@ -818,9 +818,9 @@ function viewProspek() {
     <tr>
       <td class="col-check"><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
       <td class="col-name">
-        <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="Lihat detail prospek">${esc(l.nama)}</button>
-        ${meta ? `<div class="sub">${esc(meta)}</div>` : ""}
-        ${l.alamat ? `<div class="sub">${esc(l.alamat)}</div>` : ""}
+        <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="${esc(l.nama)} — lihat detail prospek">${esc(l.nama)}</button>
+        ${meta ? `<div class="sub sub-meta" title="${esc(meta)}">${esc(meta)}</div>` : ""}
+        ${l.alamat ? `<div class="sub sub-addr" title="${esc(l.alamat)}">${esc(l.alamat)}</div>` : ""}
         <div class="prospek-badges">${tierPill(l.tier)}<span class="pill skor" title="${esc(l.alasanSkor)}">Skor ${l.skor}</span>${projectPill(l)}${l.inCRM ? statusPill(l) : ""}</div>
       </td>
       <td class="col-phone"><span class="phone-num">${esc(l.telepon) || "—"}</span>
@@ -901,6 +901,7 @@ function viewProspek() {
       <button class="btn btn-sm btn-primary" id="bulkCrmBtn" type="button">Masukkan ke CRM</button>
       <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></div>` : ""}
     <div class="table-wrap prospek-table-wrap"><table class="prospek-table">
+      <colgroup><col class="c-check"><col class="c-name"><col class="c-phone"><col class="c-web"><col class="c-maps"><col class="c-aksi"></colgroup>
       <thead><tr>
         <th class="col-check"><input type="checkbox" id="checkAll" class="check-input" aria-label="Pilih semua di halaman ini" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
         <th><button type="button" class="th-sort" data-sort-toggle="nama" title="Urutkan nama bisnis">Nama Bisnis<span aria-hidden="true">${sortArrow("nama", "nama-desc")}</span></button></th>
