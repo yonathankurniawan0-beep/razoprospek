@@ -646,13 +646,6 @@ function viewDashboard() {
         ${leads.length ? "" : emptyImportActions()}</div>`;
 
   return `
-  <div class="page-head">
-    <div class="page-head-text">
-      <p class="page-eyebrow">Ringkasan</p>
-      <h2 class="page-title">Dashboard</h2>
-      <p class="page-sub">Pantau prospek CRM, kontak pertama, dan tindak lanjut penjualan Anda.</p>
-    </div>
-  </div>
   <div class="dash-stats">
     ${statCard("teal", DASH_ICONS.users, "Total prospek di CRM", crm.length,
       "Seluruh prospek yang masuk ke CRM.", "crm", "Buka menu CRM")}

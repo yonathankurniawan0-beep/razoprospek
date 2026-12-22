@@ -698,16 +698,10 @@ body.sidebar-collapsed .sidebar{display:none}
   font-weight:800;font-size:1.05rem;line-height:1;
 }
 .topbar-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.page-head{
-  display:flex;align-items:flex-end;justify-content:space-between;gap:1.2rem;
-  flex-wrap:wrap;margin:.4rem 0 1.4rem;
-}
 .page-eyebrow{
   margin:0 0 .45rem;font-size:.74rem;font-weight:800;letter-spacing:.16em;
   text-transform:uppercase;color:var(--teal);
 }
-.page-title{margin:0;font-size:2rem;line-height:1.12;letter-spacing:-.02em}
-.page-sub{margin:.55rem 0 0;color:var(--muted);font-size:1rem}
 .daftar-card{border-radius:16px;padding:1.6rem 1.7rem}
 .card-title-lg{margin:0;font-size:1.12rem;letter-spacing:-.01em}
 .card-sub{margin:.35rem 0 0;color:var(--muted);font-size:.93rem}
@@ -742,7 +736,6 @@ body.sidebar-collapsed .sidebar{display:none}
 @media (max-width:640px){
   .breadcrumb-root,.breadcrumb-sep{display:none}
   .daftar-card{padding:1.2rem 1.1rem}
-  .page-title{font-size:1.6rem}
   .bell-btn{padding:0 .65rem}
 }
 
@@ -854,7 +847,6 @@ body.sidebar-collapsed .sidebar{display:none}
 
 /* Tab Proyek dirapikan (2026-12-22): kartu proyek presisi,
    hierarki aksi jelas. */
-.page-head{align-items:center;margin:.3rem 0 1.25rem}
 .daftar-card{padding:1.5rem 1.6rem}
 .daftar-head{margin-bottom:1.1rem}
 .count-badge{margin-top:.15rem}
