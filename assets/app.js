@@ -1095,6 +1095,7 @@ function renderAccountPanel() {
   const panel = document.getElementById("accountPanel");
   if (!panel) return;
   const note = document.getElementById("storageNote");
+  const foot = document.getElementById("sidebarFoot");
   const head = '<h2 class="account-eyebrow">Akun &amp; Database</h2>';
   const statusRow = (cls, label) =>
     '<p class="sync-status' + cls + '" id="syncStatus" role="status">' +
@@ -1110,6 +1111,7 @@ function renderAccountPanel() {
       statusRow(" error", "Tidak terhubung ke database") +
       '<p class="account-note">Library Supabase gagal dimuat, aplikasi berjalan ' +
       'dalam mode lokal. <a href="login.html">Coba halaman login</a>.</p>';
+    if (foot) foot.hidden = false;
     if (note) { note.hidden = false; note.textContent = "Mode lokal: data tersimpan di browser ini (localStorage). Database sedang tidak tersedia."; }
     return;
   }
@@ -1135,6 +1137,7 @@ function renderAccountPanel() {
       statusRow(view.cls, view.label) +
       '<div class="account-actions"><button class="btn btn-sm account-signout" id="signOutBtn" type="button">Keluar</button></div>';
     if (note) { note.textContent = ""; note.hidden = true; }
+    if (foot) foot.hidden = true;
     const img = panel.querySelector(".account-avatar img");
     if (img) img.onerror = () => img.remove();
     document.getElementById("signOutBtn").onclick = async () => {
@@ -1160,6 +1163,7 @@ function renderAccountPanel() {
     '<button class="btn btn-sm" id="signUpBtn" type="button">Daftar</button>' +
     "</div></form>" +
     '<p class="account-note">Masuk untuk menyimpan data ke database dan mengaksesnya dari perangkat lain.</p>';
+  if (foot) foot.hidden = false;
   if (note) { note.hidden = false; note.textContent = "Mode lokal: data hanya tersimpan di browser ini dan tidak masuk database. Masuk akun agar semua data tersimpan di database Supabase."; }
   const creds = () => ({
     email: document.getElementById("authEmail").value.trim(),
