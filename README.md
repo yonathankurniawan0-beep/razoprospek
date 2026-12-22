@@ -181,7 +181,7 @@ terhubung; fitur lain tidak terpengaruh.
   pilih banyak lalu **Masukkan ke CRM** memindahkan barisnya ke tab CRM
   (hilang dari Prospek; dikeluarkan dari CRM membuatnya kembali tampil di
   sini). Pencarian nama/alamat/telepon; filter status WA, proyek, wilayah,
-  kota, kategori, Tier; urut skor, nama A–Z/Z–A, wilayah, ulasan;
+  kota, kategori; urut skor, nama A–Z/Z–A, wilayah, ulasan;
   pagination 25 per halaman; export CSV hasil filter.
 - **Detail prospek** — halaman penuh (klik **Detail** di CRM/Prospek):
   profil bisnis di kiri (alamat, kategori, telepon/WA + status WA, rating,

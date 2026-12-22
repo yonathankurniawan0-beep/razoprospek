@@ -805,7 +805,7 @@ body.sidebar-collapsed .sidebar{display:none}
 .prospek-search svg{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);width:17px;height:17px;color:#94a3b8;pointer-events:none}
 .prospek-search input{padding-left:2.35rem}
 .prospek-search input::placeholder{color:#94a3b8}
-.prospek-filters-sub{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.6rem;margin-bottom:.85rem}
+.prospek-filters-sub{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-bottom:.85rem}
 .prospek-filters-sub label{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.2rem;color:#94a3b8}
 .prospek-filters-sub select{min-height:36px;padding:.35rem .5rem;font-size:.86rem;border-radius:9px;border-color:#dbe3ec}
 .prospek-table-wrap{border:0;box-shadow:none;border-radius:0;overflow-x:auto}
@@ -1587,9 +1587,6 @@ body.sidebar-collapsed .sidebar{display:none}
 .prospek-table .sub-meta{color:#94a3b8}
 .prospek-table .sub-addr{color:#a8b6c4}
 .prospek-meta-line .pill{flex:none;padding:0 .45rem;font-size:.7rem;font-weight:700;line-height:1.55;border-color:transparent}
-.prospek-meta-line .pill.tier-a{background:#ecfdf5;color:#15803d}
-.prospek-meta-line .pill.tier-b{background:#fffbeb;color:#b45309}
-.prospek-meta-line .pill.tier-c{background:#f1f5f9;color:#64748b}
 .prospek-table .project-name{font-weight:500;font-size:.88rem;color:#475569}
 .phone-num{font-size:.86rem;font-weight:600;color:#334155;font-variant-numeric:tabular-nums}
 .phone-num.wa-aktif-num{background:#ecfdf5;color:#15803d;border:1px solid #bbf7d0;border-radius:999px;padding:.16rem .55rem}

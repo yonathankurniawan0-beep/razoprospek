@@ -954,10 +954,6 @@ function dueFollowups() {
     .sort((a, b) => String(nearestFollowup(a).jadwal)
       .localeCompare(String(nearestFollowup(b).jadwal)));
 }
-function tierPill(tier) {
-  const cls = tier === "A" ? "tier-a" : tier === "B" ? "tier-b" : "tier-c";
-  return '<span class="pill ' + cls + '">Tier ' + esc(tier || "-") + "</span>";
-}
 function projectPill(lead) {
   if (!lead.projectId || !projectById(lead.projectId)) return "";
   return '<span class="pill project">' + esc(projectName(lead.projectId)) + "</span>";
@@ -1135,7 +1131,7 @@ function viewDashboard() {
 
 /* ---------- Prospek ---------- */
 const prospekFilter = {
-  q: "", wilayah: "", kota: "", kategori: "", tier: "",
+  q: "", wilayah: "", kota: "", kategori: "",
   wa: "", projectId: "", sort: "skor-desc",
 };
 
@@ -1192,7 +1188,6 @@ function filteredProspek() {
     if (f.wilayah && l.wilayah !== f.wilayah) return false;
     if (f.kota && l.kota !== f.kota) return false;
     if (f.kategori && l.kategori !== f.kategori) return false;
-    if (f.tier && l.tier !== f.tier) return false;
     return true;
   });
   const by = {
@@ -1230,7 +1225,7 @@ function viewProspek() {
   const f = prospekFilter;
   for (const [key, values] of [["wilayah", pool.map((l) => l.wilayah)],
       ["kota", pool.map((l) => l.kota)], ["kategori", pool.map((l) => l.kategori)],
-      ["tier", pool.map((l) => l.tier)]]) {
+      ]) {
     if (f[key] && !values.includes(f[key])) f[key] = "";
   }
   if (f.projectId && f.projectId !== "__tanpa" && !projectById(f.projectId)) f.projectId = "";
@@ -1250,7 +1245,7 @@ function viewProspek() {
   /* Filter aktif (di luar sortir): untuk badge pada tombol toggle saat
      field filter disembunyikan, agar jelas daftar sedang terfilter. */
   const activeFilterCount = ["q", "wa", "projectId", "wilayah",
-    "kota", "kategori", "tier"].filter((k) => f[k]).length;
+    "kota", "kategori"].filter((k) => f[k]).length;
 
   const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg>';
   const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.4-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>';
@@ -1270,7 +1265,7 @@ function viewProspek() {
       <td class="col-check"><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
       <td class="col-name">
         <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="${esc(l.nama)} — lihat detail prospek">${esc(l.nama)}</button>
-        <div class="prospek-meta-line">${meta ? `<span class="sub sub-meta" title="${esc(meta)}">${esc(meta)}</span>` : ""}${tierPill(l.tier)}</div>
+        ${meta ? `<div class="prospek-meta-line"><span class="sub sub-meta" title="${esc(meta)}">${esc(meta)}</span></div>` : ""}
         ${l.alamat ? `<div class="sub sub-addr" title="${esc(l.alamat)}">${esc(l.alamat)}</div>` : ""}
       </td>
       <td class="col-project">${proyek
@@ -1357,7 +1352,6 @@ function viewProspek() {
       ${filterSelect("fWilayah", "Wilayah", opts(uniqueSorted(pool.map((l) => l.wilayah)), "Semua wilayah"), f.wilayah)}
       ${filterSelect("fKota", "Kota/Kabupaten", opts(uniqueSorted(pool.map((l) => l.kota)), "Semua kota"), f.kota)}
       ${filterSelect("fKategori", "Kategori", opts(uniqueSorted(pool.map((l) => l.kategori)), "Semua kategori"), f.kategori)}
-      ${filterSelect("fTier", "Tier", opts(uniqueSorted(pool.map((l) => l.tier)), "Semua tier"), f.tier)}
     </div>
      </div>
     </div>
@@ -1407,7 +1401,7 @@ function bindProspek() {
   onFilter("fQ", "q"); onFilter("fWa", "wa");
   onFilter("fProyek", "projectId"); onFilter("fWilayah", "wilayah");
   onFilter("fKota", "kota");
-  onFilter("fKategori", "kategori"); onFilter("fTier", "tier");
+  onFilter("fKategori", "kategori");
   onFilter("fSort", "sort");
   document.querySelectorAll("[data-sort-toggle]").forEach((b) => {
     b.onclick = () => {
@@ -1484,7 +1478,7 @@ function bindProspek() {
     if (prospekFiltersVisible && badge) badge.remove();
     if (!prospekFiltersVisible && !badge) {
       const n = ["q", "wa", "projectId", "wilayah", "kota",
-        "kategori", "tier"].filter((k) => prospekFilter[k]).length;
+        "kategori"].filter((k) => prospekFilter[k]).length;
       if (n) {
         const el = document.createElement("span");
         el.className = "filter-active-badge";
