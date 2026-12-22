@@ -50,7 +50,8 @@ Pilih salah satu:
 1. Cara termudah: buka modal **Import CSV** di aplikasi lalu klik
    **Unduh template CSV** — file `template-import-prospek.csv` berisi header
    siap isi + 2 baris contoh fiktif:
-   `Nama Bisnis, Nomor Telepon, Alamat, Kota, Kategori, Rating, Jumlah Ulasan, Tier, Skor, Google Maps`.
+   `Nama Bisnis, Kategori, Kota, Alamat, Tier, Proyek, Nomor Telepon, Google Maps`
+   (hanya kolom yang ditampilkan di tab Prospek).
    Hanya **Nama Bisnis** dan **Nomor Telepon** yang wajib; kolom lain opsional.
    Parser juga fleksibel: nama kolom alias dikenali (mis. "Nama Usaha",
    "No HP", "WhatsApp", "Link Maps"), tidak peka huruf besar/kecil,

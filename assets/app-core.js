@@ -77,18 +77,21 @@ const CSV_HEADERS = [
   "Cek di Google Maps", "Latitude", "Longitude", "Place ID",
 ];
 
-/* Template CSV untuk pengguna: header ramah (parser menerima alias ini)
-   + 2 baris contoh fiktif. Diunduh dari modal Import CSV / empty state. */
+/* Template CSV untuk pengguna: hanya kolom yang ditampilkan di tab
+   Prospek (nama+kategori/kota/alamat/tier, proyek, telepon, maps),
+   header ramah (parser menerima alias ini) + 2 baris contoh fiktif.
+   Diunduh dari modal Import CSV / empty state. CSV lama dengan kolom
+   lain (Rating/Jumlah Ulasan/Skor/dll.) tetap diterima parser. */
 const TEMPLATE_CSV_HEADERS = [
-  "Nama Bisnis", "Nomor Telepon", "Alamat", "Kota", "Kategori",
-  "Rating", "Jumlah Ulasan", "Tier", "Skor", "Google Maps",
+  "Nama Bisnis", "Kategori", "Kota", "Alamat", "Tier", "Proyek",
+  "Nomor Telepon", "Google Maps",
 ];
 const TEMPLATE_CSV_ROWS = [
-  ["CV Contoh Interior", "0812-3456-7890", "Jl. Contoh Raya No. 1", "Depok",
-    "interior designer", "4.9", "120", "A", "95",
+  ["CV Contoh Interior", "interior designer", "Depok",
+    "Jl. Contoh Raya No. 1", "A", "Contoh Proyek", "0812-3456-7890",
     "https://www.google.com/maps/search/?api=1&query=CV+Contoh+Interior+Depok"],
-  ["Studio Contoh Renovasi", "62813-9876-5432", "Jl. Contoh Indah No. 2", "Bekasi",
-    "jasa renovasi", "4.8", "85", "A", "88",
+  ["Studio Contoh Renovasi", "jasa renovasi", "Bekasi",
+    "Jl. Contoh Indah No. 2", "A", "Contoh Proyek", "62813-9876-5432",
     "https://www.google.com/maps/search/?api=1&query=Studio+Contoh+Renovasi+Bekasi"],
 ];
 

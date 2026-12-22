@@ -194,8 +194,9 @@ function openImportModal(preselectedProjectId) {
       <input type="radio" name="importMode" value="${value}" ${defaultMode === value ? "checked" : ""}>
       <span><strong>${label}</strong><span class="sub">${desc}</span></span>
     </label>`;
-  const previewHead = TEMPLATE_CSV_HEADERS.map((h, i) =>
-    `<th>${esc(h)}${i < 2 ? ' <span class="import-required">wajib</span>' : ""}</th>`).join("");
+  const previewHead = TEMPLATE_CSV_HEADERS.map((h) =>
+    `<th>${esc(h)}${h === "Nama Bisnis" || h === "Nomor Telepon"
+      ? ' <span class="import-required">wajib</span>' : ""}</th>`).join("");
   const previewRows = TEMPLATE_CSV_ROWS.map((r) =>
     `<tr>${r.map((c) => `<td title="${esc(c)}">${esc(c)}</td>`).join("")}</tr>`).join("");
   document.getElementById("modalBody").innerHTML = `
@@ -208,7 +209,7 @@ function openImportModal(preselectedProjectId) {
         <button class="btn btn-primary" type="button" id="importDownloadTemplate">⬇ Unduh template CSV</button>
       </div>
       <p class="import-format-guide"><strong>Wajib:</strong> Nama Bisnis, Nomor Telepon.
-        <strong>Opsional:</strong> Alamat, Kota, Kategori, Rating, Jumlah Ulasan, Tier, Skor, Google Maps.
+        <strong>Opsional:</strong> Kategori, Kota, Alamat, Tier, Proyek, Google Maps.
         Nomor 08…/62… bisa; pemisah dan nama kolom fleksibel ("Nama Usaha"/"No HP" dikenali).</p>
       <div class="import-preview-wrap"><table class="import-preview">
         <thead><tr>${previewHead}</tr></thead><tbody>${previewRows}</tbody>
