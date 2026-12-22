@@ -1685,3 +1685,42 @@ body.sidebar-collapsed .sidebar{display:none}
   .landing-home .hero-actions .btn,.landing-home .feature-card,.landing-home .landing-nav a::after{transition:none}
   .landing-home .hero-actions .btn:hover,.landing-home .feature-card:hover{transform:none}
 }
+
+/* Landing page — pricing 3 paket (2026-12-22). Ter-scope .landing-home. */
+.landing-home .pricing-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem;align-items:stretch;max-width:1020px;margin:0 auto}
+.landing-home .pricing-card{position:relative;display:flex;flex-direction:column;background:#fff;border:1px solid #e8eef4;
+  border-radius:20px;padding:1.8rem 1.6rem;box-shadow:0 14px 36px -26px rgba(15,23,42,.4);
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.landing-home .pricing-card:hover{transform:translateY(-4px);border-color:#99f6e4;
+  box-shadow:0 26px 48px -28px rgba(15,118,110,.45)}
+.landing-home .pricing-card h3{margin:0 0 .35rem;font-size:1.12rem;letter-spacing:-.01em}
+.landing-home .pricing-desc{margin:0;color:var(--muted);font-size:.93rem;line-height:1.5}
+.landing-home .pricing-price{display:flex;align-items:baseline;gap:.3rem;margin:1.2rem 0 1.3rem}
+.landing-home .pricing-amount{font-size:2rem;font-weight:850;letter-spacing:-.02em;color:#0f172a}
+.landing-home .pricing-period{color:var(--muted);font-size:.92rem;font-weight:600}
+.landing-home .pricing-features{list-style:none;margin:0 0 1.6rem;padding:0;display:grid;gap:.65rem;
+  color:#334155;font-size:.94rem;line-height:1.45}
+.landing-home .pricing-features li{display:flex;align-items:flex-start;gap:.55rem}
+.landing-home .pricing-features li::before{content:"✓";display:grid;place-items:center;flex:none;width:19px;height:19px;
+  margin-top:.05rem;border-radius:50%;background:var(--teal-soft);color:var(--teal-dark);font-size:.7rem;font-weight:800}
+.landing-home .pricing-cta{margin-top:auto;justify-content:center;border-radius:13px;padding:.8rem 1.4rem;font-size:.97rem}
+.landing-home .pricing-card-featured{border:2px solid transparent;
+  background:linear-gradient(#fff,#fff) padding-box,linear-gradient(160deg,#14b8a6,var(--teal-dark)) border-box;
+  box-shadow:0 30px 60px -30px rgba(15,118,110,.55)}
+.landing-home .pricing-card-featured .pricing-amount{background:linear-gradient(92deg,#0d9488,#14b8a6);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.landing-home .pricing-card-featured .pricing-cta{background:linear-gradient(135deg,#0d9488,var(--teal-dark));
+  border-color:transparent;box-shadow:0 14px 28px -12px rgba(15,118,110,.6)}
+.landing-home .pricing-badge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);margin:0;white-space:nowrap;
+  padding:.32rem .95rem;border-radius:999px;background:linear-gradient(135deg,#14b8a6,var(--teal-dark));color:#fff;
+  font-size:.74rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  box-shadow:0 12px 24px -10px rgba(15,118,110,.65)}
+.landing-home .pricing-note{text-align:center;color:var(--muted);font-size:.92rem;margin:1.6rem 0 0}
+@media (max-width:900px){
+  .landing-home .pricing-grid{grid-template-columns:1fr;max-width:440px}
+  .landing-home .pricing-card-featured{order:-1;margin-top:.6rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .landing-home .pricing-card{transition:none}
+  .landing-home .pricing-card:hover{transform:none}
+}
