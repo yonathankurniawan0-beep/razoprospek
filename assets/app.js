@@ -980,6 +980,44 @@ async function deleteRemoteLeads() {
    Function check-whatsapp; token tidak pernah ada di browser. Bila
    gateway belum terhubung, tampil pemberitahuan ramah. */
 let waCheckRunning = false;
+/* Susun pesan gagal Cek WhatsApp dari payload error Edge Function.
+   Alasan mentah dari gateway (mis. reason Fonnte "device disconnected")
+   ikut ditampilkan agar penyebabnya langsung terdiagnosis dari layar;
+   alasan umum dipetakan ke petunjuk berbahasa Indonesia. Teks alasan
+   dibersihkan dari karakter kontrol dan dibatasi 120 karakter; aman
+   ditampilkan karena showNotice memakai textContent. */
+function waCheckErrorNotice(payload) {
+  const code = String(payload?.error || "");
+  const provider = payload?.provider === "fonnte" ? "Fonnte"
+    : payload?.provider === "wuzapi" ? "WuzAPI" : "Gateway";
+  const reason = String(payload?.reason || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (code === "wa_check_unreachable" || code === "wuzapi_unreachable") {
+    return "Gateway WhatsApp tidak terjangkau (koneksi ke " + provider +
+      " gagal atau timeout). Periksa koneksi/status gateway Anda, lalu coba lagi.";
+  }
+  if (code === "wa_check_bad_response" || code === "wuzapi_bad_response") {
+    return "Gateway WhatsApp memberi balasan yang tidak dikenal, jadi hasil cek " +
+      "tidak bisa dibaca. Coba lagi; bila berulang, periksa gateway Anda.";
+  }
+  let hint = "";
+  if (/disconnect|not connected|belum terhubung/i.test(reason)) {
+    hint = provider === "Fonnte"
+      ? "device Fonnte terputus — hubungkan ulang/scan QR di dashboard Fonnte"
+      : "sesi WhatsApp gateway terputus — hubungkan ulang sesi WhatsApp-nya";
+  } else if (/token invalid|invalid token|unauthori[sz]ed|token tidak valid/i.test(reason)) {
+    hint = "token tidak valid — periksa secret " +
+      (provider === "WuzAPI" ? "WUZAPI_TOKEN" : "FONNTE_TOKEN") + " di Supabase";
+  } else if (/quota|limit|kuota/i.test(reason)) {
+    hint = "kuota/limit gateway tercapai — periksa paket dan sisa kuota gateway Anda";
+  }
+  const detail = reason ? " (" + provider + ": " + reason + ")"
+    : payload?.status ? " (" + provider + ": HTTP " + payload.status + ")" : "";
+  return (hint
+    ? "Gateway WhatsApp menolak pengecekan: " + hint + ". Lalu coba lagi."
+    : "Gateway WhatsApp tidak bisa dihubungi atau sesi/device WhatsApp-nya belum terhubung. " +
+      "Periksa gateway Anda, lalu coba lagi.") + detail;
+}
 async function checkWhatsApp(button) {
   if (waCheckRunning) return;
   if (!sbClient || !sbUser) {
@@ -1011,17 +1049,17 @@ async function checkWhatsApp(button) {
       body: { client_ids: targets.map((l) => l.id) },
     });
     if (error) {
-      let code = "";
+      let payload = null;
       try {
         const ctx = error.context;
-        if (ctx && typeof ctx.json === "function") code = (await ctx.json())?.error || "";
+        if (ctx && typeof ctx.json === "function") payload = await ctx.json();
       } catch (e) { /* abaikan: pesan umum di bawah */ }
+      const code = String(payload?.error || "");
       if (code === "wa_check_not_configured" || code === "wuzapi_not_configured") {
         showNotice("Gateway WhatsApp belum terhubung, jadi nomor belum bisa dicek. " +
           "Ikuti panduan docs/WA-CHECK-SETUP.md (pilih WuzAPI di VPS atau Fonnte tanpa VPS).", true);
       } else if (code.startsWith("wa_check_") || code.startsWith("wuzapi_")) {
-        showNotice("Gateway WhatsApp tidak bisa dihubungi atau sesi/device WhatsApp-nya belum terhubung. " +
-          "Periksa gateway Anda, lalu coba lagi.", true);
+        showNotice(waCheckErrorNotice(payload), true);
       } else if (/not found|404|failed to fetch|functions/i.test(String(error.message || error))) {
         showNotice("Fitur Cek WhatsApp belum terpasang di server (Edge Function check-whatsapp " +
           "belum di-deploy). Ikuti panduan docs/WA-CHECK-SETUP.md.", true);

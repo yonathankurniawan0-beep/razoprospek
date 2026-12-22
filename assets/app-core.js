@@ -203,7 +203,8 @@ function showNotice(message, isError) {
   el.className = "notice" + (isError ? " error" : "");
   el.hidden = false;
   clearTimeout(showNotice._t);
-  showNotice._t = setTimeout(() => { el.hidden = true; }, 6000);
+  /* Notif error ditahan lebih lama agar alasan kegagalan sempat dibaca. */
+  showNotice._t = setTimeout(() => { el.hidden = true; }, isError ? 12000 : 6000);
 }
 function countBy(items, keyFn) {
   const map = new Map();
