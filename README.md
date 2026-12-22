@@ -193,14 +193,14 @@ terhubung; fitur lain tidak terpengaruh.
   per prospek ke bucket privat Supabase Storage `lampiran`; mode lokal
   hanya mencatat nama file, file-nya tidak tersimpan).
 - **CRM** — langsung membuka list CRM; pemilih proyek, toggle
-  Daftar/Pipeline, dan tombol Broadcast WhatsApp ada di header.
+  Daftar/Pipeline, dan tombol Broadcast WA ada di header.
   Pemilih proyek (Semua proyek / proyek tertentu / Tanpa proyek)
   langsung mengubah
   cakupan list: tampilan Daftar (tabel prospek, status dropdown,
   catatan inline, chip filter
   status/follow-up) dan Pipeline kanban 6 tahap (Belum dihubungi,
   Dihubungi, Tertarik, Negosiasi, Deal, Tidak lanjut) dengan drag-and-drop.
-  Tombol **Broadcast WhatsApp** membuka popup kirim pesan template ke
+  Tombol **Broadcast WA** membuka popup kirim pesan template ke
   prospek CRM proyek terpilih (atau semua proyek; maksimal 50 penerima, bawaan hanya yang
   WA-nya aktif, jeda antar pesan) lewat Edge Function
   `broadcast-whatsapp` dan gateway yang sama dengan Cek WhatsApp;

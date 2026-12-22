@@ -1137,7 +1137,7 @@ function viewProspek() {
   const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg>';
   const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.4-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>';
 
-  const rows = pageItems.map((l) => {
+  const rows = pageItems.map((l, i) => {
     const meta = [l.kategori, [l.kota, l.wilayah].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
     const waWhen = l.waCheckedAt ? " — Dicek " + fmtDate(String(l.waCheckedAt).slice(0, 10)) : "";
     const waAktif = isValidMobilePhone(l.telepon) && l.waStatus === "aktif";
@@ -1148,6 +1148,7 @@ function viewProspek() {
     const proyek = l.projectId && projectById(l.projectId) ? projectName(l.projectId) : "";
     return `
     <tr>
+      <td class="col-no">${start + i + 1}</td>
       <td class="col-check"><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
       <td class="col-name">
         <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="${esc(l.nama)} — lihat detail prospek">${esc(l.nama)}</button>
@@ -1258,15 +1259,16 @@ function viewProspek() {
         title="Hapus ${selectedIds.size} prospek terpilih">Hapus terpilih (${selectedIds.size})</button>` : ""}
       <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></span></div>` : ""}
     <div class="table-wrap prospek-table-wrap"><table class="prospek-table">
-      <colgroup><col class="c-check"><col class="c-name"><col class="c-project"><col class="c-phone"><col class="c-web"><col class="c-maps"><col class="c-aksi"></colgroup>
+      <colgroup><col class="c-no"><col class="c-check"><col class="c-name"><col class="c-project"><col class="c-phone"><col class="c-web"><col class="c-maps"><col class="c-aksi"></colgroup>
       <thead><tr>
+        <th class="col-no">No.</th>
         <th class="col-check"><input type="checkbox" id="checkAll" class="check-input" aria-label="Pilih semua di halaman ini" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
         <th><button type="button" class="th-sort" data-sort-toggle="nama" title="Urutkan nama bisnis">Nama Bisnis<span aria-hidden="true">${sortArrow("nama", "nama-desc")}</span></button></th>
         <th>Proyek</th>
         <th>No. Telepon / WA</th>
         <th>Website</th><th>Maps</th><th class="col-aksi">Aksi</th>
       </tr></thead>
-      <tbody>${rows || '<tr><td colspan="7" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
+      <tbody>${rows || '<tr><td colspan="8" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
     </table></div>
     <div class="pagination">
       <span class="hint">Menampilkan ${list.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, list.length)} dari ${list.length} lead</span>
@@ -1446,7 +1448,6 @@ function viewProyek() {
       </div>
       <div class="daftar-head-actions">
         <span class="count-badge">${state.projects.length} Proyek Aktif</span>
-        <button class="btn btn-primary btn-sm" type="button" id="buatProyekBtn">+ Buat proyek</button>
       </div>
     </div>
     ${state.projects.length
@@ -1463,7 +1464,10 @@ function viewProyek() {
         <button class="btn btn-sm btn-primary" type="button" id="beriNamaTanpaBtn">Beri Nama Proyek</button>
         <button class="btn btn-sm" data-project-action="prospek" data-id="__tanpa">Lihat Prospek Tanpa Proyek</button>
       </div></div>` : ""}
-  </div>`;
+  </div>
+  <button class="project-fab" type="button" id="buatProyekBtn" title="Buat proyek" aria-label="Buat proyek">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>`;
 }
 
 function openProjectCreate() {

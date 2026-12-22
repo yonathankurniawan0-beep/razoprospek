@@ -354,7 +354,7 @@ function crmHeaderControls() {
       </div>
       <button type="button" class="btn btn-primary crm-broadcast-btn" id="crmBroadcastBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-        Broadcast WhatsApp</button>`;
+        Broadcast WA</button>`;
 }
 
 function viewCRM() {
@@ -483,8 +483,9 @@ function crmList(crm) {
         <span class="crm-chip-count${v === "__due" ? " amber" : ""}">${n}</span></button>`).join("")}
     </div>
     <div class="table-wrap crm-table-wrap"><table class="crm-table">
-      <thead><tr><th>Prospek</th><th>Status</th><th>Follow-up</th><th>Catatan</th><th>Aksi</th></tr></thead>
-      <tbody>${list.map((l) => `<tr>
+      <thead><tr><th class="col-no">No.</th><th>Prospek</th><th>Status</th><th>Follow-up</th><th>Catatan</th><th>Aksi</th></tr></thead>
+      <tbody>${list.map((l, i) => `<tr>
+        <td class="col-no">${i + 1}</td>
         <td><strong>${esc(l.nama)}</strong>
           <div class="sub">${esc(l.telepon)}</div></td>
         <td><select class="crm-status-select" data-status-select="${esc(l.id)}" aria-label="Status ${esc(l.nama)}">
@@ -503,7 +504,7 @@ function crmList(crm) {
           <button class="crm-remove-btn" type="button" data-crm-remove="${esc(l.id)}"
             title="Keluarkan ${esc(l.nama)} dari CRM">🗑 Hapus</button>
         </div></td></tr>`).join("") ||
-        '<tr><td colspan="5" class="empty">Tidak ada prospek yang cocok.</td></tr>'}
+        '<tr><td colspan="6" class="empty">Tidak ada prospek yang cocok.</td></tr>'}
       </tbody></table></div>
   </div>`;
 }
