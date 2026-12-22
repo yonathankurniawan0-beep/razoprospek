@@ -72,7 +72,7 @@ function progressRank(nama) {
 }
 const CSV_HEADERS = [
   "Skor", "Tier", "Wilayah", "Kota/Kabupaten", "Nama Usaha", "Kategori", "Alamat",
-  "Telepon", "Link WA", "Status Website", "Jam Operasional Tercantum",
+  "Telepon", "Link WA", "Jam Operasional Tercantum",
   "Muncul di Pencarian", "Listing dengan Telepon Sama", "Alasan Skor",
   "Cek di Google Maps", "Latitude", "Longitude", "Place ID",
 ];
@@ -80,15 +80,15 @@ const CSV_HEADERS = [
 /* Template CSV untuk pengguna: header ramah (parser menerima alias ini)
    + 2 baris contoh fiktif. Diunduh dari modal Import CSV / empty state. */
 const TEMPLATE_CSV_HEADERS = [
-  "Nama Bisnis", "Nomor Telepon", "Alamat", "Kota", "Kategori", "Website",
+  "Nama Bisnis", "Nomor Telepon", "Alamat", "Kota", "Kategori",
   "Rating", "Jumlah Ulasan", "Tier", "Skor", "Google Maps",
 ];
 const TEMPLATE_CSV_ROWS = [
   ["CV Contoh Interior", "0812-3456-7890", "Jl. Contoh Raya No. 1", "Depok",
-    "interior designer", "Tidak ada website", "4.9", "120", "A", "95",
+    "interior designer", "4.9", "120", "A", "95",
     "https://www.google.com/maps/search/?api=1&query=CV+Contoh+Interior+Depok"],
   ["Studio Contoh Renovasi", "62813-9876-5432", "Jl. Contoh Indah No. 2", "Bekasi",
-    "jasa renovasi", "Tidak ada website", "4.8", "85", "A", "88",
+    "jasa renovasi", "4.8", "85", "A", "88",
     "https://www.google.com/maps/search/?api=1&query=Studio+Contoh+Renovasi+Bekasi"],
 ];
 
@@ -101,17 +101,17 @@ const DEFAULT_TEMPLATES = [
   {
     id: "perkenalan",
     nama: "Perkenalan",
-    isi: "Halo tim {{nama_bisnis}}, salam kenal.\n\nSaya menemukan profil usaha Bapak/Ibu di Google Maps. Saya membantu usaha lokal di {{kota}} yang belum punya website agar lebih mudah ditemukan dan dipercaya calon pelanggan.\n\nBoleh saya kirimkan informasi singkatnya untuk Bapak/Ibu pertimbangkan? Tidak ada kewajiban apa pun.",
+    isi: "Halo tim {{nama_bisnis}}, salam kenal.\n\nSaya menemukan profil usaha Bapak/Ibu di Google Maps. Saya membantu usaha lokal di {{kota}} menjangkau lebih banyak calon pelanggan.\n\nBoleh saya kirimkan informasi singkatnya untuk Bapak/Ibu pertimbangkan? Tidak ada kewajiban apa pun.",
   },
   {
     id: "penawaran",
     nama: "Penawaran singkat",
-    isi: "Halo tim {{nama_bisnis}}, terima kasih sudah berkenan menerima pesan saya.\n\nUntuk usaha {{kategori}} seperti {{nama_bisnis}}, website sederhana bisa menampilkan layanan, galeri hasil kerja, testimoni, dan tombol WhatsApp dalam satu tautan yang rapi dibagikan ke calon pelanggan.\n\nKalau berkenan, saya bisa buatkan contoh tampilannya dulu. Boleh saya kirimkan contohnya?",
+    isi: "Halo tim {{nama_bisnis}}, terima kasih sudah berkenan menerima pesan saya.\n\nUntuk usaha {{kategori}} seperti {{nama_bisnis}}, layanan kami bisa membantu usaha Bapak/Ibu lebih mudah ditemukan dan dipercaya calon pelanggan.\n\nKalau berkenan, saya bisa buatkan contoh tampilannya dulu. Boleh saya kirimkan contohnya?",
   },
   {
     id: "followup",
     nama: "Follow-up",
-    isi: "Halo tim {{nama_bisnis}}, izin follow-up pesan saya sebelumnya soal website untuk usaha Bapak/Ibu di {{kota}}.\n\nKalau saat ini belum membutuhkan, tidak apa-apa — cukup balas saja, saya tidak akan mengganggu lagi. Kalau mau lihat contohnya dulu juga boleh, gratis.",
+    isi: "Halo tim {{nama_bisnis}}, izin follow-up pesan saya sebelumnya untuk usaha Bapak/Ibu di {{kota}}.\n\nKalau saat ini belum membutuhkan, tidak apa-apa — cukup balas saja, saya tidak akan mengganggu lagi. Kalau mau lihat contohnya dulu juga boleh, gratis.",
   },
 ];
 
@@ -119,9 +119,9 @@ const DEFAULT_TEMPLATES = [
    "Muat Data Contoh" tetap jalan saat app.html dibuka via file://. */
 const SAMPLE_CSV = [
   CSV_HEADERS.join(","),
-  '95,A,Depok,Depok,CV Contoh Interior Satu,interior designer,"Jl. Contoh Raya No. 1, Depok",0800-0000-0001,https://wa.me/080000000001,Tidak ada website,Ya,4,1,"belum ada website; nomor HP (potensi WA); nama usaha punya brand",https://www.google.com/maps/search/?api=1&query=CV+Contoh+Interior+Satu+Depok,-6.400000,106.800000,contoh-1',
-  '88,A,Bekasi,Bekasi,Studio Contoh Renovasi Dua,jasa renovasi,"Jl. Contoh Indah No. 2, Bekasi",0800-0000-0002,https://wa.me/080000000002,Tidak ada website,Ya,3,1,"belum ada website; nomor HP (potensi WA); ada Studio",https://www.google.com/maps/search/?api=1&query=Studio+Contoh+Renovasi+Dua+Bekasi,-6.240000,107.000000,contoh-2',
-  '76,B,Jogja,Sleman,PT Contoh Desain Tiga,arsitek,"Jl. Contoh Asri No. 3, Sleman",0800-0000-0003,https://wa.me/080000000003,Tidak ada website,Tidak,2,1,"belum ada website; nomor HP (potensi WA)",https://www.google.com/maps/search/?api=1&query=PT+Contoh+Desain+Tiga+Sleman,-7.750000,110.380000,contoh-3',
+  '95,A,Depok,Depok,CV Contoh Interior Satu,interior designer,"Jl. Contoh Raya No. 1, Depok",0800-0000-0001,https://wa.me/080000000001,Ya,4,1,"nomor HP (potensi WA); nama usaha punya brand",https://www.google.com/maps/search/?api=1&query=CV+Contoh+Interior+Satu+Depok,-6.400000,106.800000,contoh-1',
+  '88,A,Bekasi,Bekasi,Studio Contoh Renovasi Dua,jasa renovasi,"Jl. Contoh Indah No. 2, Bekasi",0800-0000-0002,https://wa.me/080000000002,Ya,3,1,"nomor HP (potensi WA); ada Studio",https://www.google.com/maps/search/?api=1&query=Studio+Contoh+Renovasi+Dua+Bekasi,-6.240000,107.000000,contoh-2',
+  '76,B,Jogja,Sleman,PT Contoh Desain Tiga,arsitek,"Jl. Contoh Asri No. 3, Sleman",0800-0000-0003,https://wa.me/080000000003,Tidak,2,1,"nomor HP (potensi WA)",https://www.google.com/maps/search/?api=1&query=PT+Contoh+Desain+Tiga+Sleman,-7.750000,110.380000,contoh-3',
 ].join("\n");
 
 const MAKS_HASIL_OPTIONS = [10, 20, 50, 100];
@@ -536,7 +536,7 @@ function rowToLead(headers, cells) {
 function leadToRow(lead) {
   return [
     lead.skor, lead.tier, lead.wilayah, lead.kota, lead.nama, lead.kategori,
-    lead.alamat, lead.telepon, lead.linkWA, lead.statusWebsite,
+    lead.alamat, lead.telepon, lead.linkWA,
     lead.jamOperasional, lead.munculDiPencarian, lead.listingTeleponSama,
     lead.alasanSkor, lead.maps, lead.latitude, lead.longitude, lead.placeId,
     lead.rating || "", lead.ulasan || "", lead.projectId ? projectName(lead.projectId) : "",
@@ -914,8 +914,6 @@ function projectStats(projectId) {
   const deals = crm.filter((l) => isDealStage(l.status));
   return {
     prospek: leads.length,
-    webBelumTerdeteksi: leads.filter((l) => websiteGroup(l) === "belum").length,
-    punyaWebsite: leads.filter((l) => websiteGroup(l) === "punya").length,
     masukCRM: crm.length,
     dihubungi: crm.filter((l) =>
       Math.max(Number(l.maxStatusRank) || 0, progressRank(l.status)) >= 1).length,
@@ -944,22 +942,6 @@ function projectReportRows() {
   return rows;
 }
 
-/* Kelompok status website untuk filter seperti di video:
-   "belum" = web belum terdeteksi (tidak ada website / kosong / tidak
-   diketahui), "punya" = ada website apa pun (domain sendiri maupun
-   website lemah/subdomain gratis/Instagram). */
-function websiteGroup(lead) {
-  const s = String((lead && lead.statusWebsite) || "").trim().toLowerCase();
-  if (/^(ada|punya|memiliki)\b/.test(s)) return "punya";
-  if (!s || s === "-" || /tidak ada|belum ada|belum terdeteksi|tidak terdeteksi|tidak diketahui|no website|^none$/.test(s)) {
-    return "belum";
-  }
-  return "punya";
-}
-function websiteCounts(leads) {
-  const belum = leads.filter((l) => websiteGroup(l) === "belum").length;
-  return { semua: leads.length, belum, punya: leads.length - belum };
-}
 function followupDue(lead) {
   const nearest = nearestFollowup(lead);
   return !!nearest && followupDateStr(nearest) <= todayStr();
@@ -972,15 +954,6 @@ function dueFollowups() {
 function tierPill(tier) {
   const cls = tier === "A" ? "tier-a" : tier === "B" ? "tier-b" : "tier-c";
   return '<span class="pill ' + cls + '">Tier ' + esc(tier || "-") + "</span>";
-}
-function websitePill(lead) {
-  if (websiteGroup(lead) === "belum") {
-    return '<span class="pill no-web" title="' + esc(lead.statusWebsite || "Status website kosong") +
-      '">Belum punya</span>';
-  }
-  const lemah = /lemah|subdomain|gratis|instagram|facebook|linktree/i.test(lead.statusWebsite || "");
-  return '<span class="pill' + (lemah ? " web-weak" : "") + '">' +
-    esc(lead.statusWebsite || "Punya website") + "</span>";
 }
 function projectPill(lead) {
   if (!lead.projectId || !projectById(lead.projectId)) return "";
@@ -1086,12 +1059,11 @@ function viewDashboard() {
 
   const projectSummary = projectRows.length ? `
     <div class="dash-project-table-wrap"><table class="dash-project-table">
-      <thead><tr><th>Proyek</th><th>Prospek</th><th>Web belum terdeteksi</th>
+      <thead><tr><th>Proyek</th><th>Prospek</th>
         <th>Masuk CRM</th><th>Closing</th><th>Konversi</th><th>Nilai deal</th></tr></thead>
       <tbody>${projectRows.map((r) => `<tr>
         <td class="dash-project-name">${esc(r.nama)}</td>
         <td>${r.prospek}</td>
-        <td>${r.webBelumTerdeteksi}</td>
         <td>${r.masukCRM} <span class="hint">(${pct(r.masukCRM, r.prospek)}%)</span></td>
         <td>${r.closing}</td>
         <td>${pct(r.closing, r.prospek)}%</td>
@@ -1149,8 +1121,7 @@ function viewDashboard() {
     <div class="card"><h2>Status CRM</h2>${crm.length
       ? barRows(statusEntries, crm.length)
       : '<p class="hint">Belum ada prospek di CRM.</p>'}
-      <p class="dash-lead-summary">Total lead ${leads.length} · ${leads.length - crm.length} belum masuk CRM ·
-        ${websiteCounts(leads).belum} web belum terdeteksi</p></div>
+      <p class="dash-lead-summary">Total lead ${leads.length} · ${leads.length - crm.length} belum masuk CRM</p></div>
     <div class="card"><h2>Follow-up Terdekat</h2>${due.length ? due.slice(0, 5).map((l) =>
       '<p class="dash-followup-item"><strong>' + esc(l.nama) + '</strong> — ' +
       esc(nearestFollowup(l).tindakan || "Follow-up") +
@@ -1162,7 +1133,7 @@ function viewDashboard() {
 /* ---------- Prospek ---------- */
 const prospekFilter = {
   q: "", wilayah: "", kota: "", kategori: "", tier: "",
-  website: "", wa: "", projectId: "", sort: "skor-desc",
+  wa: "", projectId: "", sort: "skor-desc",
 };
 
 /* Pool tab Prospek: hanya lead yang BELUM masuk CRM. Klik "+ CRM" /
@@ -1203,14 +1174,13 @@ function hasUlasanData() {
   return state.leads.some((l) => ulasanNum(l.ulasan) > 0);
 }
 
-function filteredProspek(skipWebsite) {
+function filteredProspek() {
   const f = prospekFilter;
   const q = f.q.trim().toLowerCase();
   let list = prospekPool().filter((l) => {
     if (q && !(l.nama + " " + l.alamat + " " + l.telepon + " " + l.kota + " " +
       l.wilayah + " " + l.kategori + " " + projectName(l.projectId)).toLowerCase().includes(q)) return false;
     if (!matchProjectFilter(l, f.projectId)) return false;
-    if (!skipWebsite && f.website && websiteGroup(l) !== f.website) return false;
     if (f.wa === "ada" && !isValidMobilePhone(l.telepon)) return false;
     if (f.wa === "tidak" && isValidMobilePhone(l.telepon)) return false;
     if (f.wa === "aktif" && l.waStatus !== "aktif") return false;
@@ -1241,24 +1211,6 @@ function filterSelect(id, label, options, value) {
 }
 
 
-/* Sel website ala referensi: badge merah bila belum terdeteksi, tautan
-   domain bila statusWebsite memuat domain/URL, selain itu pill status. */
-function websiteCell(lead) {
-  if (websiteGroup(lead) === "belum") {
-    return '<span class="pill no-web web-badge" title="' +
-      esc(lead.statusWebsite || "Status website kosong") +
-      '"><span class="web-dot" aria-hidden="true"></span>Belum punya</span>';
-  }
-  const raw = String(lead.statusWebsite || "");
-  const m = raw.match(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:\/[^\s]*)?/i);
-  if (m) {
-    const domain = m[1].toLowerCase();
-    return '<a class="web-link" href="https://' + esc(domain) +
-      '" target="_blank" rel="noopener" title="' + esc(raw) + '">' + esc(domain) +
-      ' <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5.5"/></svg></a>';
-  }
-  return websitePill(lead);
-}
 function viewProspek() {
   if (!state.leads.length) {
     return emptyState("Belum ada data lead",
@@ -1292,10 +1244,9 @@ function viewProspek() {
   const waSubtitle = waCheckedCount
     ? waAktifCount + " WA aktif"
     : waCount + " punya nomor WA";
-  const webCounts = websiteCounts(filteredProspek(true));
   /* Filter aktif (di luar sortir): untuk badge pada tombol toggle saat
      field filter disembunyikan, agar jelas daftar sedang terfilter. */
-  const activeFilterCount = ["q", "website", "wa", "projectId", "wilayah",
+  const activeFilterCount = ["q", "wa", "projectId", "wilayah",
     "kota", "kategori", "tier"].filter((k) => f[k]).length;
 
   const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg>';
@@ -1328,7 +1279,6 @@ function viewProspek() {
           : (isValidMobilePhone(l.telepon)
             ? ""
             : '<div class="sub"><span class="hint">Bukan nomor HP valid</span></div>')}</td>
-      <td class="col-web">${websiteCell(l)}</td>
       <td class="col-maps">${safeHttpUrl(l.maps)
         ? `<a class="maps-btn maps-icon-btn" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener" title="Buka Google Maps" aria-label="Buka Google Maps ${esc(l.nama)}">${pinIcon}</a>`
         : '<span class="hint">—</span>'}</td>
@@ -1383,11 +1333,6 @@ function viewProspek() {
     <div class="prospek-filter-panel${prospekFiltersVisible ? "" : " is-hidden"}" id="prospekFilterPanel">
      <div class="prospek-filter-panel-inner">
     <div class="prospek-filters">
-      <select id="fWebsite" aria-label="Filter status website">
-        <option value="" ${!f.website ? "selected" : ""}>Semua website (${webCounts.semua})</option>
-        <option value="belum" ${f.website === "belum" ? "selected" : ""}>Belum punya (${webCounts.belum})</option>
-        <option value="punya" ${f.website === "punya" ? "selected" : ""}>Punya website (${webCounts.punya})</option>
-      </select>
       <select id="fWa" aria-label="Filter status WhatsApp">
         <option value="" ${!f.wa ? "selected" : ""}>Semua status WA</option>
         <option value="aktif" ${f.wa === "aktif" ? "selected" : ""}>WA aktif</option>
@@ -1422,16 +1367,16 @@ function viewProspek() {
         title="Hapus ${selectedIds.size} prospek terpilih">Hapus terpilih (${selectedIds.size})</button>` : ""}
       <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></span></div>` : ""}
     <div class="table-wrap prospek-table-wrap"><table class="prospek-table">
-      <colgroup><col class="c-no"><col class="c-check"><col class="c-name"><col class="c-project"><col class="c-phone"><col class="c-web"><col class="c-maps"><col class="c-aksi"></colgroup>
+      <colgroup><col class="c-no"><col class="c-check"><col class="c-name"><col class="c-project"><col class="c-phone"><col class="c-maps"><col class="c-aksi"></colgroup>
       <thead><tr>
         <th class="col-no">No.</th>
         <th class="col-check"><input type="checkbox" id="checkAll" class="check-input" aria-label="Pilih semua di halaman ini" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
         <th><button type="button" class="th-sort" data-sort-toggle="nama" title="Urutkan nama bisnis">Nama Bisnis<span aria-hidden="true">${sortArrow("nama", "nama-desc")}</span></button></th>
         <th>Proyek</th>
         <th>No. Telepon / WA</th>
-        <th>Website</th><th>Maps</th><th class="col-aksi">Aksi</th>
+        <th>Maps</th><th class="col-aksi">Aksi</th>
       </tr></thead>
-      <tbody>${rows || '<tr><td colspan="8" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
+      <tbody>${rows || '<tr><td colspan="7" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
     </table></div>
     <div class="pagination">
       <span class="hint">Menampilkan ${list.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, list.length)} dari ${list.length} lead</span>
@@ -1456,7 +1401,7 @@ function bindProspek() {
     el.addEventListener("input", apply);
     el.addEventListener("change", apply);
   };
-  onFilter("fQ", "q"); onFilter("fWebsite", "website"); onFilter("fWa", "wa");
+  onFilter("fQ", "q"); onFilter("fWa", "wa");
   onFilter("fProyek", "projectId"); onFilter("fWilayah", "wilayah");
   onFilter("fKota", "kota");
   onFilter("fKategori", "kategori"); onFilter("fTier", "tier");
@@ -1535,7 +1480,7 @@ function bindProspek() {
     const badge = toggleFilters.querySelector(".filter-active-badge");
     if (prospekFiltersVisible && badge) badge.remove();
     if (!prospekFiltersVisible && !badge) {
-      const n = ["q", "website", "wa", "projectId", "wilayah", "kota",
+      const n = ["q", "wa", "projectId", "wilayah", "kota",
         "kategori", "tier"].filter((k) => prospekFilter[k]).length;
       if (n) {
         const el = document.createElement("span");
@@ -1587,7 +1532,6 @@ function viewProyek() {
       </div>
       <div class="project-stats">
         <div><strong>${s.prospek}</strong><span>Prospek</span></div>
-        <div><strong>${s.webBelumTerdeteksi}</strong><span>Web belum terdeteksi</span></div>
         <div><strong>${s.masukCRM}</strong><span>Masuk CRM</span></div>
         <div><strong>${s.closing}</strong><span>Closing</span></div>
       </div>
@@ -1620,7 +1564,7 @@ function viewProyek() {
     ${tanpa.prospek ? `<div class="project-item project-item-tanpa">
       <h3>Tanpa proyek</h3>
       <p class="project-meta project-meta-tanpa">${tanpa.prospek} lead belum tergabung ke proyek mana pun
-        (${tanpa.webBelumTerdeteksi} web belum terdeteksi, ${tanpa.masukCRM} masuk CRM).
+        (${tanpa.masukCRM} masuk CRM).
         Beri nama proyek untuk memindahkan semuanya sekaligus, atau pindahkan
         satu per satu lewat detail prospek.</p>
       <div class="row-actions project-actions">

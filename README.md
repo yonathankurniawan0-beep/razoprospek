@@ -1,6 +1,6 @@
 # RazoProspek
 
-Aplikasi web untuk mengelola lead bisnis yang belum punya website:
+Aplikasi web untuk mengelola lead bisnis dari bidang apa pun:
 saring prospek, masukkan ke CRM, kirim WhatsApp satu-satu dengan template,
 jadwalkan follow-up, dan pantau funnel penjualan sampai closing.
 
@@ -50,10 +50,10 @@ Pilih salah satu:
 1. Cara termudah: buka modal **Import CSV** di aplikasi lalu klik
    **Unduh template CSV** — file `template-import-prospek.csv` berisi header
    siap isi + 2 baris contoh fiktif:
-   `Nama Bisnis, Nomor Telepon, Alamat, Kota, Kategori, Website, Rating, Jumlah Ulasan, Tier, Skor, Google Maps`.
+   `Nama Bisnis, Nomor Telepon, Alamat, Kota, Kategori, Rating, Jumlah Ulasan, Tier, Skor, Google Maps`.
    Hanya **Nama Bisnis** dan **Nomor Telepon** yang wajib; kolom lain opsional.
    Parser juga fleksibel: nama kolom alias dikenali (mis. "Nama Usaha",
-   "No HP", "WhatsApp", "Situs", "Link Maps"), tidak peka huruf besar/kecil,
+   "No HP", "WhatsApp", "Link Maps"), tidak peka huruf besar/kecil,
    dan pemisah koma/titik koma/tab terdeteksi otomatis. Format lama seperti
    `data/contoh-lead.csv` tetap diterima.
 2. Masuk akun lalu buka aplikasi (`app.html`), klik **+ Tambah prospek** di tab Prospek.
@@ -174,19 +174,17 @@ terhubung; fitur lain tidak terpengaruh.
 - **Dashboard** — total lead, per wilayah, per Tier, per status CRM,
   follow-up jatuh tempo hari ini/terlambat.
 - **Proyek** — proyek prospek (cukup nama proyek) dengan ringkasan jumlah
-  prospek, web belum terdeteksi,
-  dan masuk CRM per proyek; buat/edit/hapus proyek (menghapus proyek tidak
+  prospek dan masuk CRM per proyek; buat/edit/hapus proyek (menghapus proyek tidak
   menghapus lead, lead menjadi tanpa proyek). Proyek diisi lewat Import CSV.
 - **Prospek** — hanya lead yang **belum masuk CRM**; klik **+ CRM** atau
   pilih banyak lalu **Masukkan ke CRM** memindahkan barisnya ke tab CRM
   (hilang dari Prospek; dikeluarkan dari CRM membuatnya kembali tampil di
-  sini). Pencarian nama/alamat/telepon; chip filter website berhitungan
-  (Semua website / Belum punya / Punya website); filter proyek, wilayah,
+  sini). Pencarian nama/alamat/telepon; filter status WA, proyek, wilayah,
   kota, kategori, Tier; urut skor, nama A–Z/Z–A, wilayah, ulasan;
   pagination 25 per halaman; export CSV hasil filter.
 - **Detail prospek** — halaman penuh (klik **Detail** di CRM/Prospek):
   profil bisnis di kiri (alamat, kategori, telepon/WA + status WA, rating,
-  jumlah ulasan, website, tombol Buka Google Maps) dan kartu lipat
+  jumlah ulasan, tombol Buka Google Maps) dan kartu lipat
   **Kontak PIC & label** (nama PIC, jabatan/peran, nomor kontak, email,
   label), tab di kanan:
   **Tindak lanjut** (kartu Status & catatan; kartu Jadwal follow-up —
@@ -234,8 +232,8 @@ terhubung; fitur lain tidak terpengaruh.
   ditandai, bisa ditandai selesai.
 - **Laporan** — funnel mengikuti tahapan akun (Masuk CRM → tiap tahap
   progres → Closing),
-  total nilai deal, tabel hasil per proyek (prospek, web belum terdeteksi,
-  masuk CRM, dihubungi, closing, nilai deal), dan tabel per wilayah.
+  total nilai deal, tabel hasil per proyek (prospek, masuk CRM,
+  dihubungi, closing, nilai deal), dan tabel per wilayah.
 
 ## Struktur repo
 

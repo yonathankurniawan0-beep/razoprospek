@@ -4,16 +4,16 @@ Ringkasan spesifikasi produk. Dokumen ini tidak memuat data pribadi apa pun.
 
 ## Tujuan
 
-Membantu penjual jasa pembuatan website mengelola lead bisnis lokal yang
-belum punya website: dari daftar hasil pencarian Google Maps sampai closing,
+Membantu penjual jasa dari bidang apa pun mengelola lead bisnis lokal:
+dari daftar usaha yang sudah disortir sampai closing,
 dalam satu lembar kerja — menggantikan spreadsheet yang tidak rapi.
 
 ## Alur utama
 
 1. **Import lead** dari CSV (format kolom tetap, lihat `data/contoh-lead.csv`),
    deduplikasi berdasarkan nomor telepon.
-2. **Saring prospek** berdasarkan wilayah, kota, kategori, Tier/skor, dan
-   status website; verifikasi lewat tautan Google Maps.
+2. **Saring prospek** berdasarkan wilayah, kota, kategori, dan Tier/skor;
+   verifikasi lewat tautan Google Maps.
 3. **Masukkan ke CRM** — satu-satu atau massal dari hasil saringan.
 4. **Hubungi via WhatsApp satu-satu** memakai template dengan variabel
    nama bisnis/kota/kategori; template perkenalan meminta izin dulu sebelum

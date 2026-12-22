@@ -12,8 +12,6 @@ function prospekFilterSummary() {
   const f = prospekFilter;
   const parts = [];
   if (f.q.trim()) parts.push('pencarian "' + f.q.trim() + '"');
-  if (f.website === "belum") parts.push("web belum terdeteksi");
-  if (f.website === "punya") parts.push("punya website");
   const waLabels = { aktif: "WA aktif", tidak_aktif: "WA tidak aktif",
     belum: "WA belum dicek", ada: "punya nomor WA", tidak: "tanpa nomor WA valid" };
   if (waLabels[f.wa]) parts.push(waLabels[f.wa]);
@@ -210,7 +208,7 @@ function openImportModal(preselectedProjectId) {
         <button class="btn btn-primary" type="button" id="importDownloadTemplate">⬇ Unduh template CSV</button>
       </div>
       <p class="import-format-guide"><strong>Wajib:</strong> Nama Bisnis, Nomor Telepon.
-        <strong>Opsional:</strong> Alamat, Kota, Kategori, Website, Rating, Jumlah Ulasan, Tier, Skor, Google Maps.
+        <strong>Opsional:</strong> Alamat, Kota, Kategori, Rating, Jumlah Ulasan, Tier, Skor, Google Maps.
         Nomor 08…/62… bisa; pemisah dan nama kolom fleksibel ("Nama Usaha"/"No HP" dikenali).</p>
       <div class="import-preview-wrap"><table class="import-preview">
         <thead><tr>${previewHead}</tr></thead><tbody>${previewRows}</tbody>
@@ -1475,7 +1473,7 @@ function viewLaporan() {
   }).join("");
   const proyekRows = projectReportRows().map((r) =>
     `<tr><td><strong>${esc(r.nama)}</strong></td><td>${r.prospek}</td>
-      <td>${r.webBelumTerdeteksi}</td><td>${r.masukCRM}</td><td>${r.dihubungi}</td>
+      <td>${r.masukCRM}</td><td>${r.dihubungi}</td>
       <td>${r.closing}</td><td>${esc(fmtRupiah(r.nilaiDeal))}</td></tr>`).join("");
   return `
   <div class="grid grid-stats section-gap">
@@ -1493,8 +1491,8 @@ function viewLaporan() {
     ${barRows(funnel, crm.length)}</div>
   <h2 class="section-heading">Hasil per Proyek</h2>
   <div class="table-wrap section-gap"><table>
-    <thead><tr><th>Proyek</th><th>Prospek</th><th>Web Belum Terdeteksi</th><th>Masuk CRM</th><th>Dihubungi</th><th>Closing</th><th>Nilai Deal</th></tr></thead>
-    <tbody>${proyekRows || '<tr><td colspan="7" class="empty">Belum ada proyek atau lead.</td></tr>'}</tbody></table></div>
+    <thead><tr><th>Proyek</th><th>Prospek</th><th>Masuk CRM</th><th>Dihubungi</th><th>Closing</th><th>Nilai Deal</th></tr></thead>
+    <tbody>${proyekRows || '<tr><td colspan="6" class="empty">Belum ada proyek atau lead.</td></tr>'}</tbody></table></div>
   <h2 class="section-heading">Hasil per Wilayah</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Wilayah</th><th>Lead</th><th>Masuk CRM</th><th>Dihubungi</th><th>Closing</th><th>Nilai Deal</th></tr></thead>
@@ -1601,16 +1599,12 @@ function applyDetailDraft(lead, draft) {
 
 function detailProfileRows(lead) {
   const rating = ratingNum(lead.rating);
-  const website = websiteGroup(lead) === "belum"
-    ? "Belum terdeteksi"
-    : String(lead.statusWebsite || "Punya website");
   const rows = [
     ["Alamat lengkap", lead.alamat || "—"],
     ["Kategori bisnis", lead.kategori || "—"],
     ["Telepon / WhatsApp", null], // khusus: nomor + keterangan WA
     ["Rating Google Maps", rating ? String(lead.rating).replace(".", ",") + " / 5" : "—"],
     ["Jumlah ulasan", lead.ulasan ? ulasanNum(lead.ulasan).toLocaleString("id-ID") + " ulasan" : "—"],
-    ["Website", website],
   ];
   return rows.map(([label, value]) => {
     let body;
@@ -1808,7 +1802,7 @@ function viewDetailPembelian(lead) {
       : '<p class="hint detail-purchase-empty">Belum ada pembelian tercatat.</p>'}
     <form id="purchaseForm" class="detail-purchase-form">
       <label for="pProduk">Produk / jasa yang dibeli</label>
-      <input id="pProduk" placeholder="mis. Website company profile" required>
+      <input id="pProduk" placeholder="mis. Paket layanan" required>
       <div class="detail-form-row" style="margin-top:1rem">
         <div><label for="pTanggal">Tanggal pembelian</label>
           <input id="pTanggal" type="date" value="${esc(todayStr())}" required></div>
@@ -3796,7 +3790,7 @@ function restoreUiState() {
      sengaja diabaikan dan akan terhapus saat persistUiState berikutnya. */
   Object.assign(prospekFilter, {
     q: "", wilayah: "", kota: "", kategori: "", tier: "",
-    website: "", wa: "", projectId: "", sort: "skor-desc",
+    wa: "", projectId: "", sort: "skor-desc",
   });
   prospekPage = 1;
   prospekFiltersVisible = saved.prospekFiltersVisible !== false;
@@ -3848,8 +3842,6 @@ function render() {
     else if (active.dataset.action && active.dataset.id) {
       focusSelector = '[data-action="' + CSS.escape(active.dataset.action) +
         '"][data-id="' + CSS.escape(active.dataset.id) + '"]';
-    } else if (active.dataset.websiteFilter !== undefined) {
-      focusSelector = '[data-website-filter="' + CSS.escape(active.dataset.websiteFilter) + '"]';
     } else if (active.dataset.crmStatus !== undefined) {
       focusSelector = '[data-crm-status="' + CSS.escape(active.dataset.crmStatus) + '"]';
     } else if (active.dataset.crmMode) {
@@ -4156,7 +4148,7 @@ if (typeof module !== "undefined" && module.exports) {
     /* Untuk pengujian Node: logika proyek/filter/laporan + client palsu. */
     importCSVText, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
-    websiteGroup, websiteCounts, prospekPool, filteredProspek, viewDashboard, viewProyek, viewProspek,
+    prospekPool, filteredProspek, viewDashboard, viewProyek, viewProspek,
     viewCRM, crmHeaderControls, crmPipeline, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     deleteRemoteLeadsByIds, prospekFilterSummary, openProspekBulkDeleteConfirm,
     getSelectedIds: () => selectedIds,
