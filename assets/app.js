@@ -341,21 +341,33 @@ function viewCRM() {
 
 function viewCRMProjects() {
   const crmAll = crmLeads();
-  const entries = [crmProjectMeta(""),
-    ...state.projects.map((p) => crmProjectMeta(p.id))];
+  // "Semua proyek" bukan kartu: angka keseluruhannya jadi ringkasan di
+  // header, grid di bawah hanya proyek asli (+ Tanpa proyek bila ada).
+  const entries = state.projects.map((p) => crmProjectMeta(p.id));
   const tanpa = crmProjectMeta("__tanpa");
   if (tanpa.crm.length) entries.push(tanpa);
+  const totalBelum = crmAll.filter((l) => l.status === "Belum dihubungi").length;
+  const totalDeal = crmAll.filter((l) => l.status === "Deal").length;
+  const totalDue = crmAll.filter(followupDue).length;
+  const summary = `
+    <div class="crm-summary">
+      <div class="crm-summary-stats" aria-label="Ringkasan keseluruhan CRM">
+        <span class="crm-summary-item"><strong>${crmAll.length}</strong> prospek di CRM</span>
+        <span class="crm-summary-item"><strong>${totalBelum}</strong> belum dihubungi</span>
+        <span class="crm-summary-item${totalDue ? " crm-summary-due" : ""}"><strong>${totalDue}</strong> follow-up jatuh tempo</span>
+        <span class="crm-summary-item"><strong>${totalDeal}</strong> deal</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" data-crm-project="">Buka CRM semua proyek</button>
+    </div>`;
   const folderIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h9A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>`;
-  const layersIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>`;
   const cards = entries.map((m) => {
     const belum = m.crm.filter((l) => l.status === "Belum dihubungi").length;
     const deal = m.crm.filter((l) => l.status === "Deal").length;
     const due = m.crm.filter(followupDue).length;
-    const semua = m.id === "";
     const tanpaProyek = m.id === "__tanpa";
-    return `<article class="project-item crm-project-card${semua ? " crm-project-all" : ""}${tanpaProyek ? " crm-project-tanpa" : ""}">
+    return `<article class="project-item crm-project-card${tanpaProyek ? " crm-project-tanpa" : ""}">
       <div class="project-head">
-        <span class="project-icon" aria-hidden="true">${semua ? layersIcon : folderIcon}</span>
+        <span class="project-icon" aria-hidden="true">${folderIcon}</span>
         <div class="project-head-text">
           <h3 title="${esc(m.nama)}">${esc(m.nama)}</h3>
           ${m.sub ? `<p class="project-meta">${esc(m.sub)}</p>` : ""}
@@ -372,7 +384,7 @@ function viewCRMProjects() {
       </div>
     </article>`;
   }).join("");
-  return `
+  return summary + `
     <div class="project-list crm-project-grid">${cards}</div>
     ${crmAll.length ? "" : '<p class="hint" style="margin-top:.9rem">CRM masih kosong — buka menu Prospek, pilih lead potensial, lalu klik Masukkan ke CRM.</p>'}`;
 }
