@@ -52,6 +52,7 @@ let currentView = "dashboard";
 let prospekPage = 1;
 const PAGE_SIZE = 25;
 let selectedIds = new Set();
+let selectedProjectIds = new Set();
 let crmMode = "pipeline"; // "pipeline" | "daftar"
 let detailLeadId = null;
 
@@ -1008,10 +1009,17 @@ function maksHasilSelect(id, value) {
 }
 
 function viewProyek() {
+  for (const id of [...selectedProjectIds]) {
+    if (!state.projects.some((p) => p.id === id)) selectedProjectIds.delete(id);
+  }
   const cards = state.projects.map((p) => {
     const s = projectStats(p.id);
-    return `<div class="project-item">
-      <h3>${esc(p.nama)}</h3>
+    return `<div class="project-item${selectedProjectIds.has(p.id) ? " selected" : ""}">
+      <div class="project-head">
+        <input type="checkbox" class="project-check check-input" data-id="${esc(p.id)}"
+          ${selectedProjectIds.has(p.id) ? "checked" : ""} aria-label="Pilih proyek ${esc(p.nama)}">
+        <h3>${esc(p.nama)}</h3>
+      </div>
       <p class="project-meta">${esc(p.kataKunci || "-")} · ${esc(p.area || "-")} ·
         maks ${p.maksHasil} hasil${p.dibuatPada ? " · dibuat " + esc(fmtDate(String(p.dibuatPada).slice(0, 10))) : ""}</p>
       <div class="project-stats">
@@ -1040,9 +1048,16 @@ function viewProyek() {
       </div>
       <div class="daftar-head-actions">
         <span class="count-badge">${state.projects.length} Proyek Aktif</span>
+        ${state.projects.length ? `<label class="select-all-label">
+          <input type="checkbox" id="projectCheckAll" class="check-input"
+            ${state.projects.every((p) => selectedProjectIds.has(p.id)) ? "checked" : ""}
+            aria-label="Pilih semua proyek"> Pilih semua</label>` : ""}
         <button class="btn btn-primary btn-sm" type="button" id="buatProyekBtn">+ Buat proyek</button>
       </div>
     </div>
+    ${selectedProjectIds.size ? `<div class="bulkbar"><strong>${selectedProjectIds.size} proyek dipilih</strong>
+      <button class="btn btn-sm btn-danger" id="bulkDeleteProjectsBtn" type="button">Hapus terpilih</button>
+      <button class="btn btn-sm" id="bulkClearProjectsBtn" type="button">Batal pilih</button></div>` : ""}
     ${state.projects.length
       ? `<div class="project-list">${cards}</div>`
       : `<div class="daftar-empty"><strong>Belum ada proyek</strong>

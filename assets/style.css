@@ -978,3 +978,13 @@ body.sidebar-collapsed .sidebar{display:none}
   .dash-activity-rows{grid-template-columns:1fr}
   .dash-outline-btn{width:100%}
 }
+
+/* Hapus massal proyek (2026-12-22) */
+.btn-danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn-danger:hover{background:#991b1b;border-color:#991b1b;color:#fff}
+.project-head{display:flex;align-items:center;gap:.55rem;min-width:0}
+.project-head h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-check{flex:none}
+.project-item.selected{border-color:var(--teal);background:var(--teal-bg)}
+.select-all-label{display:inline-flex;align-items:center;gap:.4rem;font-size:.86rem;font-weight:600;color:var(--muted);cursor:pointer;margin:0}
+.bulk-delete-list{margin:.4rem 0 .8rem;padding-left:1.2rem;max-height:11rem;overflow:auto}
