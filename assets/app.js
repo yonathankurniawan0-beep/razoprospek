@@ -441,7 +441,6 @@ function crmPipeline(crm) {
         <div class="meta">${esc(l.kota)}, ${esc(l.wilayah)} · Tier ${esc(l.tier || "-")}
           ${l.followupTanggal && !l.followupSelesai ? "<br>Follow-up: " + esc(fmtDate(l.followupTanggal)) : ""}
           ${l.status === "Deal" && l.nilaiDeal ? "<br>" + esc(fmtRupiah(l.nilaiDeal)) : ""}</div>
-        <div class="meta">${websitePill(l)} ${waBadge(l)}</div>
         <label class="hint" for="st-${esc(l.id)}">Pindah tahap</label>
         <select id="st-${esc(l.id)}" data-status-select="${esc(l.id)}">
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
@@ -488,7 +487,7 @@ function crmList(crm) {
       <thead><tr><th>Prospek</th><th>Status</th><th>Follow-up</th><th>Catatan</th><th>Aksi</th></tr></thead>
       <tbody>${list.map((l) => `<tr>
         <td><strong>${esc(l.nama)}</strong>
-          <div class="sub">${esc(l.telepon)} ${waBadge(l)}</div></td>
+          <div class="sub">${esc(l.telepon)}</div></td>
         <td><select class="crm-status-select" data-status-select="${esc(l.id)}" aria-label="Status ${esc(l.nama)}">
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
         </select></td>
