@@ -792,8 +792,6 @@ body.sidebar-collapsed .sidebar{display:none}
 .prospek-badges{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.45rem}
 .pill.skor{background:#f1f5f9;color:#475569;border-color:var(--line)}
 .phone-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;font-weight:600;white-space:nowrap}
-.wa-mini{font-size:.82rem;font-weight:650;text-decoration:none}
-.wa-mini:hover{text-decoration:underline}
 .wa-badge-row{margin-top:.25rem}
 .wa-status{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;white-space:nowrap}
 .wa-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}

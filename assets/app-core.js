@@ -824,11 +824,11 @@ function viewProspek() {
       </td>
       <td class="col-phone"><span class="phone-num">${esc(l.telepon) || "—"}</span>
         ${waBadge(l) ? `<div class="wa-badge-row">${waBadge(l)}</div>` : ""}
-        <div class="sub">${l.preferensi === "Jangan dihubungi"
-          ? '<span class="hint">Jangan dihubungi</span>'
+        ${l.preferensi === "Jangan dihubungi"
+          ? '<div class="sub"><span class="hint">Jangan dihubungi</span></div>'
           : (isValidMobilePhone(l.telepon)
-            ? `<a class="wa-mini" href="https://wa.me/${waNumber(l.telepon)}" target="_blank" rel="noopener">Chat WhatsApp</a>`
-            : '<span class="hint">Bukan nomor HP valid</span>')}</div></td>
+            ? ""
+            : '<div class="sub"><span class="hint">Bukan nomor HP valid</span></div>')}</td>
       <td class="col-web">${websiteCell(l)}</td>
       <td class="col-maps">${safeHttpUrl(l.maps)
         ? `<a class="maps-btn" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener">${pinIcon}Buka Maps</a>`
