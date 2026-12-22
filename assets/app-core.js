@@ -484,6 +484,19 @@ function projectStats(projectId) {
     nilaiDeal: deals.reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0),
   };
 }
+/* Beri nama grup "Tanpa proyek": buat proyek baru lalu pindahkan semua
+   lead tanpa proyek ke proyek itu. Mengembalikan proyek + lead yang
+   berubah (untuk sinkronisasi); null bila tidak ada lead tanpa proyek. */
+function createProjectFromTanpa(data) {
+  const moved = projectLeads("");
+  if (!moved.length) return null;
+  const project = createProject(data);
+  for (const lead of moved) lead.projectId = project.id;
+  if (prospekFilter.projectId === "__tanpa") prospekFilter.projectId = project.id;
+  if (crmFilter.projectId === "__tanpa") crmFilter.projectId = project.id;
+  saveState();
+  return { project, movedLeads: moved };
+}
 /* Baris laporan per proyek, termasuk "Tanpa proyek" bila ada lead-nya. */
 function projectReportRows() {
   const rows = state.projects.map((p) => ({ id: p.id, nama: projectDisplayName(p), ...projectStats(p.id) }));
@@ -1151,8 +1164,10 @@ function viewProyek() {
       <h3>Tanpa proyek</h3>
       <p class="project-meta project-meta-tanpa">${tanpa.prospek} lead belum tergabung ke proyek mana pun
         (${tanpa.webBelumTerdeteksi} web belum terdeteksi, ${tanpa.masukCRM} masuk CRM).
-        Pindahkan lewat detail prospek atau import ulang CSV ke proyek tujuan.</p>
+        Beri nama proyek untuk memindahkan semuanya sekaligus, atau pindahkan
+        satu per satu lewat detail prospek.</p>
       <div class="row-actions project-actions">
+        <button class="btn btn-sm btn-primary" type="button" id="beriNamaTanpaBtn">Beri Nama Proyek</button>
         <button class="btn btn-sm" data-project-action="prospek" data-id="__tanpa">Lihat Prospek Tanpa Proyek</button>
       </div></div>` : ""}
   </div>`;

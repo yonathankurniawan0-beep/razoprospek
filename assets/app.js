@@ -116,9 +116,75 @@ function openProspekBulkDeleteConfirm(ids) {
   };
 }
 
+/* Beri nama grup "Tanpa proyek": modal nama proyek baru; semua lead
+   tanpa proyek dipindahkan ke proyek itu sekaligus. */
+function openTanpaProjectName() {
+  const n = projectLeads("").length;
+  if (!n) { showNotice("Tidak ada lead tanpa proyek.", true); return; }
+  document.getElementById("modalTitle").textContent = "Beri Nama Proyek";
+  document.getElementById("modalBody").innerHTML = `
+    <p style="margin-top:0">Semua <strong>${n} lead</strong> tanpa proyek akan
+      dipindahkan ke proyek baru ini.</p>
+    <form id="tanpaProjectForm">
+      <div class="form-grid">
+        <div><label for="tNama">Nama Proyek</label>
+          <input id="tNama" placeholder="Contoh: Renovasi Depok" required></div>
+        <div><label for="tKataKunci">Kata Kunci Bisnis</label>
+          <input id="tKataKunci" placeholder="Opsional: Renovasi, Interior..."></div>
+        <div><label for="tArea">Area Lokasi</label>
+          <input id="tArea" placeholder="Opsional: Depok"></div>
+        <div><label for="tMaksHasil">Maksimal Hasil</label>
+          ${maksHasilSelect("tMaksHasil", 50)}</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="submit">Buat Proyek &amp; Pindahkan ${n} Lead</button>
+        <button class="btn" type="button" id="tanpaProjectCancel">Batal</button>
+      </div>
+    </form>`;
+  openModal();
+  document.getElementById("tNama").focus();
+  document.getElementById("tanpaProjectCancel").onclick = closeDetail;
+  document.getElementById("tanpaProjectForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const nama = document.getElementById("tNama").value.trim();
+    if (!nama) {
+      showNotice("Nama proyek wajib diisi.", true);
+      document.getElementById("tNama").focus();
+      return;
+    }
+    const duplikat = findProjectByName(nama);
+    if (duplikat) {
+      showNotice('Nama "' + duplikat.nama + '" sudah dipakai proyek lain. Pakai nama yang berbeda.', true);
+      document.getElementById("tNama").focus();
+      return;
+    }
+    const result = createProjectFromTanpa({
+      nama,
+      kataKunci: document.getElementById("tKataKunci").value,
+      area: document.getElementById("tArea").value,
+      maksHasil: document.getElementById("tMaksHasil").value,
+    });
+    if (!result) {
+      closeDetail();
+      render();
+      showNotice("Tidak ada lead tanpa proyek.", true);
+      return;
+    }
+    closeDetail();
+    /* Proyek diantrekan lebih dulu, baru lead-nya (urutan outbox). */
+    await syncProject(result.project);
+    await syncLeads(result.movedLeads);
+    render();
+    showNotice('Proyek "' + result.project.nama + '" dibuat, ' +
+      result.movedLeads.length + " lead dipindahkan.");
+  };
+}
+
 function bindProyek() {
   const buat = document.getElementById("buatProyekBtn");
   if (buat) buat.onclick = () => openProjectCreate();
+  const beriNamaTanpa = document.getElementById("beriNamaTanpaBtn");
+  if (beriNamaTanpa) beriNamaTanpa.onclick = () => openTanpaProjectName();
   document.querySelectorAll(".project-check").forEach((cb) => {
     cb.onchange = () => {
       if (cb.checked) selectedProjectIds.add(cb.dataset.id);
@@ -2379,7 +2445,7 @@ if (typeof module !== "undefined" && module.exports) {
     leadToDb, dbToLead, templateToDb, dbToTemplate, projectToDb, dbToProject,
     dedupeLeadsByPhone, SAMPLE_CSV, CSV_HEADERS,
     /* Untuk pengujian Node: logika proyek/filter/laporan + client palsu. */
-    importCSVText, createProject, findProjectByName, openImportModal, updateProject, deleteProject,
+    importCSVText, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
     websiteGroup, websiteCounts, filteredProspek, viewDashboard, viewProyek, viewProspek,
     viewCRM, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
