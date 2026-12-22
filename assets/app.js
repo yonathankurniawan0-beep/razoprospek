@@ -270,11 +270,13 @@ function openImportModal(preselectedProjectId) {
 }
 
 /* ---------- CRM ----------
-   Tab CRM langsung membuka list: toolbar berisi pemilih proyek
-   (dropdown), toggle Daftar|Pipeline, dan tombol Broadcast WhatsApp;
-   mengganti proyek langsung mengubah list/pipeline/chip/broadcast.
-   projectId "" = semua proyek, "__tanpa" = tanpa proyek, selain itu
-   id proyek. Pilihan tersimpan di UI state (refresh tetap). */
+   Tab CRM langsung membuka list; pemilih proyek (dropdown), toggle
+   Daftar|Pipeline, dan tombol Broadcast WhatsApp tinggal di header
+   (topbar), sejajar breadcrumb dan sebelum lonceng/avatar — hanya
+   tampil saat tab CRM aktif. Mengganti proyek langsung mengubah
+   list/pipeline/chip/broadcast. projectId "" = semua proyek,
+   "__tanpa" = tanpa proyek, selain itu id proyek. Pilihan tersimpan
+   di UI state (refresh tetap). */
 const crmFilter = { status: "", dueOnly: false, q: "", projectId: "" };
 const BROADCAST_MAX = 50;
 const BROADCAST_CHUNK = 10;
@@ -313,7 +315,7 @@ function crmProjectMeta(projectId) {
     subtitle: (meta ? meta + " · " : "") + crm.length + " prospek di CRM" };
 }
 
-function viewCRM() {
+function normalizeCrmProjectId() {
   /* Nilai lama "__list" (landing versi sebelumnya) dan proyek yang
      sudah terhapus jatuh ke "Semua proyek". */
   if (crmFilter.projectId === "__list" ||
@@ -321,8 +323,13 @@ function viewCRM() {
        !projectById(crmFilter.projectId))) {
     crmFilter.projectId = "";
   }
-  const meta = crmProjectMeta(crmFilter.projectId);
-  const crm = meta.crm;
+}
+
+/* Kontrol CRM di header (topbar): pemilih proyek, toggle
+   Daftar|Pipeline, tombol Broadcast WhatsApp. Dirender render()
+   ke #topbarCrm hanya saat tab CRM aktif; bindCRM() mengikatnya. */
+function crmHeaderControls() {
+  normalizeCrmProjectId();
   const crmAll = crmLeads();
   const tanpaCount = crmAll.filter((l) => !l.projectId).length;
   const projectOptions = [
@@ -333,8 +340,7 @@ function viewCRM() {
   if (tanpaCount || crmFilter.projectId === "__tanpa") {
     projectOptions.push(["__tanpa", "Tanpa proyek (" + tanpaCount + ")"]);
   }
-  const header = `
-    <div class="crm-toolbar">
+  return `
       <label class="crm-project-picker" for="crmProjectSelect">
         <span>Proyek</span>
         <select id="crmProjectSelect" aria-label="Pilih proyek CRM">
@@ -348,19 +354,24 @@ function viewCRM() {
       </div>
       <button type="button" class="btn btn-primary crm-broadcast-btn" id="crmBroadcastBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-        Broadcast WhatsApp</button>
-    </div>`;
+        Broadcast WhatsApp</button>`;
+}
+
+function viewCRM() {
+  normalizeCrmProjectId();
+  const meta = crmProjectMeta(crmFilter.projectId);
+  const crm = meta.crm;
   if (!crm.length) {
-    if (!crmAll.length) {
-      return header + emptyState("CRM masih kosong",
+    if (!crmLeads().length) {
+      return emptyState("CRM masih kosong",
         "Buka menu Prospek, pilih lead potensial, lalu klik Masukkan ke CRM. " +
         "Prospeknya akan langsung tampil di list ini.");
     }
-    return header + emptyState("Belum ada prospek CRM di " + meta.nama,
-      "Pilih proyek lain di pemilih proyek di atas, atau masukkan prospek " +
-      "ke CRM dari menu Prospek.");
+    return emptyState("Belum ada prospek CRM di " + meta.nama,
+      "Pilih proyek lain di pemilih proyek pada header di atas, atau " +
+      "masukkan prospek ke CRM dari menu Prospek.");
   }
-  return header + (crmMode === "pipeline" ? crmPipeline(crm) : crmList(crm));
+  return crmMode === "pipeline" ? crmPipeline(crm) : crmList(crm);
 }
 
 function crmPipeline(crm) {
@@ -3284,7 +3295,9 @@ function render() {
   const app = document.getElementById("app");
   const active = document.activeElement;
   let focusSelector = "";
-  if (active && app.contains(active)) {
+  const topbarCrm = document.getElementById("topbarCrm");
+  if (active && (app.contains(active) ||
+      (topbarCrm && topbarCrm.contains(active)))) {
     if (active.id) focusSelector = "#" + CSS.escape(active.id);
     else if (active.dataset.action && active.dataset.id) {
       focusSelector = '[data-action="' + CSS.escape(active.dataset.action) +
@@ -3320,6 +3333,16 @@ function render() {
     bellBtn.setAttribute("aria-label", bellBtn.title);
   }
 
+  /* Kontrol CRM (pemilih proyek, Daftar|Pipeline, Broadcast) tinggal
+     di header, hanya saat tab CRM aktif; tab lain header-nya bersih. */
+  const showCrmControls = currentView === "crm";
+  if (topbarCrm) {
+    topbarCrm.hidden = !showCrmControls;
+    topbarCrm.innerHTML = showCrmControls ? crmHeaderControls() : "";
+    const topbar = topbarCrm.closest(".topbar");
+    if (topbar) topbar.classList.toggle("has-crm-controls", showCrmControls);
+  }
+
   if (currentView === "dashboard") { app.innerHTML = viewDashboard(); bindDashboard(); }
   else if (currentView === "proyek") { app.innerHTML = viewProyek(); bindProyek(); }
   else if (currentView === "prospek") { app.innerHTML = viewProspek(); bindProspek(); }
@@ -3329,7 +3352,7 @@ function render() {
   else if (currentView === "laporan") app.innerHTML = viewLaporan();
   else if (currentView === "detail") { app.innerHTML = viewDetail(); bindDetail(); }
   if (focusSelector) {
-    const next = app.querySelector(focusSelector);
+    const next = document.querySelector(focusSelector);
     if (next) next.focus({ preventScroll: true });
   }
 }
@@ -3578,7 +3601,7 @@ if (typeof module !== "undefined" && module.exports) {
     importCSVText, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
     websiteGroup, websiteCounts, prospekPool, filteredProspek, viewDashboard, viewProyek, viewProspek,
-    viewCRM, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
+    viewCRM, crmHeaderControls, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     deleteRemoteLeadsByIds, prospekFilterSummary, openProspekBulkDeleteConfirm,
     getSelectedIds: () => selectedIds,
     syncLeads, syncTemplates, processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,

@@ -192,8 +192,10 @@ terhubung; fitur lain tidak terpengaruh.
   **Lampiran prospek** (upload gambar/PDF maks 5 MB per file dan 20 file
   per prospek ke bucket privat Supabase Storage `lampiran`; mode lokal
   hanya mencatat nama file, file-nya tidak tersimpan).
-- **CRM** — langsung membuka list CRM; pemilih proyek di toolbar
-  (Semua proyek / proyek tertentu / Tanpa proyek) langsung mengubah
+- **CRM** — langsung membuka list CRM; pemilih proyek, toggle
+  Daftar/Pipeline, dan tombol Broadcast WhatsApp ada di header.
+  Pemilih proyek (Semua proyek / proyek tertentu / Tanpa proyek)
+  langsung mengubah
   cakupan list: tampilan Daftar (tabel prospek, status dropdown,
   catatan inline, chip filter
   status/follow-up) dan Pipeline kanban 6 tahap (Belum dihubungi,
