@@ -517,7 +517,7 @@ body.modal-open{overflow:hidden}
 .landing-home .section-head h2{font-size:2rem;letter-spacing:-.015em;margin:0 0 .5rem}
 .landing-home .section-head p{color:var(--muted);margin:0;font-size:1.02rem}
 .landing-home .landing-section-alt{max-width:none;padding-left:0;padding-right:0}
-.landing-home .landing-section-alt>*{max-width:1120px;padding-left:1.5rem;padding-right:1.5rem}
+.landing-home .landing-section-alt>*{max-width:1120px;margin-left:auto;margin-right:auto;padding-left:1.5rem;padding-right:1.5rem}
 .landing-home .feature-grid{grid-template-columns:repeat(3,1fr);gap:1.1rem}
 .landing-home .feature-card{border-radius:16px;padding:1.5rem;height:100%}
 .landing-home .feature-card h3{margin:.9rem 0 .4rem}
