@@ -290,6 +290,133 @@ function openImportModal(preselectedProjectId) {
   };
 }
 
+/* Modal tambah prospek manual satu per satu (tab Prospek): field sama
+   dengan kolom yang ditampilkan; proyek dipilih dari yang ada atau
+   dibuat baru sekalian. "Simpan & tambah lagi" untuk entri beruntun —
+   proyek/kategori/kota dipertahankan, sisanya dikosongkan. */
+function openManualProspekModal() {
+  document.getElementById("modalTitle").textContent = "Tambah Prospek Manual";
+  const hasProjects = state.projects.length > 0;
+  const options = state.projects.map((p) =>
+    `<option value="${esc(p.id)}">${esc(projectDisplayName(p))}</option>`).join("");
+  document.getElementById("modalBody").innerHTML = `
+    <form id="manualProspekForm" novalidate>
+      <div class="form-grid manual-grid">
+        <div><label for="mNama">Nama Bisnis *</label>
+          <input id="mNama" placeholder="Contoh: CV Contoh Interior" autocomplete="off" required></div>
+        <div><label for="mTelepon">Nomor Telepon *</label>
+          <input id="mTelepon" placeholder="08… atau 62…" inputmode="tel" autocomplete="off" required></div>
+        <div><label for="mKategori">Kategori</label>
+          <input id="mKategori" placeholder="Contoh: interior designer" autocomplete="off"></div>
+        <div><label for="mKota">Kota</label>
+          <input id="mKota" placeholder="Contoh: Depok" autocomplete="off"></div>
+        <div class="manual-wide"><label for="mAlamat">Alamat</label>
+          <input id="mAlamat" placeholder="Alamat lengkap usaha" autocomplete="off"></div>
+        <div><label for="mProyek">Proyek</label>
+          <select id="mProyek">
+            ${options}
+            <option value="__new" ${hasProjects ? "" : "selected"}>+ Buat proyek baru…</option>
+          </select></div>
+        <div id="mProyekBaruBox" ${hasProjects ? "hidden" : ""}>
+          <label for="mProyekBaru">Nama proyek baru</label>
+          <input id="mProyekBaru" placeholder="Contoh: Renovasi Depok" autocomplete="off"></div>
+        <div class="manual-wide"><label for="mMaps">Link Google Maps</label>
+          <input id="mMaps" placeholder="https://maps.google.com/…" inputmode="url" autocomplete="off"></div>
+      </div>
+      <p class="hint manual-hint">* wajib diisi. Nomor yang sudah terdaftar tidak akan ditambahkan lagi.</p>
+      <div class="modal-actions manual-actions">
+        <button class="btn" type="button" id="manualCancel">Batal</button>
+        <button class="btn" type="submit" id="manualSaveMore">Simpan &amp; tambah lagi</button>
+        <button class="btn btn-primary" type="submit" id="manualSave">Simpan prospek</button>
+      </div>
+    </form>`;
+  openModal("manual");
+  const $ = (id) => document.getElementById(id);
+  const proyekSelect = $("mProyek");
+  const proyekBaruBox = $("mProyekBaruBox");
+  const refreshProyek = () => { proyekBaruBox.hidden = proyekSelect.value !== "__new"; };
+  proyekSelect.onchange = () => {
+    refreshProyek();
+    if (proyekSelect.value === "__new") $("mProyekBaru").focus();
+  };
+  $("manualCancel").onclick = closeDetail;
+  $("mNama").focus();
+  let tambahLagi = false;
+  $("manualSaveMore").onclick = () => { tambahLagi = true; };
+  $("manualSave").onclick = () => { tambahLagi = false; };
+  $("manualProspekForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const nama = $("mNama").value.trim();
+    const telepon = $("mTelepon").value.trim();
+    if (!nama) { showNotice("Nama bisnis wajib diisi.", true); $("mNama").focus(); return; }
+    if (!isValidMobilePhone(telepon)) {
+      showNotice("Nomor telepon tidak valid — pakai nomor HP format 08… atau 62… (10–13 digit).", true);
+      $("mTelepon").focus();
+      return;
+    }
+    /* Proyek: yang ada, atau buat baru (nama sama = pakai yang ada,
+       sama seperti import CSV). Proyek dibuat hanya setelah data
+       prospek lolos validasi + cek duplikat di addManualLead. */
+    let projectId = proyekSelect.value;
+    let newProjectName = "";
+    if (projectId === "__new") {
+      newProjectName = $("mProyekBaru").value.trim();
+      if (!newProjectName) {
+        showNotice("Isi nama proyek baru dulu, atau pilih proyek yang ada.", true);
+        $("mProyekBaru").focus();
+        return;
+      }
+      const dup = findProjectByName(newProjectName);
+      if (dup) { projectId = dup.id; newProjectName = ""; }
+    }
+    const result = addManualLead({
+      nama, telepon,
+      kategori: $("mKategori").value, kota: $("mKota").value,
+      alamat: $("mAlamat").value, maps: $("mMaps").value,
+      projectId: newProjectName ? "" : projectId,
+    });
+    if (result.error) {
+      showNotice(result.error, true);
+      $(result.duplicate ? "mTelepon" : "mMaps").focus();
+      return;
+    }
+    const lead = result.lead;
+    if (newProjectName) {
+      const project = createProject({ nama: newProjectName });
+      lead.projectId = project.id;
+      saveState();
+      await syncProject(project);
+      /* Dropdown diperbarui agar entri berikutnya memakai proyek ini. */
+      const opt = document.createElement("option");
+      opt.value = project.id;
+      opt.textContent = project.nama;
+      proyekSelect.insertBefore(opt, proyekSelect.lastElementChild);
+      proyekSelect.value = project.id;
+      $("mProyekBaru").value = "";
+      refreshProyek();
+    }
+    await syncLead(lead);
+    if (tambahLagi) {
+      render();
+      showNotice('Prospek "' + lead.nama + '" ditambahkan. Silakan isi berikutnya.');
+      $("mNama").value = "";
+      $("mTelepon").value = "";
+      $("mAlamat").value = "";
+      $("mMaps").value = "";
+      $("mNama").focus();
+      return;
+    }
+    closeDetail();
+    /* Tampilkan prospek yang baru disimpan: saring daftar ke namanya. */
+    currentView = "prospek";
+    prospekFilter.q = lead.nama;
+    prospekPage = 1;
+    render();
+    showNotice('Prospek "' + lead.nama + '" ditambahkan' +
+      (lead.projectId ? ' ke proyek "' + projectName(lead.projectId) + '".' : "."));
+  };
+}
+
 /* ---------- CRM ----------
    Tab CRM langsung membuka list; pemilih proyek (dropdown), toggle
    Daftar|Pipeline, dan tombol Broadcast WhatsApp tinggal di header
@@ -2419,6 +2546,7 @@ function openModal(size) {
   const modalEl = backdrop.querySelector(".modal");
   modalEl.classList.toggle("modal-sm", size === "sm");
   modalEl.classList.toggle("modal-import", size === "import");
+  modalEl.classList.toggle("modal-manual", size === "manual");
   backdrop.hidden = false;
   document.body.classList.add("modal-open");
   const first = document.querySelector("#modalBody input, #modalBody select, #modalBody textarea, #modalBody button");
@@ -4040,7 +4168,8 @@ function init() {
   document.getElementById("app").addEventListener("click", (e) => {
     const emptyBtn = e.target.closest("[data-empty-action]");
     if (emptyBtn) {
-      if (emptyBtn.dataset.emptyAction === "import") openImportModal("");
+      if (emptyBtn.dataset.emptyAction === "manual") openManualProspekModal();
+      else if (emptyBtn.dataset.emptyAction === "import") openImportModal("");
       else if (emptyBtn.dataset.emptyAction === "template") {
         downloadTemplateCSV();
         showNotice("Template CSV diunduh — isi datanya, lalu klik Import CSV.");
@@ -4147,7 +4276,7 @@ if (typeof module !== "undefined" && module.exports) {
     TEMPLATE_CSV_HEADERS, TEMPLATE_CSV_ROWS, templateCSVText, validateCSVText,
     missingRequiredColumns, headerIndex, emptyImportActions,
     /* Untuk pengujian Node: logika proyek/filter/laporan + client palsu. */
-    importCSVText, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
+    importCSVText, addManualLead, openManualProspekModal, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
     prospekPool, filteredProspek, viewDashboard, viewProyek, viewProspek,
     viewCRM, crmHeaderControls, crmPipeline, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,

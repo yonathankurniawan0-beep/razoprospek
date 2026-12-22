@@ -172,6 +172,22 @@ td .sub{color:var(--muted);font-size:.82rem}
   .modal-import .modal-actions .btn{flex:1 1 130px;justify-content:center}
 }
 @media (prefers-reduced-motion:reduce){.import-choice{transition:none}}
+/* Modal tambah prospek manual — compact & estetik */
+.modal.modal-manual{max-width:580px;border-radius:18px}
+.modal-manual .modal-head{padding:.85rem 1.15rem}
+.modal-manual .modal-head h2{font-size:1.02rem}
+.modal-manual .modal-body{padding:1rem 1.15rem 1.15rem}
+.manual-grid{grid-template-columns:1fr 1fr;gap:.75rem .85rem;margin-bottom:.55rem}
+.manual-grid label{margin-bottom:.3rem;font-size:.85rem}
+.manual-grid input,.manual-grid select{padding:.52rem .7rem;border-radius:10px}
+.manual-wide{grid-column:1/-1}
+.manual-hint{margin:0 0 .2rem;font-size:.8rem}
+.modal-manual .manual-actions{justify-content:flex-end;gap:.55rem;margin-top:.9rem}
+.modal-manual .manual-actions .btn{padding:.52rem 1rem}
+@media (max-width:600px){
+  .manual-grid{grid-template-columns:1fr}
+  .modal-manual .manual-actions .btn{flex:1 1 130px;justify-content:center}
+}
 
 
 /* Aktivitas & laporan */

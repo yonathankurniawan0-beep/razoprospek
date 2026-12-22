@@ -57,7 +57,7 @@ Pilih salah satu:
    "No HP", "WhatsApp", "Link Maps"), tidak peka huruf besar/kecil,
    dan pemisah koma/titik koma/tab terdeteksi otomatis. Format lama seperti
    `data/contoh-lead.csv` tetap diterima.
-2. Masuk akun lalu buka aplikasi (`app.html`), klik **+ Tambah prospek** di tab Prospek.
+2. Masuk akun lalu buka aplikasi (`app.html`), klik **Import CSV** di tab Prospek.
    Muncul panduan format + preview template dan pilihan **proyek tujuan**:
    tanpa proyek, proyek yang sudah ada, atau buat proyek baru langsung dari
    modal import. Lalu pilih file tersebut.
@@ -182,7 +182,9 @@ terhubung; fitur lain tidak terpengaruh.
   (hilang dari Prospek; dikeluarkan dari CRM membuatnya kembali tampil di
   sini). Pencarian nama/alamat/telepon; filter status WA, proyek, wilayah,
   kota, kategori; urut skor, nama A–Z/Z–A, wilayah, ulasan;
-  pagination 25 per halaman; export CSV hasil filter.
+  pagination 25 per halaman; export CSV hasil filter; tombol **+ Tambah manual**
+  untuk menambah prospek satu per satu lewat form (validasi nomor HP,
+  nomor duplikat ditolak, ada **Simpan & tambah lagi** untuk entri beruntun).
 - **Detail prospek** — halaman penuh (klik **Detail** di CRM/Prospek):
   profil bisnis di kiri (alamat, kategori, telepon/WA + status WA, rating,
   jumlah ulasan, tombol Buka Google Maps) dan kartu lipat

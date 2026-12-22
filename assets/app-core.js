@@ -599,6 +599,51 @@ function importCSVText(text, projectId) {
   return { ditambah, duplikat, dilewati, diperbarui, leads: added };
 }
 
+/* Tambah prospek manual satu per satu (form di tab Prospek).
+   Validasi sama dengan import: nama wajib, nomor HP valid, dan nomor
+   yang sudah terdaftar ditolak sebagai duplikat (tidak menimpa data).
+   Mengembalikan {lead} bila berhasil, atau {error, duplicate?}. */
+function addManualLead(data) {
+  const nama = String((data && data.nama) || "").trim();
+  const telepon = String((data && data.telepon) || "").trim();
+  if (!nama) return { error: "Nama bisnis wajib diisi." };
+  if (!isValidMobilePhone(telepon)) {
+    return { error: "Nomor telepon tidak valid — pakai nomor HP format 08… atau 62… (10–13 digit)." };
+  }
+  const maps = String((data && data.maps) || "").trim();
+  if (maps && !safeHttpUrl(maps)) {
+    return { error: "Link Google Maps harus diawali http:// atau https://." };
+  }
+  const phoneKey = normalizePhone(telepon);
+  const duplicate = state.leads.find((l) => normalizePhone(l.telepon) === phoneKey);
+  if (duplicate) {
+    return { duplicate, error: "Nomor " + telepon + " sudah terdaftar untuk \"" +
+      duplicate.nama + "\" — prospek tidak ditambahkan lagi." };
+  }
+  const lead = {
+    id: uid(),
+    skor: 0, tier: "", wilayah: "",
+    kota: String((data && data.kota) || "").trim(),
+    nama,
+    kategori: String((data && data.kategori) || "").trim(),
+    alamat: String((data && data.alamat) || "").trim(),
+    telepon, linkWA: "", statusWebsite: "", jamOperasional: "",
+    munculDiPencarian: "", listingTeleponSama: "", alasanSkor: "",
+    maps, latitude: "", longitude: "", placeId: "",
+    rating: "", ulasan: "",
+    projectId: data && data.projectId && projectById(data.projectId) ? data.projectId : "",
+    inCRM: false, status: firstStageName(), maxStatusRank: 0,
+    catatan: "", followupTanggal: "", followupTindakan: "",
+    followupSelesai: false, preferensi: "Boleh dihubungi", nilaiDeal: 0,
+    waStatus: "", waCheckedAt: "",
+    picNama: "", picJabatan: "", picTelepon: "", picEmail: "",
+    label: "", preferensiAlasan: "", riwayat: [],
+  };
+  state.leads.push(lead);
+  saveState();
+  return { lead };
+}
+
 function validateCSVText(text) {
   const rows = parseCSV(text);
   if (rows.length < 2) throw new Error("CSV kosong atau hanya berisi header." +
@@ -1002,7 +1047,8 @@ function emptyState(title, body, actionHtml) {
 }
 function emptyImportActions() {
   return '<div class="empty-actions">' +
-    '<button class="btn btn-primary" type="button" data-empty-action="import">Import CSV</button>' +
+    '<button class="btn btn-primary" type="button" data-empty-action="manual">+ Tambah manual</button>' +
+    '<button class="btn" type="button" data-empty-action="import">Import CSV</button>' +
     '<button class="btn" type="button" data-empty-action="template">Unduh Template CSV</button>' +
     '<button class="btn" type="button" data-empty-action="sample">Muat Data Contoh</button></div>';
 }
@@ -1212,15 +1258,16 @@ function filterSelect(id, label, options, value) {
 function viewProspek() {
   if (!state.leads.length) {
     return emptyState("Belum ada data lead",
-      "Klik Import CSV untuk memuat file lead Anda, atau Muat Data Contoh untuk mencoba aplikasinya.",
+      "Tambah prospek manual satu per satu, Import CSV untuk memuat file lead Anda, atau Muat Data Contoh untuk mencoba aplikasinya.",
       emptyImportActions());
   }
   const pool = prospekPool();
   if (!pool.length) {
     return emptyState("Semua prospek sudah di CRM",
       "Tidak ada prospek tersisa di tab ini — semuanya sudah dipindahkan ke CRM. " +
-      "Keluarkan prospek dari CRM untuk menampilkannya lagi di sini, atau tambah prospek baru lewat Import CSV.",
-      '<div class="empty-actions"><button class="btn" id="tambahProspekBtn" type="button">+ Tambah prospek</button></div>');
+      "Keluarkan prospek dari CRM untuk menampilkannya lagi di sini, atau tambah prospek baru secara manual / lewat Import CSV.",
+      '<div class="empty-actions"><button class="btn btn-primary" id="tambahManualBtn" type="button">+ Tambah manual</button>' +
+      '<button class="btn" id="tambahProspekBtn" type="button">Import CSV</button></div>');
   }
   const f = prospekFilter;
   for (const [key, values] of [["wilayah", pool.map((l) => l.wilayah)],
@@ -1321,7 +1368,10 @@ function viewProspek() {
           <svg class="filter-toggle-chevron${prospekFiltersVisible ? " is-open" : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <button class="btn" id="exportBtn" type="button">Export CSV (${list.length})</button>
-        <button class="btn" id="tambahProspekBtn" type="button">+ Tambah prospek</button>
+        <button class="btn" id="tambahManualBtn" type="button"
+          title="Tambah satu prospek secara manual">+ Tambah manual</button>
+        <button class="btn" id="tambahProspekBtn" type="button"
+          title="Import banyak prospek dari file CSV">Import CSV</button>
         <button class="btn btn-primary" id="cekWaBtn" type="button"
           title="Cek apakah nomor terdaftar aktif di WhatsApp (maks 50 sekali cek). Bila ada prospek dipilih, yang dicek hanya yang dipilih; bila tidak, prospek tampil yang belum dicek. Butuh login dan gateway WhatsApp terhubung (WuzAPI/Fonnte).">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5z"/><path d="M8.8 8.6c.2-.5.5-.5.8-.5h.6c.2 0 .4.1.5.4l.7 1.7c.1.2 0 .4-.1.6l-.5.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.5c.2-.1.4-.2.6-.1l1.7.7c.3.1.4.3.4.5v.6c0 .3-.1.6-.5.8-2.9 1.1-7.6-3.6-6.5-6.5.1-.4.3-.6.5-.8z" fill="currentColor" stroke="none"/></svg>
@@ -1490,6 +1540,8 @@ function bindProspek() {
   };
   const tambah = document.getElementById("tambahProspekBtn");
   if (tambah) tambah.onclick = () => openImportModal("");
+  const tambahManual = document.getElementById("tambahManualBtn");
+  if (tambahManual) tambahManual.onclick = () => openManualProspekModal();
   const cekWa = document.getElementById("cekWaBtn");
   if (cekWa) cekWa.onclick = () => checkWhatsApp(cekWa);
   const exp = document.getElementById("exportBtn");
