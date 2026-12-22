@@ -76,6 +76,21 @@ const CSV_HEADERS = [
   "Cek di Google Maps", "Latitude", "Longitude", "Place ID",
 ];
 
+/* Template CSV untuk pengguna: header ramah (parser menerima alias ini)
+   + 2 baris contoh fiktif. Diunduh dari modal Import CSV / empty state. */
+const TEMPLATE_CSV_HEADERS = [
+  "Nama Bisnis", "Nomor Telepon", "Alamat", "Kota", "Kategori", "Website",
+  "Rating", "Jumlah Ulasan", "Tier", "Skor", "Google Maps",
+];
+const TEMPLATE_CSV_ROWS = [
+  ["CV Contoh Interior", "0812-3456-7890", "Jl. Contoh Raya No. 1", "Depok",
+    "interior designer", "Tidak ada website", "4.9", "120", "A", "95",
+    "https://www.google.com/maps/search/?api=1&query=CV+Contoh+Interior+Depok"],
+  ["Studio Contoh Renovasi", "62813-9876-5432", "Jl. Contoh Indah No. 2", "Bekasi",
+    "jasa renovasi", "Tidak ada website", "4.8", "85", "A", "88",
+    "https://www.google.com/maps/search/?api=1&query=Studio+Contoh+Renovasi+Bekasi"],
+];
+
 const EXPORT_HEADERS = [...CSV_HEADERS, "Rating", "Jumlah Ulasan", "Proyek",
   "Masuk CRM", "Status CRM", "Catatan", "Tanggal Follow-up", "Tindakan Follow-up",
   "Follow-up Selesai", "Preferensi Kontak", "Nilai Deal", "Status WA", "Dicek WA Pada",
@@ -344,15 +359,91 @@ function uniqueSorted(values) {
 }
 
 /* ---------- CSV: parser & serializer ---------- */
+/* Alias header yang diterima parser (kunci = nama kanonis internal).
+   Pencocokan tidak peka huruf besar/kecil, spasi, tanda hubung/underscore. */
+const HEADER_ALIASES = {
+  "Skor": ["skor", "score", "nilai skor"],
+  "Tier": ["tier", "level", "prioritas"],
+  "Wilayah": ["wilayah", "region", "area"],
+  "Kota/Kabupaten": ["kota/kabupaten", "kota", "kabupaten", "kota kabupaten", "city"],
+  "Nama Usaha": ["nama usaha", "nama bisnis", "nama", "bisnis", "usaha",
+    "nama perusahaan", "perusahaan", "business name", "company"],
+  "Kategori": ["kategori", "category", "jenis usaha", "bidang", "jenis bisnis"],
+  "Alamat": ["alamat", "address", "alamat lengkap"],
+  "Telepon": ["telepon", "nomor telepon", "no telepon", "no. telepon",
+    "nomor hp", "no hp", "no. hp", "hp", "whatsapp", "nomor whatsapp",
+    "no wa", "nomor wa", "phone", "phone number", "kontak", "nomor kontak"],
+  "Link WA": ["link wa", "link whatsapp", "wa link", "tautan wa"],
+  "Status Website": ["status website", "website", "situs", "web",
+    "url website", "alamat website", "punya website"],
+  "Jam Operasional Tercantum": ["jam operasional tercantum", "jam operasional", "jam buka"],
+  "Muncul di Pencarian": ["muncul di pencarian"],
+  "Listing dengan Telepon Sama": ["listing dengan telepon sama"],
+  "Alasan Skor": ["alasan skor"],
+  "Cek di Google Maps": ["cek di google maps", "google maps", "google map",
+    "maps", "link maps", "link google maps", "tautan maps"],
+  "Latitude": ["latitude", "lat"],
+  "Longitude": ["longitude", "lng", "long"],
+  "Place ID": ["place id", "placeid"],
+  "Rating": ["rating", "nilai rating", "bintang"],
+  "Jumlah Ulasan": ["jumlah ulasan", "ulasan", "reviews", "jumlah review", "review"],
+  "Proyek": ["proyek", "project", "nama proyek"],
+  "Masuk CRM": ["masuk crm"],
+  "Status CRM": ["status crm", "status"],
+  "Catatan": ["catatan", "notes", "note"],
+  "Tanggal Follow-up": ["tanggal follow-up", "tanggal followup", "follow-up", "followup"],
+  "Tindakan Follow-up": ["tindakan follow-up", "tindakan followup"],
+  "Follow-up Selesai": ["follow-up selesai", "followup selesai"],
+  "Preferensi Kontak": ["preferensi kontak"],
+  "Nilai Deal": ["nilai deal", "deal value"],
+  "Status WA": ["status wa", "wa aktif"],
+  "Dicek WA Pada": ["dicek wa pada"],
+  "Nama PIC": ["nama pic", "pic"],
+  "Jabatan PIC": ["jabatan pic", "jabatan"],
+  "Nomor Kontak PIC": ["nomor kontak pic", "telepon pic", "no hp pic"],
+  "Email PIC": ["email pic", "email"],
+  "Label": ["label", "labels"],
+  "Alasan Preferensi Kontak": ["alasan preferensi kontak"],
+};
+function normalizeHeaderName(h) {
+  return String(h || "").trim().toLowerCase()
+    .replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+}
+function headerIndex(headers, canonical) {
+  const aliases = HEADER_ALIASES[canonical] || [normalizeHeaderName(canonical)];
+  const normalized = headers.map(normalizeHeaderName);
+  for (const alias of aliases) {
+    const idx = normalized.indexOf(normalizeHeaderName(alias));
+    if (idx >= 0) return idx;
+  }
+  return -1;
+}
+/* Kolom wajib (label ramah untuk pesan error) yang tidak ditemukan. */
+function missingRequiredColumns(headers) {
+  const missing = [];
+  if (headerIndex(headers, "Nama Usaha") < 0) missing.push("Nama Bisnis");
+  if (headerIndex(headers, "Telepon") < 0) missing.push("Nomor Telepon");
+  return missing;
+}
+function csvMissingColumnsError(missing) {
+  return new Error("Kolom wajib tidak ditemukan: " + missing.join(", ") +
+    ". Baris pertama CSV harus memuat kolom \"Nama Bisnis\" dan \"Nomor Telepon\"" +
+    " (kolom lain opsional). Klik \"Unduh template CSV\" di modal Import" +
+    " untuk format yang siap diisi.");
+}
+
 /* Parser CSV RFC 4180: mendukung field berkutip berisi koma, kutip ganda
-   yang di-escape (""), dan baris baru di dalam field. */
+   yang di-escape (""), dan baris baru di dalam field. Pemisah terdeteksi
+   otomatis dari baris header: koma, titik koma (Excel id-ID), atau tab.
+   BOM di awal file dibuang. */
 function parseCSV(text) {
   const rows = [];
   let row = [], field = "", inQuotes = false;
   const src = String(text || "").replace(/^\uFEFF/, "");
   const firstLine = src.split(/\r?\n/, 1)[0] || "";
-  const delimiter = (firstLine.match(/;/g) || []).length >
-    (firstLine.match(/,/g) || []).length ? ";" : ",";
+  const counts = [",", ";", "\t"].map((d) => [d, firstLine.split(d).length - 1]);
+  counts.sort((a, b) => b[1] - a[1]);
+  const delimiter = counts[0][1] > 0 ? counts[0][0] : ",";
   for (let i = 0; i < src.length; i++) {
     const ch = src[i];
     if (inQuotes) {
@@ -388,9 +479,8 @@ function toCSV(headers, rows) {
 }
 
 function rowToLead(headers, cells) {
-  const lower = headers.map((h) => String(h).trim().toLowerCase());
   const get = (name) => {
-    const idx = lower.indexOf(name.toLowerCase());
+    const idx = headerIndex(headers, name);
     return idx >= 0 ? String(cells[idx] || "").trim() : "";
   };
   const statusCsv = get("Status CRM");
@@ -417,8 +507,8 @@ function rowToLead(headers, cells) {
     placeId: get("Place ID"),
     /* Kolom opsional: dataset saat ini tidak punya rating/ulasan, tetapi
        CSV hasil pencarian lain bisa menyertakannya untuk opsi urutan. */
-    rating: get("Rating"),
-    ulasan: get("Jumlah Ulasan") || get("Ulasan"),
+    rating: get("Rating").replace(/^(\d),(\d)$/, "$1.$2"),
+    ulasan: get("Jumlah Ulasan"),
     projectId: "",
     inCRM: inCrmCsv,
     status: STATUSES.includes(statusCsv) ? statusCsv : firstStageName(),
@@ -466,14 +556,11 @@ function leadToRow(lead) {
    Mengembalikan {ditambah, duplikat, dilewati, diperbarui, leads}. */
 function importCSVText(text, projectId) {
   const rows = parseCSV(text);
-  if (rows.length < 2) throw new Error("CSV kosong atau hanya berisi header.");
+  if (rows.length < 2) throw new Error("CSV kosong atau hanya berisi header." +
+    " Klik \"Unduh template CSV\" di modal Import untuk format yang siap diisi.");
   const headers = rows[0].map((h) => h.trim());
-  const lowerHeaders = headers.map((h) => h.toLowerCase());
-  const missing = ["Nama Usaha", "Telepon"].filter((h) => !lowerHeaders.includes(h.toLowerCase()));
-  if (missing.length) {
-    throw new Error("Kolom wajib tidak ditemukan: " + missing.join(", ") +
-      ". Pastikan format CSV sama dengan data/contoh-lead.csv.");
-  }
+  const missing = missingRequiredColumns(headers);
+  if (missing.length) throw csvMissingColumnsError(missing);
   const targetProjectId = projectId && projectById(projectId) ? projectId : "";
   const existingByPhone = new Map();
   for (const l of state.leads) {
@@ -510,11 +597,16 @@ function importCSVText(text, projectId) {
 
 function validateCSVText(text) {
   const rows = parseCSV(text);
-  if (rows.length < 2) throw new Error("CSV kosong atau hanya berisi header.");
-  const lower = rows[0].map((h) => String(h).trim().toLowerCase());
-  const missing = ["Nama Usaha", "Telepon"].filter((h) => !lower.includes(h.toLowerCase()));
-  if (missing.length) throw new Error("Kolom wajib tidak ditemukan: " + missing.join(", ") +
-    ". Pastikan format CSV sama dengan data/contoh-lead.csv.");
+  if (rows.length < 2) throw new Error("CSV kosong atau hanya berisi header." +
+    " Klik \"Unduh template CSV\" di modal Import untuk format yang siap diisi.");
+  const missing = missingRequiredColumns(rows[0].map((h) => String(h).trim()));
+  if (missing.length) throw csvMissingColumnsError(missing);
+}
+function templateCSVText() {
+  return toCSV(TEMPLATE_CSV_HEADERS, TEMPLATE_CSV_ROWS);
+}
+function downloadTemplateCSV() {
+  downloadCSV("template-import-prospek.csv", templateCSVText());
 }
 function downloadCSV(filename, text) {
   const blob = new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8" });
@@ -938,6 +1030,7 @@ function emptyState(title, body, actionHtml) {
 function emptyImportActions() {
   return '<div class="empty-actions">' +
     '<button class="btn btn-primary" type="button" data-empty-action="import">Import CSV</button>' +
+    '<button class="btn" type="button" data-empty-action="template">Unduh Template CSV</button>' +
     '<button class="btn" type="button" data-empty-action="sample">Muat Data Contoh</button></div>';
 }
 function barRows(entries, total) {

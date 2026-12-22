@@ -43,12 +43,19 @@ Pilih salah satu:
 > **jangan** di-commit ke GitHub — `.gitignore` sudah mengabaikan semua
 > `data/*.csv` kecuali file contoh.
 
-1. Siapkan file CSV lead Anda dengan kolom yang sama seperti
-   `data/contoh-lead.csv`:
-   `Skor, Tier, Wilayah, Kota/Kabupaten, Nama Usaha, Kategori, Alamat, Telepon, Link WA, Status Website, Jam Operasional Tercantum, Muncul di Pencarian, Listing dengan Telepon Sama, Alasan Skor, Cek di Google Maps, Latitude, Longitude, Place ID`
+1. Cara termudah: buka modal **Import CSV** di aplikasi lalu klik
+   **Unduh template CSV** — file `template-import-prospek.csv` berisi header
+   siap isi + 2 baris contoh fiktif:
+   `Nama Bisnis, Nomor Telepon, Alamat, Kota, Kategori, Website, Rating, Jumlah Ulasan, Tier, Skor, Google Maps`.
+   Hanya **Nama Bisnis** dan **Nomor Telepon** yang wajib; kolom lain opsional.
+   Parser juga fleksibel: nama kolom alias dikenali (mis. "Nama Usaha",
+   "No HP", "WhatsApp", "Situs", "Link Maps"), tidak peka huruf besar/kecil,
+   dan pemisah koma/titik koma/tab terdeteksi otomatis. Format lama seperti
+   `data/contoh-lead.csv` tetap diterima.
 2. Buka aplikasi (`app.html`, atau tombol **Coba tanpa akun** di landing page), klik **+ Tambah prospek** di tab Prospek.
-   Muncul pilihan **proyek tujuan**: tanpa proyek, proyek yang sudah ada, atau
-   buat proyek baru langsung dari modal import. Lalu pilih file tersebut.
+   Muncul panduan format + preview template dan pilihan **proyek tujuan**:
+   tanpa proyek, proyek yang sudah ada, atau buat proyek baru langsung dari
+   modal import. Lalu pilih file tersebut.
 3. Lead dengan nomor telepon yang sudah ada otomatis dilewati (deduplikasi),
    jadi import ulang file yang sama aman. Lead duplikat yang belum berproyek
    ikut dimasukkan ke proyek tujuan import.

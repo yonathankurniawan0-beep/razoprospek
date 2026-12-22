@@ -196,8 +196,29 @@ function openImportModal(preselectedProjectId) {
       <input type="radio" name="importMode" value="${value}" ${defaultMode === value ? "checked" : ""}>
       <span><strong>${label}</strong><span class="sub">${desc}</span></span>
     </label>`;
+  const previewHead = TEMPLATE_CSV_HEADERS.map((h, i) =>
+    `<th>${esc(h)}${i < 2 ? ' <span class="import-required">wajib</span>' : ""}</th>`).join("");
+  const previewRows = TEMPLATE_CSV_ROWS.map((r) =>
+    `<tr>${r.map((c) => `<td title="${esc(c)}">${esc(c)}</td>`).join("")}</tr>`).join("");
   document.getElementById("modalBody").innerHTML = `
-    <p class="hint" style="margin-top:0">Lead hasil import akan masuk ke proyek tujuan yang dipilih.
+    <div class="import-format">
+      <div class="import-format-head">
+        <div>
+          <p class="import-format-title">Belum punya file CSV-nya?</p>
+          <p class="hint">Unduh template, isi di Excel/Google Sheets, lalu import kembali di sini.
+            Dua baris contoh di dalamnya tinggal diganti data Anda.</p>
+        </div>
+        <button class="btn btn-primary" type="button" id="importDownloadTemplate">⬇ Unduh template CSV</button>
+      </div>
+      <p class="import-format-guide"><strong>Wajib:</strong> Nama Bisnis, Nomor Telepon.
+        <strong>Opsional:</strong> Alamat, Kota, Kategori, Website, Rating, Jumlah Ulasan, Tier, Skor, Google Maps.
+        Nomor boleh format 08… atau 62…; pemisah koma, titik koma, atau tab terdeteksi otomatis.
+        Nama kolom fleksibel — misalnya "Nama Usaha"/"No HP" juga dikenali.</p>
+      <div class="import-preview-wrap"><table class="import-preview">
+        <thead><tr>${previewHead}</tr></thead><tbody>${previewRows}</tbody>
+      </table></div>
+    </div>
+    <p class="hint">Lead hasil import akan masuk ke proyek tujuan yang dipilih.
       Lead duplikat (nomor sama) yang belum berproyek ikut dimasukkan ke proyek tujuan.</p>
     <p class="import-choice-title">Proyek tujuan</p>
     <div class="import-choices" role="radiogroup" aria-label="Proyek tujuan">
@@ -243,6 +264,10 @@ function openImportModal(preselectedProjectId) {
     dupHint.hidden = !dup;
     if (dup) dupHint.textContent = 'Nama "' + dup.nama +
       '" sudah ada — lead akan masuk ke proyek itu, bukan membuat proyek baru.';
+  };
+  document.getElementById("importDownloadTemplate").onclick = () => {
+    downloadTemplateCSV();
+    showNotice("Template CSV diunduh — isi datanya, lalu import file itu di sini.");
   };
   document.getElementById("importCancel").onclick = closeDetail;
   document.getElementById("importChooseFile").onclick = () => {
@@ -3995,6 +4020,11 @@ function init() {
           ", " + r.dilewati + " baris tidak valid dilewati.");
       } catch (err) {
         showNotice("Import gagal: " + err.message, true);
+        /* Format salah: buka lagi modal import agar tombol
+           "Unduh template CSV" langsung terlihat. */
+        if (/Kolom wajib|CSV kosong/.test(err.message)) {
+          openImportModal(pending ? pending.projectId || "" : "");
+        }
       }
     }).catch((err) => showNotice("Tidak bisa membaca file: " + err.message, true));
   });
@@ -4027,7 +4057,10 @@ function init() {
     const emptyBtn = e.target.closest("[data-empty-action]");
     if (emptyBtn) {
       if (emptyBtn.dataset.emptyAction === "import") openImportModal("");
-      else loadSampleData();
+      else if (emptyBtn.dataset.emptyAction === "template") {
+        downloadTemplateCSV();
+        showNotice("Template CSV diunduh — isi datanya, lalu klik Import CSV.");
+      } else loadSampleData();
       return;
     }
     const btn = e.target.closest("[data-action]");
@@ -4125,6 +4158,8 @@ if (typeof module !== "undefined" && module.exports) {
       detailReturnView = returnView || "crm"; detailDraft = null; detailWaDraft = null;
     },
     dedupeLeadsByPhone, SAMPLE_CSV, CSV_HEADERS,
+    TEMPLATE_CSV_HEADERS, TEMPLATE_CSV_ROWS, templateCSVText, validateCSVText,
+    missingRequiredColumns, headerIndex, emptyImportActions,
     /* Untuk pengujian Node: logika proyek/filter/laporan + client palsu. */
     importCSVText, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
