@@ -30,6 +30,8 @@ create table public.leads (
   preferensi text not null default 'Boleh dihubungi',
   nilai_deal bigint not null default 0,
   max_status_rank int not null default 0,
+  wa_status text not null default '' check (wa_status in ('', 'aktif', 'tidak_aktif')),
+  wa_checked_at timestamptz,
   riwayat jsonb not null default '[]'::jsonb,
   project_client_id text not null default '',
   rating text not null default '',

@@ -18,7 +18,7 @@ const CSV_HEADERS = [
 
 const EXPORT_HEADERS = [...CSV_HEADERS, "Rating", "Jumlah Ulasan", "Proyek",
   "Masuk CRM", "Status CRM", "Catatan", "Tanggal Follow-up", "Tindakan Follow-up",
-  "Follow-up Selesai", "Preferensi Kontak", "Nilai Deal"];
+  "Follow-up Selesai", "Preferensi Kontak", "Nilai Deal", "Status WA", "Dicek WA Pada"];
 const DEFAULT_TEMPLATES = [
   {
     id: "perkenalan",
@@ -97,6 +97,8 @@ function normalizeState(s) {
         out.inCRM ? STATUSES.indexOf(out.status) : 0,
         Array.isArray(out.riwayat) && out.riwayat.length ? 1 : 0);
       out.followupSelesai = !!out.followupSelesai;
+      out.waStatus = ["aktif", "tidak_aktif"].includes(out.waStatus) ? out.waStatus : "";
+      out.waCheckedAt = out.waCheckedAt ? String(out.waCheckedAt) : "";
       out.preferensi = out.preferensi === "Jangan dihubungi" ? "Jangan dihubungi" : "Boleh dihubungi";
       out.nilaiDeal = Math.max(0, Number(out.nilaiDeal) || 0);
       out.riwayat = Array.isArray(out.riwayat)
@@ -301,6 +303,9 @@ function rowToLead(headers, cells) {
     followupSelesai: /^(ya|true|1)$/i.test(get("Follow-up Selesai")),
     preferensi: get("Preferensi Kontak") === "Jangan dihubungi" ? "Jangan dihubungi" : "Boleh dihubungi",
     nilaiDeal: Math.max(0, Number(String(get("Nilai Deal")).replace(/[^0-9.-]/g, "")) || 0),
+    waStatus: /^(aktif|ya|true|1)$/i.test(get("Status WA")) ? "aktif"
+      : /^(tidak[ _-]?aktif|tidak|false|0)$/i.test(get("Status WA")) ? "tidak_aktif" : "",
+    waCheckedAt: get("Dicek WA Pada"),
     riwayat: [],
   };
 }
@@ -316,6 +321,8 @@ function leadToRow(lead) {
     lead.followupTanggal || "", lead.followupTindakan || "",
     lead.followupSelesai ? "Ya" : "Tidak", lead.preferensi || "",
     Number(lead.nilaiDeal) || 0,
+    lead.waStatus === "aktif" ? "Aktif" : lead.waStatus === "tidak_aktif" ? "Tidak aktif" : "",
+    lead.waCheckedAt || "",
   ];
 }
 
@@ -517,6 +524,19 @@ function waLink(lead) {
   if (lead.preferensi === "Jangan dihubungi") return '<span class="hint">Jangan dihubungi</span>';
   return '<a class="btn btn-sm" href="https://wa.me/' + waNumber(lead.telepon) + '" target="_blank" rel="noopener">WhatsApp</a>';
 }
+/* Badge status WhatsApp hasil pengecekan gateway (tombol Cek WhatsApp).
+   Hanya untuk nomor HP valid; belum dicek tampil netral. */
+function waBadge(lead) {
+  if (!isValidMobilePhone(lead.telepon)) return "";
+  const when = lead.waCheckedAt ? "Dicek " + fmtDate(String(lead.waCheckedAt).slice(0, 10)) : "";
+  if (lead.waStatus === "aktif") {
+    return '<span class="pill wa-aktif" title="' + esc(when) + '">WA aktif</span>';
+  }
+  if (lead.waStatus === "tidak_aktif") {
+    return '<span class="pill wa-tidak" title="' + esc(when) + '">WA tidak aktif</span>';
+  }
+  return '<span class="pill wa-belum" title="Belum pernah dicek dengan tombol Cek WhatsApp">Belum dicek</span>';
+}
 function statusPill(lead) {
   if (!lead.inCRM) return '<span class="hint">Belum masuk CRM</span>';
   return '<span class="pill status">' + esc(lead.status) + "</span>";
@@ -709,6 +729,9 @@ function filteredProspek(skipWebsite) {
     if (!skipWebsite && f.website && websiteGroup(l) !== f.website) return false;
     if (f.wa === "ada" && !isValidMobilePhone(l.telepon)) return false;
     if (f.wa === "tidak" && isValidMobilePhone(l.telepon)) return false;
+    if (f.wa === "aktif" && l.waStatus !== "aktif") return false;
+    if (f.wa === "tidak_aktif" && l.waStatus !== "tidak_aktif") return false;
+    if (f.wa === "belum" && !(isValidMobilePhone(l.telepon) && !l.waStatus)) return false;
     if (f.wilayah && l.wilayah !== f.wilayah) return false;
     if (f.kota && l.kota !== f.kota) return false;
     if (f.kategori && l.kategori !== f.kategori) return false;
@@ -787,6 +810,11 @@ function viewProspek() {
   const pageItems = list.slice(start, start + PAGE_SIZE);
   const opts = (values, allLabel) => [["", allLabel], ...values.map((v) => [v, v])];
   const waCount = list.filter((l) => isValidMobilePhone(l.telepon)).length;
+  const waAktifCount = list.filter((l) => l.waStatus === "aktif").length;
+  const waCheckedCount = list.filter((l) => l.waStatus).length;
+  const waSubtitle = waCheckedCount
+    ? waAktifCount + " WA aktif"
+    : waCount + " punya nomor WA";
   const webCounts = websiteCounts(filteredProspek(true));
 
   const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg>';
@@ -808,7 +836,8 @@ function viewProspek() {
           ? '<span class="hint">Jangan dihubungi</span>'
           : (isValidMobilePhone(l.telepon)
             ? `<a class="wa-mini" href="https://wa.me/${waNumber(l.telepon)}" target="_blank" rel="noopener">WhatsApp</a>`
-            : '<span class="hint">Bukan nomor HP valid</span>')}</div></td>
+            : '<span class="hint">Bukan nomor HP valid</span>')}</div>
+        ${waBadge(l) ? `<div class="wa-badge-row">${waBadge(l)}</div>` : ""}</td>
       <td class="col-rating">${ratingCell(l)}</td>
       <td class="col-web">${websiteCell(l)}</td>
       <td class="col-maps">${safeHttpUrl(l.maps)
@@ -836,11 +865,15 @@ function viewProspek() {
     <div class="prospek-head">
       <div>
         <h2 class="card-title-lg">Daftar prospek</h2>
-        <p class="card-sub">${list.length} dari ${state.leads.length} prospek ditampilkan · ${waCount} punya nomor WA</p>
+        <p class="card-sub">${list.length} dari ${state.leads.length} prospek ditampilkan · ${waSubtitle}</p>
       </div>
       <div class="prospek-head-actions">
         <button class="btn" id="exportBtn" type="button">Export CSV (${list.length})</button>
-        <button class="btn btn-primary" id="tambahProspekBtn" type="button">+ Tambah prospek</button>
+        <button class="btn" id="tambahProspekBtn" type="button">+ Tambah prospek</button>
+        <button class="btn btn-primary" id="cekWaBtn" type="button"
+          title="Cek apakah nomor terdaftar aktif di WhatsApp (maks 50 sekali cek). Bila ada prospek dipilih, yang dicek hanya yang dipilih; bila tidak, prospek tampil yang belum dicek. Butuh login dan gateway WhatsApp terhubung (WuzAPI/Fonnte).">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5z"/><path d="M8.8 8.6c.2-.5.5-.5.8-.5h.6c.2 0 .4.1.5.4l.7 1.7c.1.2 0 .4-.1.6l-.5.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.5c.2-.1.4-.2.6-.1l1.7.7c.3.1.4.3.4.5v.6c0 .3-.1.6-.5.8-2.9 1.1-7.6-3.6-6.5-6.5.1-.4.3-.6.5-.8z" fill="currentColor" stroke="none"/></svg>
+          Cek WhatsApp</button>
       </div>
     </div>
     <div class="prospek-filters">
@@ -849,8 +882,11 @@ function viewProspek() {
         <option value="belum" ${f.website === "belum" ? "selected" : ""}>Web belum terdeteksi (${webCounts.belum})</option>
         <option value="punya" ${f.website === "punya" ? "selected" : ""}>Punya website (${webCounts.punya})</option>
       </select>
-      <select id="fWa" aria-label="Filter nomor WhatsApp">
+      <select id="fWa" aria-label="Filter status WhatsApp">
         <option value="" ${!f.wa ? "selected" : ""}>Semua status WA</option>
+        <option value="aktif" ${f.wa === "aktif" ? "selected" : ""}>WA aktif</option>
+        <option value="tidak_aktif" ${f.wa === "tidak_aktif" ? "selected" : ""}>WA tidak aktif</option>
+        <option value="belum" ${f.wa === "belum" ? "selected" : ""}>Belum dicek</option>
         <option value="ada" ${f.wa === "ada" ? "selected" : ""}>Punya nomor WA</option>
         <option value="tidak" ${f.wa === "tidak" ? "selected" : ""}>Tanpa nomor WA valid</option>
       </select>
@@ -957,6 +993,8 @@ function bindProspek() {
   if (bulkClear) bulkClear.onclick = () => { selectedIds.clear(); render(); };
   const tambah = document.getElementById("tambahProspekBtn");
   if (tambah) tambah.onclick = () => openImportModal("");
+  const cekWa = document.getElementById("cekWaBtn");
+  if (cekWa) cekWa.onclick = () => checkWhatsApp(cekWa);
   const exp = document.getElementById("exportBtn");
   if (exp) exp.onclick = () => {
     const list = filteredProspek();

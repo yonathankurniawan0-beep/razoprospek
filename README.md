@@ -128,6 +128,32 @@ OAuth. Provider Google harus diaktifkan manual oleh pemilik project
    (tombol Google mengarahkan kembali ke `app.html`; sesi terbaca
    otomatis di sana sama seperti login email).
 
+## Cek WhatsApp aktif (opsional, WuzAPI atau Fonnte)
+
+Tombol **Cek WhatsApp** di tab Prospek mengecek apakah nomor prospek
+terdaftar aktif di WhatsApp, lalu menampilkan badge **WA aktif** /
+**WA tidak aktif** dan mengaktifkan filter status WA. Pengecekannya
+lewat Supabase Edge Function `check-whatsapp`
+(`supabase/functions/check-whatsapp/index.ts`) ke salah satu gateway
+pilihan Anda:
+
+- **Fonnte (hosted, tanpa VPS)** — sesi WhatsApp hidup di server
+  Fonnte; cukup simpan secret `WA_CHECK_PROVIDER=fonnte` dan
+  `FONNTE_TOKEN` di Supabase.
+- **WuzAPI (self-host di VPS)** — server
+  [WuzAPI](https://github.com/asternic/wuzapi) milik Anda sendiri;
+  simpan secret `WA_CHECK_PROVIDER=wuzapi`, `WUZAPI_URL`, dan
+  `WUZAPI_TOKEN`.
+
+Token gateway hanya disimpan sebagai Edge Function secrets, tidak
+pernah ada di browser. Hasil tersimpan di kolom
+`wa_status`/`wa_checked_at` tabel `leads` (migration
+`supabase/migration-wa-status.sql`). Panduan lengkap kedua jalur —
+termasuk peringatan risiko blokir nomor — ada di
+[`docs/WA-CHECK-SETUP.md`](docs/WA-CHECK-SETUP.md). Tanpa gateway,
+tombolnya hanya menampilkan pemberitahuan bahwa gateway belum
+terhubung; fitur lain tidak terpengaruh.
+
 ## Fitur
 
 - **Dashboard** — total lead, per wilayah, per Tier, per status CRM,
@@ -178,11 +204,14 @@ OAuth. Provider Google harus diaktifkan manual oleh pemilik project
 ├── data/
 │   └── contoh-lead.csv     # 3 lead fiktif untuk mencoba
 ├── docs/
-│   └── SPESIFIKASI.md      # ringkasan spesifikasi produk
+│   ├── SPESIFIKASI.md      # ringkasan spesifikasi produk
+│   └── WA-CHECK-SETUP.md   # panduan Cek WhatsApp (WuzAPI/Fonnte)
 ├── supabase/
 │   ├── schema.sql              # skema tabel leads, templates, projects + RLS
 │   ├── migration-projects.sql  # migration fitur proyek untuk database lama
-│   └── migration-max-status-rank.sql  # migration kolom tahap CRM tertinggi
+│   ├── migration-max-status-rank.sql  # migration kolom tahap CRM tertinggi
+│   ├── migration-wa-status.sql # migration kolom status WhatsApp
+│   └── functions/check-whatsapp/index.ts  # Edge Function Cek WhatsApp
 ├── .gitignore              # mengabaikan data lead asli
 └── README.md
 ```

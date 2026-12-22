@@ -419,7 +419,7 @@ function openDetail(id) {
       <div><dt>Kategori</dt><dd>${esc(lead.kategori)}</dd></div>
       <div><dt>Kota / Wilayah</dt><dd>${esc(lead.kota)}, ${esc(lead.wilayah)}</dd></div>
       <div><dt>Alamat</dt><dd>${esc(lead.alamat)}</dd></div>
-      <div><dt>Telepon / WhatsApp</dt><dd>${esc(lead.telepon)}</dd></div>
+      <div><dt>Telepon / WhatsApp</dt><dd>${esc(lead.telepon)} ${waBadge(lead)}</dd></div>
       <div><dt>Skor / Tier</dt><dd>${lead.skor} · Tier ${esc(lead.tier || "-")}</dd></div>
       <div><dt>Status Website</dt><dd>${websitePill(lead)}</dd></div>
       <div><dt>Proyek</dt><dd>${esc(projectName(lead.projectId))}</dd></div>
@@ -607,7 +607,7 @@ function migrationNotice() {
 }
 function isMissingSchemaError(error) {
   const msg = String((error && (error.message || error.code)) || error || "");
-  return /project_client_id|max_status_rank|projects|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
+  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
 }
 
 function leadToDb(lead, ownerId) {
@@ -643,6 +643,8 @@ function leadToDb(lead, ownerId) {
     nilai_deal: Number(lead.nilaiDeal) || 0,
     max_status_rank: Math.max(Number(lead.maxStatusRank) || 0,
       STATUSES.indexOf(lead.status || "Belum dihubungi")),
+    wa_status: ["aktif", "tidak_aktif"].includes(lead.waStatus) ? lead.waStatus : "",
+    wa_checked_at: lead.waCheckedAt ? lead.waCheckedAt : null,
     riwayat: Array.isArray(lead.riwayat) ? lead.riwayat : [],
     project_client_id: lead.projectId || "",
     rating: String(lead.rating == null ? "" : lead.rating),
@@ -682,6 +684,8 @@ function dbToLead(row) {
     nilaiDeal: Number(row.nilai_deal) || 0,
     maxStatusRank: Math.max(Number(row.max_status_rank) || 0,
       STATUSES.indexOf(row.status || "Belum dihubungi")),
+    waStatus: ["aktif", "tidak_aktif"].includes(row.wa_status) ? row.wa_status : "",
+    waCheckedAt: row.wa_checked_at || "",
     riwayat: Array.isArray(row.riwayat) ? row.riwayat : [],
     projectId: row.project_client_id || "",
     rating: row.rating == null ? "" : String(row.rating),
@@ -857,7 +861,7 @@ async function sendSyncOp(op, ownerId) {
       }
     };
     let rows = op.items.map((l) => leadToDb(l, ownerId));
-    const strip = (rs) => rs.map(({ project_client_id, rating, ulasan, max_status_rank, ...rest }) => rest);
+    const strip = (rs) => rs.map(({ project_client_id, rating, ulasan, max_status_rank, wa_status, wa_checked_at, ...rest }) => rest);
     if (leadsColumnsMissing) rows = strip(rows);
     try {
       await upsertRows(rows);
@@ -967,6 +971,93 @@ async function deleteRemoteLeads() {
   } catch (e) {
     syncError("mengosongkan data", e);
     return false;
+  }
+}
+
+/* ---------- Cek WhatsApp aktif (gateway WA lewat Edge Function) ----------
+   Tombol di tab Prospek: mengecek prospek terpilih, atau bila tidak ada
+   yang dipilih, prospek tampil (sesuai filter) yang belum pernah dicek —
+   maksimal 50 sekali jalan. Pengecekan dilakukan gateway WhatsApp
+   pilihan pengguna (WuzAPI self-host atau Fonnte hosted) lewat Edge
+   Function check-whatsapp; token tidak pernah ada di browser. Bila
+   gateway belum terhubung, tampil pemberitahuan ramah. */
+let waCheckRunning = false;
+async function checkWhatsApp(button) {
+  if (waCheckRunning) return;
+  if (!sbClient || !sbUser) {
+    showNotice("Cek WhatsApp butuh login dan gateway WhatsApp yang terhubung " +
+      "(WuzAPI di VPS sendiri atau Fonnte hosted). Masuk ke akun Anda dulu; " +
+      "panduan pemasangannya ada di docs/WA-CHECK-SETUP.md.", true);
+    return;
+  }
+  const selected = [...selectedIds].map(leadById).filter(Boolean);
+  const pool = selected.length
+    ? selected
+    : filteredProspek().filter((l) => !l.waStatus);
+  const targets = pool.filter((l) => isValidMobilePhone(l.telepon)).slice(0, 50);
+  if (!targets.length) {
+    showNotice(selected.length
+      ? "Prospek terpilih tidak punya nomor HP valid untuk dicek."
+      : "Semua prospek yang tampil sudah pernah dicek. Pilih prospek tertentu untuk mengecek ulang.");
+    return;
+  }
+  waCheckRunning = true;
+  const originalHtml = button ? button.innerHTML : "";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Mengecek " + targets.length + " nomor…";
+  }
+  showNotice("Mengecek " + targets.length + " nomor WhatsApp…");
+  try {
+    const { data, error } = await sbClient.functions.invoke("check-whatsapp", {
+      body: { client_ids: targets.map((l) => l.id) },
+    });
+    if (error) {
+      let code = "";
+      try {
+        const ctx = error.context;
+        if (ctx && typeof ctx.json === "function") code = (await ctx.json())?.error || "";
+      } catch (e) { /* abaikan: pesan umum di bawah */ }
+      if (code === "wa_check_not_configured" || code === "wuzapi_not_configured") {
+        showNotice("Gateway WhatsApp belum terhubung, jadi nomor belum bisa dicek. " +
+          "Ikuti panduan docs/WA-CHECK-SETUP.md (pilih WuzAPI di VPS atau Fonnte tanpa VPS).", true);
+      } else if (code.startsWith("wa_check_") || code.startsWith("wuzapi_")) {
+        showNotice("Gateway WhatsApp tidak bisa dihubungi atau sesi/device WhatsApp-nya belum terhubung. " +
+          "Periksa gateway Anda, lalu coba lagi.", true);
+      } else if (/not found|404|failed to fetch|functions/i.test(String(error.message || error))) {
+        showNotice("Fitur Cek WhatsApp belum terpasang di server (Edge Function check-whatsapp " +
+          "belum di-deploy). Ikuti panduan docs/WA-CHECK-SETUP.md.", true);
+      } else {
+        showNotice("Gagal mengecek WhatsApp: " + (error.message || error), true);
+      }
+      return;
+    }
+    const results = Array.isArray(data?.results) ? data.results : [];
+    const changed = [];
+    for (const r of results) {
+      const lead = leadById(String(r.client_id || ""));
+      if (!lead) continue;
+      lead.waStatus = ["aktif", "tidak_aktif"].includes(r.wa_status) ? r.wa_status : "";
+      lead.waCheckedAt = r.wa_checked_at || new Date().toISOString();
+      changed.push(lead);
+    }
+    saveState();
+    /* Edge Function sudah menulis ke database; syncLeads di sini hanya
+       memastikan payload outbox yang masih mengantre tidak menimpa hasil
+       cek dengan status WA lama. */
+    if (changed.length) await syncLeads(changed);
+    render();
+    const aktif = changed.filter((l) => l.waStatus === "aktif").length;
+    showNotice("Selesai: " + changed.length + " nomor dicek, " + aktif +
+      " WA aktif, " + (changed.length - aktif) + " tidak aktif.");
+  } catch (e) {
+    showNotice("Gagal mengecek WhatsApp: " + ((e && e.message) || e), true);
+  } finally {
+    waCheckRunning = false;
+    if (button && button.isConnected) {
+      button.disabled = false;
+      button.innerHTML = originalHtml;
+    }
   }
 }
 
