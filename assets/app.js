@@ -28,7 +28,7 @@ function openProjectBulkDeleteConfirm(ids) {
       <button class="btn btn-danger" type="button" id="bulkDeleteProjectsConfirm">Ya, hapus ${projects.length} proyek</button>
       <button class="btn" type="button" id="bulkDeleteProjectsCancel">Batal</button>
     </div>`;
-  openModal();
+  openModal("sm");
   document.getElementById("bulkDeleteProjectsCancel").onclick = closeDetail;
   document.getElementById("bulkDeleteProjectsConfirm").onclick = async () => {
     const changedLeads = [];
@@ -101,7 +101,7 @@ function openProspekBulkDeleteConfirm(ids) {
       <button class="btn btn-danger" type="button" id="bulkDeleteProspekConfirm">Ya, hapus ${leads.length} prospek</button>
       <button class="btn" type="button" id="bulkDeleteProspekCancel">Batal</button>
     </div>`;
-  openModal();
+  openModal("sm");
   document.getElementById("bulkDeleteProspekCancel").onclick = closeDetail;
   document.getElementById("bulkDeleteProspekConfirm").onclick = async () => {
     const idSet = new Set(leads.map((l) => String(l.id)));
@@ -136,7 +136,7 @@ function openTanpaProjectName() {
         <button class="btn" type="button" id="tanpaProjectCancel">Batal</button>
       </div>
     </form>`;
-  openModal();
+  openModal("sm");
   document.getElementById("tNama").focus();
   document.getElementById("tanpaProjectCancel").onclick = closeDetail;
   document.getElementById("tanpaProjectForm").onsubmit = async (e) => {
@@ -595,7 +595,7 @@ function openCRMRemoveConfirm(id) {
       <button class="btn btn-danger" type="button" id="crmRemoveConfirm">Ya, keluarkan dari CRM</button>
       <button class="btn" type="button" id="crmRemoveCancel">Batal</button>
     </div>`;
-  openModal();
+  openModal("sm");
   document.getElementById("crmRemoveCancel").onclick = closeDetail;
   document.getElementById("crmRemoveConfirm").onclick = () => {
     lead.inCRM = false;
@@ -1659,9 +1659,11 @@ async function uploadAttachment(lead, file) {
 }
 
 let modalReturnFocus = null;
-function openModal() {
+function openModal(size) {
   if (!modalReturnFocus && document.activeElement) modalReturnFocus = document.activeElement;
-  document.getElementById("modalBackdrop").hidden = false;
+  const backdrop = document.getElementById("modalBackdrop");
+  backdrop.querySelector(".modal").classList.toggle("modal-sm", size === "sm");
+  backdrop.hidden = false;
   document.body.classList.add("modal-open");
   const first = document.querySelector("#modalBody input, #modalBody select, #modalBody textarea, #modalBody button");
   if (first) first.focus();

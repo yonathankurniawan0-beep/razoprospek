@@ -1281,7 +1281,7 @@ function openProjectCreate() {
         <button class="btn" type="button" id="projectCreateCancel">Batal</button>
       </div>
     </form>`;
-  openModal();
+  openModal("sm");
   document.getElementById("cNama").focus();
   document.getElementById("projectCreateCancel").onclick = closeDetail;
   document.getElementById("projectCreateForm").onsubmit = (e) => {
@@ -1316,7 +1316,7 @@ function openProjectEdit(id) {
         <button class="btn" type="button" id="projectEditCancel">Batal</button>
       </div>
     </form>`;
-  openModal();
+  openModal("sm");
   document.getElementById("eNama").focus();
   document.getElementById("projectEditCancel").onclick = closeDetail;
   document.getElementById("projectEditForm").onsubmit = (e) => {
