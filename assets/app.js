@@ -1,6 +1,15 @@
-function bindProyek() {
+function bindDashboard() {
   const tambah = document.getElementById("tambahProspekBtn");
   if (tambah) tambah.onclick = () => openImportModal("");
+  document.querySelectorAll("[data-dash-goto]").forEach((b) => {
+    b.onclick = () => {
+      currentView = b.dataset.dashGoto;
+      render();
+    };
+  });
+}
+
+function bindProyek() {
   const buat = document.getElementById("buatProyekBtn");
   if (buat) buat.onclick = () => openProjectCreate();
   document.querySelectorAll("[data-project-action]").forEach((b) => {
@@ -1343,7 +1352,7 @@ function render() {
     bellBtn.setAttribute("aria-label", bellBtn.title);
   }
 
-  if (currentView === "dashboard") app.innerHTML = viewDashboard();
+  if (currentView === "dashboard") { app.innerHTML = viewDashboard(); bindDashboard(); }
   else if (currentView === "proyek") { app.innerHTML = viewProyek(); bindProyek(); }
   else if (currentView === "prospek") { app.innerHTML = viewProspek(); bindProspek(); }
   else if (currentView === "crm") { app.innerHTML = viewCRM(); bindCRM(); }
@@ -1582,7 +1591,7 @@ if (typeof module !== "undefined" && module.exports) {
     /* Untuk pengujian Node: logika proyek/filter/laporan + client palsu. */
     importCSVText, createProject, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
-    websiteGroup, websiteCounts, filteredProspek, viewProyek, viewProspek,
+    websiteGroup, websiteCounts, filteredProspek, viewDashboard, viewProyek, viewProspek,
     viewCRM, viewLaporan, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     syncLeads, syncTemplates, processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
     getState: () => state,

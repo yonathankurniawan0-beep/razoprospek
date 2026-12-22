@@ -541,38 +541,124 @@ function barRows(entries, total) {
 }
 
 /* ---------- Dashboard ---------- */
+/* Ikon chip kartu statistik dashboard (SVG garis, currentColor). */
+const DASH_ICONS = {
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 19.5c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5"/><path d="M15.5 5.2a3.4 3.4 0 0 1 0 5.9M17.8 15.3c1.5.7 2.4 2 2.8 4.2"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9A1.5 1.5 0 0 1 18.5 16H9l-5 4z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>',
+};
+
 function viewDashboard() {
   const leads = state.leads;
-  if (!leads.length) {
-    return emptyState("Belum ada data lead",
-      "Klik Import CSV untuk memuat file lead Anda, atau Muat Data Contoh untuk mencoba aplikasinya.",
-      emptyImportActions());
-  }
   const crm = crmLeads();
-  const due = dueFollowups();
-  const overdue = due.filter((l) => l.followupTanggal < todayStr()).length;
+  const today = todayStr();
+  const belumDihubungi = crm.filter((l) => l.status === "Belum dihubungi").length;
+  /* Menunggu follow-up: sudah dihubungi (tahap Dihubungi/Tertarik/
+     Negosiasi) dan punya follow-up terjadwal yang belum selesai,
+     termasuk yang jadwalnya masih di masa depan. */
+  const menungguFollowup = crm.filter((l) =>
+    ["Dihubungi", "Tertarik", "Negosiasi"].includes(l.status) &&
+    l.followupTanggal && !l.followupSelesai).length;
   const deal = crm.filter((l) => l.status === "Deal");
   const totalDeal = deal.reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0);
+  const closingPct = crm.length ? Math.round((deal.length / crm.length) * 100) : 0;
+  const scheduled = leads.filter((l) => l.followupTanggal && !l.followupSelesai);
+  const aktivitasHariIni = scheduled.filter((l) => l.followupTanggal === today).length;
+  const aktivitasTerlambat = scheduled.filter((l) => l.followupTanggal < today).length;
+  const due = dueFollowups();
   const statusEntries = STATUSES.map((s) => [s, crm.filter((l) => l.status === s).length]);
+  const projectRows = projectReportRows();
+  const pct = (n, total) => total ? Math.round((n / total) * 100) : 0;
+
+  const statCard = (tone, icon, label, num, desc, goto, gotoLabel) => `
+    <button type="button" class="card dash-stat dash-stat-${tone}" data-dash-goto="${goto}"
+      title="${esc(gotoLabel)}" aria-label="${esc(label + ": " + num + ". " + gotoLabel)}">
+      <span class="dash-stat-top"><span class="dash-stat-label">${esc(label)}</span>
+        <span class="dash-stat-chip" aria-hidden="true">${icon}</span></span>
+      <span class="dash-stat-num">${num}</span>
+      <span class="dash-stat-desc">${esc(desc)}</span>
+    </button>`;
+
+  const projectSummary = projectRows.length ? `
+    <div class="dash-project-table-wrap"><table class="dash-project-table">
+      <thead><tr><th>Proyek</th><th>Prospek</th><th>Web belum terdeteksi</th>
+        <th>Masuk CRM</th><th>Closing</th><th>Konversi</th><th>Nilai deal</th></tr></thead>
+      <tbody>${projectRows.map((r) => `<tr>
+        <td class="dash-project-name">${esc(r.nama)}</td>
+        <td>${r.prospek}</td>
+        <td>${r.webBelumTerdeteksi}</td>
+        <td>${r.masukCRM} <span class="hint">(${pct(r.masukCRM, r.prospek)}%)</span></td>
+        <td>${r.closing}</td>
+        <td>${pct(r.closing, r.prospek)}%</td>
+        <td>${esc(fmtRupiah(r.nilaiDeal))}</td>
+      </tr>`).join("")}</tbody>
+    </table></div>`
+    : `<div class="daftar-empty"><strong>Belum ada proyek terdaftar</strong>
+        <p>Buat proyek di menu Proyek, lalu import CSV lead ke proyek tersebut.</p>
+        ${leads.length ? "" : emptyImportActions()}</div>`;
+
   return `
-  <div class="grid grid-stats section-gap">
-    <div class="card"><div class="stat-label">Total Lead</div><div class="stat-num">${leads.length}</div>
-      <div class="stat-sub">${crm.length} sudah masuk CRM</div></div>
-    <div class="card"><div class="stat-label">Follow-up Jatuh Tempo</div><div class="stat-num">${due.length}</div>
-      <div class="stat-sub">${overdue} terlambat, ${due.length - overdue} hari ini</div></div>
-    <div class="card"><div class="stat-label">Deal</div><div class="stat-num">${deal.length}</div>
-      <div class="stat-sub">Nilai tercatat ${esc(fmtRupiah(totalDeal))}</div></div>
-    <div class="card"><div class="stat-label">Belum Masuk CRM</div><div class="stat-num">${leads.length - crm.length}</div>
-      <div class="stat-sub">Saring di menu Prospek lalu masukkan ke CRM</div></div>
-    <div class="card"><div class="stat-label">Proyek Pencarian</div><div class="stat-num">${state.projects.length}</div>
-      <div class="stat-sub">${websiteCounts(leads).belum} lead web belum terdeteksi</div></div>
+  <div class="page-head">
+    <div class="page-head-text">
+      <p class="page-eyebrow">Ringkasan</p>
+      <h2 class="page-title">Dashboard</h2>
+      <p class="page-sub">Pantau prospek CRM, kontak pertama, dan tindak lanjut penjualan Anda.</p>
+    </div>
+    <button class="btn btn-primary page-head-action" type="button" id="tambahProspekBtn">+ Tambah prospek</button>
   </div>
-  <div class="grid grid-2">
-    <div class="card"><h2>Lead per Wilayah</h2>${barRows(countBy(leads, (l) => l.wilayah), leads.length)}</div>
-    <div class="card"><h2>Lead per Tier</h2>${barRows(countBy(leads, (l) => "Tier " + (l.tier || "-")), leads.length)}</div>
-    <div class="card"><h2>Status CRM</h2>${crm.length ? barRows(statusEntries, crm.length) : '<p class="hint">Belum ada prospek di CRM.</p>'}</div>
+  <div class="dash-stats">
+    ${statCard("teal", DASH_ICONS.users, "Total prospek di CRM", crm.length,
+      "Seluruh prospek yang masuk ke CRM.", "crm", "Buka menu CRM")}
+    ${statCard("amber", DASH_ICONS.chat, "Belum dihubungi", belumDihubungi,
+      "Prospek yang masih di tahap awal.", "crm", "Buka menu CRM")}
+    ${statCard("red", DASH_ICONS.clock, "Menunggu follow-up", menungguFollowup,
+      "Sudah dihubungi, belum ada follow-up selesai.", "aktivitas", "Buka menu Aktivitas")}
+    ${statCard("green", DASH_ICONS.check, "Total closing", deal.length,
+      closingPct + "% dari prospek CRM · nilai deal " + fmtRupiah(totalDeal),
+      "crm", "Buka menu CRM")}
+  </div>
+  <div class="card daftar-card dash-card">
+    <div class="daftar-head">
+      <div>
+        <h3 class="card-title-lg">Tindak lanjut penjualan</h3>
+        <p class="card-sub">Jadwalkan follow-up dan repeat order dari detail prospek CRM.</p>
+      </div>
+      <button class="btn dash-outline-btn" type="button" data-dash-goto="aktivitas">Buka aktivitas</button>
+    </div>
+    <div class="dash-activity-rows">
+      <button type="button" class="dash-activity-row dash-activity-amber" data-dash-goto="aktivitas"
+        aria-label="Aktivitas hari ini: ${aktivitasHariIni}. Buka menu Aktivitas">
+        <strong>${aktivitasHariIni}</strong><span>Aktivitas hari ini</span></button>
+      <button type="button" class="dash-activity-row dash-activity-red" data-dash-goto="aktivitas"
+        aria-label="Aktivitas terlambat: ${aktivitasTerlambat}. Buka menu Aktivitas">
+        <strong>${aktivitasTerlambat}</strong><span>Aktivitas terlambat</span></button>
+    </div>
+  </div>
+  <div class="card daftar-card dash-card">
+    <div class="daftar-head">
+      <div>
+        <h3 class="card-title-lg">Ringkasan Proyek Terdaftar</h3>
+        <p class="card-sub">Daftar proyek yang tersimpan beserta metrik konversi data kontak.</p>
+      </div>
+      <button class="dash-text-link" type="button" data-dash-goto="proyek">Kelola di Menu Proyek <span aria-hidden="true">›</span></button>
+    </div>
+    ${projectSummary}
+  </div>
+  <div class="grid grid-2 dash-extra">
+    <div class="card"><h2>Lead per Wilayah</h2>${leads.length
+      ? barRows(countBy(leads, (l) => l.wilayah), leads.length)
+      : '<p class="hint">Belum ada data lead.</p>'}</div>
+    <div class="card"><h2>Lead per Tier</h2>${leads.length
+      ? barRows(countBy(leads, (l) => "Tier " + (l.tier || "-")), leads.length)
+      : '<p class="hint">Belum ada data lead.</p>'}</div>
+    <div class="card"><h2>Status CRM</h2>${crm.length
+      ? barRows(statusEntries, crm.length)
+      : '<p class="hint">Belum ada prospek di CRM.</p>'}
+      <p class="dash-lead-summary">Total lead ${leads.length} · ${leads.length - crm.length} belum masuk CRM ·
+        ${websiteCounts(leads).belum} web belum terdeteksi</p></div>
     <div class="card"><h2>Follow-up Terdekat</h2>${due.length ? due.slice(0, 5).map((l) =>
-      '<p style="margin:.4rem 0"><strong>' + esc(l.nama) + '</strong> — ' + esc(l.followupTindakan || "Follow-up") +
+      '<p class="dash-followup-item"><strong>' + esc(l.nama) + '</strong> — ' + esc(l.followupTindakan || "Follow-up") +
       ' <span class="hint">(' + esc(fmtDate(l.followupTanggal)) + ")</span></p>").join("")
       : '<p class="hint">Tidak ada follow-up yang jatuh tempo. Jadwalkan dari detail prospek.</p>'}</div>
   </div>`;
@@ -754,6 +840,7 @@ function viewProspek() {
       </div>
       <div class="prospek-head-actions">
         <button class="btn" id="exportBtn" type="button">Export CSV (${list.length})</button>
+        <button class="btn btn-primary" id="tambahProspekBtn" type="button">+ Tambah prospek</button>
       </div>
     </div>
     <div class="prospek-filters">
@@ -868,6 +955,8 @@ function bindProspek() {
   };
   const bulkClear = document.getElementById("bulkClearBtn");
   if (bulkClear) bulkClear.onclick = () => { selectedIds.clear(); render(); };
+  const tambah = document.getElementById("tambahProspekBtn");
+  if (tambah) tambah.onclick = () => openImportModal("");
   const exp = document.getElementById("exportBtn");
   if (exp) exp.onclick = () => {
     const list = filteredProspek();
@@ -924,7 +1013,6 @@ function viewProyek() {
       <h2 class="page-title">Proyek Prospek</h2>
       <p class="page-sub">Kelola proyek dan prospek jasa website dalam satu tempat.</p>
     </div>
-    <button class="btn btn-primary page-head-action" type="button" id="tambahProspekBtn">Tambah prospek</button>
   </div>
   <div class="card daftar-card">
     <div class="daftar-head">

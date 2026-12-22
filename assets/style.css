@@ -897,3 +897,73 @@ body.sidebar-collapsed .sidebar{display:none}
   .project-actions-spacer{display:none}
   .project-actions .project-icon-btn:first-of-type{margin-left:auto}
 }
+
+/* Tab Dashboard ala referensi (2026-12-22): 4 kartu statistik
+   beraksen warna di atas + chip ikon, kartu tindak lanjut, dan
+   ringkasan proyek. Branding tetap RazoProspek. */
+.dash-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-bottom:1rem}
+.dash-stat{
+  display:flex;flex-direction:column;align-items:stretch;text-align:left;
+  border-top:3px solid var(--line);padding:1.15rem 1.25rem 1.25rem;
+  font:inherit;color:inherit;cursor:pointer;min-width:0;
+}
+.dash-stat:hover{border-color:#cbd5e1}
+.dash-stat-teal{border-top-color:var(--teal)}
+.dash-stat-amber{border-top-color:#f59e0b}
+.dash-stat-red{border-top-color:#ef4444}
+.dash-stat-green{border-top-color:#16a34a}
+.dash-stat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}
+.dash-stat-label{color:#475569;font-size:.92rem;font-weight:600;line-height:1.35;padding-top:.35rem}
+.dash-stat-chip{
+  flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+}
+.dash-stat-chip svg{width:21px;height:21px}
+.dash-stat-teal .dash-stat-chip{background:#e6f4f1;color:var(--teal-dark)}
+.dash-stat-amber .dash-stat-chip{background:#fef3c7;color:#d97706}
+.dash-stat-red .dash-stat-chip{background:#fee2e2;color:#dc2626}
+.dash-stat-green .dash-stat-chip{background:#dcfce7;color:#16a34a}
+.dash-stat-num{font-size:2rem;font-weight:800;line-height:1.15;margin-top:.35rem;overflow-wrap:anywhere}
+.dash-stat-desc{color:var(--muted);font-size:.88rem;line-height:1.45;margin-top:.45rem}
+.dash-card{margin-bottom:1rem}
+.dash-outline-btn{padding:.6rem 1.1rem;border-radius:11px;flex:none}
+.dash-text-link{
+  flex:none;background:none;border:0;padding:.35rem 0;font:inherit;
+  color:var(--teal-dark);font-weight:700;font-size:.93rem;white-space:nowrap;
+}
+.dash-text-link:hover{text-decoration:underline}
+.dash-activity-rows{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.4rem}
+.dash-activity-row{
+  display:flex;align-items:center;gap:.9rem;text-align:left;font:inherit;color:inherit;
+  background:#fff;border:1px solid var(--line);border-left:4px solid var(--line);
+  border-radius:12px;padding:1.05rem 1.2rem;cursor:pointer;min-width:0;
+}
+.dash-activity-row:hover{border-color:#cbd5e1}
+.dash-activity-amber{border-left-color:#f59e0b}
+.dash-activity-red{border-left-color:#ef4444}
+.dash-activity-row strong{font-size:1.45rem;font-weight:800;line-height:1}
+.dash-activity-row span{color:#475569;font-size:.93rem}
+.dash-project-table-wrap{overflow-x:auto}
+.dash-project-table{width:100%;border-collapse:collapse;min-width:720px;font-size:.93rem}
+.dash-project-table th{
+  text-align:left;color:var(--muted);font-size:.78rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.05em;padding:.55rem .7rem;
+  border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.dash-project-table td{padding:.8rem .7rem;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+.dash-project-table tbody tr:last-child td{border-bottom:0}
+.dash-project-table tbody tr:hover{background:#fbfefe}
+.dash-project-name{font-weight:650;white-space:normal;min-width:170px}
+.dash-extra{margin-bottom:1rem}
+.dash-lead-summary{
+  margin:.8rem 0 0;padding-top:.75rem;border-top:1px solid var(--line);
+  color:var(--muted);font-size:.88rem;
+}
+.dash-followup-item{margin:.4rem 0}
+@media (max-width:1100px){
+  .dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .dash-stats{grid-template-columns:1fr}
+  .dash-activity-rows{grid-template-columns:1fr}
+  .dash-outline-btn{width:100%}
+}
