@@ -272,7 +272,7 @@ function openImportModal(preselectedProjectId) {
 /* ---------- CRM ----------
    Tab CRM langsung membuka list; pemilih proyek (dropdown), toggle
    Daftar|Pipeline, dan tombol Broadcast WhatsApp tinggal di header
-   (topbar), sejajar breadcrumb dan sebelum lonceng/avatar — hanya
+   (topbar), sebelum lonceng/avatar — hanya
    tampil saat tab CRM aktif. Mengganti proyek langsung mengubah
    list/pipeline/chip/broadcast. projectId "" = semua proyek,
    "__tanpa" = tanpa proyek, selain itu id proyek. Pilihan tersimpan
@@ -3315,9 +3315,6 @@ function render() {
       focusSelector = '.row-check[data-id="' + CSS.escape(active.dataset.id) + '"]';
     }
   }
-  document.getElementById("pageTitle").textContent = currentView === "detail"
-    ? (VIEW_TITLES[detailReturnView] || "CRM")
-    : (VIEW_TITLES[currentView] || "Dashboard");
   document.querySelectorAll("#mainNav button").forEach((b) =>
     b.classList.toggle("active",
       b.dataset.view === (currentView === "detail" ? detailReturnView : currentView)));

@@ -31,7 +31,6 @@ label{font-size:.82rem;font-weight:600;color:var(--muted);display:block;margin-b
 /* Main */
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .topbar{display:flex;align-items:center;gap:.8rem;padding:.9rem 1.4rem;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;flex-wrap:wrap}
-.topbar h1{font-size:1.25rem;margin:0;flex:1}
 .topbar-actions{display:flex;gap:.5rem;flex-wrap:wrap}
 .menu-btn{display:none;background:none;border:1px solid var(--line);border-radius:9px;padding:.35rem .6rem}
 .content{padding:1.4rem;max-width:1440px;width:100%;margin:0 auto}
@@ -655,7 +654,7 @@ body.modal-open{overflow:hidden}
 }
 
 /* Shell + tab Proyek ala referensi (2026-12-22): sidebar berikon
-   dengan label WORKSPACE, topbar breadcrumb + lonceng + avatar,
+   dengan label WORKSPACE, topbar lonceng + avatar,
    halaman Proyek dengan page-head dan kartu pencarian/daftar.
    Branding tetap RazoProspek (teal, ikon pin-R). */
 .sidebar{width:248px;flex-basis:248px}
@@ -681,11 +680,8 @@ body.sidebar-collapsed .sidebar{display:none}
 }
 .menu-btn:hover{border-color:var(--teal);color:var(--teal-dark);background:var(--teal-bg)}
 .menu-btn svg{width:20px;height:20px}
-.breadcrumb{display:flex;align-items:center;gap:.55rem;flex:1;min-width:0;font-size:.95rem}
-.breadcrumb-root{color:var(--muted);font-weight:550;white-space:nowrap}
-.breadcrumb-sep{color:#cbd5e1}
-.breadcrumb h1{font-size:.95rem;font-weight:700;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.topbar-actions{align-items:center}
+.topbar-actions{align-items:center;margin-left:auto}
+.topbar.has-crm-controls .topbar-actions{margin-left:0}
 .bell-btn{
   position:relative;display:inline-flex;align-items:center;gap:.45rem;height:42px;
   padding:0 .8rem;border:1px solid var(--line);border-radius:11px;background:#fff;color:#475569;
@@ -740,7 +736,6 @@ body.sidebar-collapsed .sidebar{display:none}
   .topbar-actions{width:auto}
 }
 @media (max-width:640px){
-  .breadcrumb-root,.breadcrumb-sep{display:none}
   .daftar-card{padding:1.2rem 1.1rem}
   .bell-btn{padding:0 .65rem}
 }
@@ -979,11 +974,11 @@ body.sidebar-collapsed .sidebar{display:none}
 .bulk-delete-list{margin:.4rem 0 .8rem;padding-left:1.2rem;max-height:11rem;overflow:auto}
 
 /* Tab CRM ala referensi + popup Broadcast WhatsApp (2026-12-22) */
-/* Kontrol CRM di header: sejajar breadcrumb, sebelum lonceng/avatar.
+/* Kontrol CRM di header: sebelum lonceng/avatar.
    Di lebar menengah turun jadi baris kedua header (order 3, full-width),
    di mobile menumpuk rapi (aturan 640px di bawah). */
 .topbar.has-crm-controls{flex-wrap:wrap;row-gap:.6rem}
-.topbar-crm{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;justify-content:flex-end}
+.topbar-crm{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 .topbar-crm[hidden]{display:none}
 @media (max-width:1180px){
   .topbar-crm{order:3;flex:1 1 100%;justify-content:flex-start}
