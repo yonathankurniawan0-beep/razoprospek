@@ -29,6 +29,7 @@ create table public.leads (
   followup_selesai boolean not null default false,
   preferensi text not null default 'Boleh dihubungi',
   nilai_deal bigint not null default 0,
+  max_status_rank int not null default 0,
   riwayat jsonb not null default '[]'::jsonb,
   project_client_id text not null default '',
   rating text not null default '',

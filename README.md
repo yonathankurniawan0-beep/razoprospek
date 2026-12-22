@@ -71,22 +71,29 @@ frontend karena akses data dibatasi Row Level Security).
    email + password untuk membuat akun (cek email bila diminta konfirmasi),
    lalu masuk. Panel **Akun & Database** di sidebar aplikasi juga bisa
    dipakai untuk masuk/daftar tanpa meninggalkan aplikasi.
-2. Setelah masuk, leads, proyek, dan template Anda dimuat dari database dan
-   setiap perubahan (import CSV, buat/edit/hapus proyek, masuk CRM, ubah
-   status, simpan detail, follow-up, kirim WhatsApp, edit template,
-   kosongkan data) otomatis tersinkron. Indikator "Database: terhubung"
-   menunjukkan status sinkronisasi; kegagalan sinkron ditampilkan sebagai
-   pemberitahuan error.
+2. Setelah masuk, **database adalah sumber kebenaran tunggal**: leads,
+   proyek, dan template dimuat dari database (menggantikan cache browser,
+   tidak digabung balik), dan setiap perubahan (import CSV, buat/edit/hapus
+   proyek, masuk CRM, ubah status, simpan detail, follow-up, kirim
+   WhatsApp, edit template, kosongkan data) ditulis ke database. Bila
+   koneksi terputus, perubahan masuk antrean sinkron persisten di browser
+   dan dikirim otomatis saat online lagi; statusnya terlihat di kartu
+   **Akun & Database** ("Database terhubung" / "Menyinkronkan…" /
+   "Gagal sinkron"). Cache browser saat login hanya untuk tampilan cepat
+   dan antrean tersebut — bukan tempat penyimpanan utama.
    **Migration proyek:** database yang dibuat sebelum fitur proyek perlu
    menerapkan `supabase/migration-projects.sql` sekali (Supabase SQL Editor)
    agar tabel `projects` dan kolom `leads.project_client_id` tersedia.
    Sebelum migration diterapkan, aplikasi tetap berjalan: proyek tersimpan
    lokal di browser dan muncul pemberitahuan, sedangkan lead lain tetap
-   tersinkron seperti biasa.
-3. Bila database akun Anda masih kosong tetapi browser ini sudah punya data
-   lokal, data lokal itu otomatis diunggah ke database saat pertama masuk
-   (duplikat nomor telepon dilewati). Bila database sudah berisi data, data
-   database yang dipakai sebagai sumber utama.
+   tersinkron seperti biasa. Database lama juga perlu
+   `supabase/migration-max-status-rank.sql` agar tahap CRM tertinggi lead
+   ikut tersimpan di database (tanpanya aplikasi tetap berjalan, kolom itu
+   saja yang dilewati).
+3. Data mode lokal di browser ini diunggah ke database **sekali saja**,
+   saat pertama kali masuk akun (duplikat nomor telepon dilewati), lalu
+   penyimpanan lokal dibersihkan agar semua data menyatu di database.
+   Login berikutnya selalu memakai isi database apa adanya.
 4. Data tersimpan **per akun**: Row Level Security memastikan setiap
    pengguna hanya bisa membaca dan mengubah leads/templates miliknya
    sendiri. Skema tabel ada di `supabase/schema.sql`.
@@ -175,7 +182,8 @@ OAuth. Provider Google harus diaktifkan manual oleh pemilik project
 │   └── SPESIFIKASI.md      # ringkasan spesifikasi produk
 ├── supabase/
 │   ├── schema.sql              # skema tabel leads, templates, projects + RLS
-│   └── migration-projects.sql  # migration fitur proyek untuk database lama
+│   ├── migration-projects.sql  # migration fitur proyek untuk database lama
+│   └── migration-max-status-rank.sql  # migration kolom tahap CRM tertinggi
 ├── .gitignore              # mengabaikan data lead asli
 └── README.md
 ```

@@ -1,9 +1,10 @@
 "use strict";
 /* RazoProspek — vanilla JS.
-   Tanpa login: data hidup di localStorage browser (mode lokal).
-   Setelah login Supabase: leads & templates tersinkron ke database
-   (Row Level Security: tiap pengguna hanya mengakses datanya sendiri),
-   localStorage tetap dipakai sebagai cache lokal. */
+   Tanpa login: data hanya hidup di localStorage browser (mode lokal),
+   tidak masuk database.
+   Setelah login Supabase: database adalah sumber kebenaran tunggal
+   (Row Level Security: tiap pengguna hanya mengakses datanya sendiri);
+   localStorage hanya cache tampilan + antrean sinkron (outbox). */
 
 const STORAGE_KEY = "toolsProspekWebsite.v1";
 const ACCOUNT_STORAGE_PREFIX = "toolsProspekWebsite.account.";
