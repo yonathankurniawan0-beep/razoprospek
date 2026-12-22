@@ -689,7 +689,7 @@ function viewDashboard() {
 /* ---------- Prospek ---------- */
 const prospekFilter = {
   q: "", wilayah: "", kota: "", kategori: "", tier: "", status: "",
-  website: "", wa: "", projectId: "", sort: "rating-desc",
+  website: "", wa: "", projectId: "", sort: "skor-desc",
 };
 
 /* projectId filter: "" = semua proyek, "__tanpa" = tanpa proyek. */
@@ -747,8 +747,6 @@ function filteredProspek(skipWebsite) {
     "skor-asc": (a, b) => a.skor - b.skor || a.nama.localeCompare(b.nama, "id"),
     "nama": (a, b) => a.nama.localeCompare(b.nama, "id"),
     "nama-desc": (a, b) => b.nama.localeCompare(a.nama, "id"),
-    "rating-desc": (a, b) => ratingNum(b.rating) - ratingNum(a.rating) || b.skor - a.skor,
-    "rating-asc": (a, b) => ratingNum(a.rating) - ratingNum(b.rating) || b.skor - a.skor,
     "ulasan-desc": (a, b) => ulasanNum(b.ulasan) - ulasanNum(a.ulasan) || b.skor - a.skor,
     "ulasan-asc": (a, b) => ulasanNum(a.ulasan) - ulasanNum(b.ulasan) || b.skor - a.skor,
     "wilayah": (a, b) => (a.wilayah + a.kota).localeCompare(b.wilayah + b.kota, "id") || b.skor - a.skor,
@@ -844,7 +842,6 @@ function viewProspek() {
   }).join("");
 
   const sortOptions = [
-    ["rating-desc", "Rating tertinggi"], ["rating-asc", "Rating terendah"],
     ["skor-desc", "Skor tertinggi"], ["skor-asc", "Skor terendah"],
     ["ulasan-desc", "Ulasan terbanyak"], ["ulasan-asc", "Ulasan tersedikit"],
     ["nama", "Nama (A–Z)"], ["nama-desc", "Nama (Z–A)"], ["wilayah", "Wilayah"],
@@ -942,7 +939,6 @@ function bindProspek() {
     b.onclick = () => {
       const kind = b.dataset.sortToggle;
       if (kind === "nama") prospekFilter.sort = prospekFilter.sort === "nama" ? "nama-desc" : "nama";
-      else prospekFilter.sort = prospekFilter.sort === "rating-desc" ? "rating-asc" : "rating-desc";
       prospekPage = 1; render();
     };
   });
