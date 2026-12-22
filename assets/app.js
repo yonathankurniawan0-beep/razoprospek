@@ -45,11 +45,14 @@ function bindProyek() {
            yang bisa tertutup otomatis di sebagian lingkungan). */
         if (b.dataset.confirmDelete !== "1") {
           b.dataset.confirmDelete = "1";
+          const original = b.innerHTML;
+          b.classList.add("confirming");
           b.textContent = "Yakin hapus? " + n + " lead jadi tanpa proyek";
           setTimeout(() => {
             if (b.isConnected) {
               delete b.dataset.confirmDelete;
-              b.textContent = "Hapus";
+              b.classList.remove("confirming");
+              b.innerHTML = original;
             }
           }, 6000);
           return;

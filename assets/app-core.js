@@ -898,7 +898,7 @@ function viewProyek() {
     const s = projectStats(p.id);
     return `<div class="project-item">
       <h3>${esc(p.nama)}</h3>
-      <p class="hint" style="margin:.1rem 0 .7rem">${esc(p.kataKunci || "-")} · ${esc(p.area || "-")} ·
+      <p class="project-meta">${esc(p.kataKunci || "-")} · ${esc(p.area || "-")} ·
         maks ${p.maksHasil} hasil${p.dibuatPada ? " · dibuat " + esc(fmtDate(String(p.dibuatPada).slice(0, 10))) : ""}</p>
       <div class="project-stats">
         <div><strong>${s.prospek}</strong><span>Prospek</span></div>
@@ -906,12 +906,13 @@ function viewProyek() {
         <div><strong>${s.masukCRM}</strong><span>Masuk CRM</span></div>
         <div><strong>${s.closing}</strong><span>Closing</span></div>
       </div>
-      <div class="row-actions" style="margin-top:.9rem">
+      <div class="row-actions project-actions">
         <button class="btn btn-sm btn-primary" data-project-action="prospek" data-id="${esc(p.id)}">Lihat Prospek</button>
-        <button class="btn btn-sm" data-project-action="crm" data-id="${esc(p.id)}">Buka CRM</button>
-        <button class="btn btn-sm" data-project-action="import" data-id="${esc(p.id)}">Import CSV ke Proyek Ini</button>
-        <button class="btn btn-sm" data-project-action="edit" data-id="${esc(p.id)}">Edit</button>
-        <button class="btn btn-sm btn-danger-ghost" data-project-action="delete" data-id="${esc(p.id)}">Hapus</button>
+        <button class="btn btn-sm project-action-quiet" data-project-action="crm" data-id="${esc(p.id)}">Buka CRM</button>
+        <button class="btn btn-sm project-action-quiet" data-project-action="import" data-id="${esc(p.id)}" title="Import CSV ke proyek ini">Import CSV</button>
+        <span class="project-actions-spacer" aria-hidden="true"></span>
+        <button class="project-icon-btn" type="button" data-project-action="edit" data-id="${esc(p.id)}" title="Edit proyek" aria-label="Edit proyek ${esc(p.nama)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.8 2.8 0 0 1 4 4L8.5 20H4v-4.5z"/><path d="m14.5 6 4 4"/></svg></button>
+        <button class="project-icon-btn project-delete-btn" type="button" data-project-action="delete" data-id="${esc(p.id)}" title="Hapus proyek" aria-label="Hapus proyek ${esc(p.nama)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg></button>
       </div>
     </div>`;
   }).join("");
@@ -929,11 +930,7 @@ function viewProyek() {
     <h3 class="card-title-lg">Cari Lead Potensial</h3>
     <p class="card-sub">Cari lead potensial berdasarkan kata kunci dan lokasi.</p>
     <div class="card-divider" aria-hidden="true"></div>
-    <p class="search-note">Hasil disaring otomatis: hanya bisnis yang memiliki nomor kontak yang masuk.
-      Isi jenis usaha calon pelanggan Anda sebagai kata kunci.
-      <strong>Catatan:</strong> pencarian Google Maps otomatis belum tersedia di RazoProspek —
-      proyek yang dibuat di sini diisi lewat <strong>Import CSV</strong>, lalu hasilnya disaring
-      dengan filter website di menu Prospek dan dikelola di CRM.</p>
+    <p class="search-note">Proyek diisi lewat <strong>Import CSV</strong> (pencarian Google Maps otomatis belum tersedia) — hanya bisnis bernomor kontak yang masuk.</p>
     <form id="projectForm">
       <div class="search-form-grid">
         <div><label for="pNama">Nama Proyek</label>
@@ -964,10 +961,10 @@ function viewProyek() {
           <p>Buat proyek pertama lewat formulir di atas, lalu import CSV lead ke proyek tersebut.</p></div>`}
     ${tanpa.prospek ? `<div class="project-item project-item-tanpa">
       <h3>Tanpa proyek</h3>
-      <p class="hint" style="margin:0">${tanpa.prospek} lead belum tergabung ke proyek mana pun
+      <p class="project-meta project-meta-tanpa">${tanpa.prospek} lead belum tergabung ke proyek mana pun
         (${tanpa.webBelumTerdeteksi} web belum terdeteksi, ${tanpa.masukCRM} masuk CRM).
         Pindahkan lewat detail prospek atau import ulang CSV ke proyek tujuan.</p>
-      <div class="row-actions" style="margin-top:.8rem">
+      <div class="row-actions project-actions">
         <button class="btn btn-sm" data-project-action="prospek" data-id="__tanpa">Lihat Prospek Tanpa Proyek</button>
       </div></div>` : ""}
   </div>`;

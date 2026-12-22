@@ -865,3 +865,53 @@ body.sidebar-collapsed .sidebar{display:none}
 }
 .sidebar .account-signout-icon svg{width:19px;height:19px}
 .sidebar .account-signout-icon:hover{background:#fef2f2;color:var(--red)}
+
+/* Tab Proyek dirapikan (2026-12-22): catatan satu baris, kartu proyek
+   presisi, hierarki aksi jelas. */
+.page-head{align-items:center;margin:.3rem 0 1.25rem}
+.search-card,.daftar-card{padding:1.5rem 1.6rem}
+.card-divider{margin:1rem 0}
+.search-note{margin:0 0 1.1rem;font-size:.9rem;line-height:1.55;max-width:none}
+.search-form-actions{margin-top:1.15rem}
+.daftar-head{margin-bottom:1.1rem}
+.count-badge{margin-top:.15rem}
+.project-item{padding:1.1rem 1.15rem}
+.project-meta{margin:.25rem 0 .85rem;color:var(--muted);font-size:.86rem;line-height:1.5}
+.project-meta-tanpa{margin-bottom:0}
+.project-item .project-stats{gap:.55rem}
+.project-item .project-stats div{
+  display:flex;flex-direction:column;justify-content:flex-start;
+  padding:.6rem .7rem;border-radius:11px;min-width:0;
+}
+.project-item .project-stats strong{font-size:1.2rem;line-height:1.2}
+.project-item .project-stats span{
+  margin-top:.15rem;font-size:.74rem;line-height:1.3;
+  min-height:calc(2 * 1.3em);
+}
+.project-actions{
+  margin-top:.95rem;padding-top:.9rem;border-top:1px solid var(--line);
+  gap:.45rem;align-items:center;
+}
+.project-actions .btn-sm{padding:.42rem .8rem;font-size:.85rem;border-radius:9px}
+.project-action-quiet{color:#475569;border-color:#e8eef4;background:#fbfcfe}
+.project-action-quiet:hover{background:var(--teal-bg)}
+.project-actions-spacer{flex:1;min-width:.4rem}
+.project-icon-btn{
+  flex:none;display:inline-grid;place-items:center;width:34px;height:34px;
+  border:0;border-radius:9px;background:none;color:#94a3b8;padding:0;
+}
+.project-icon-btn svg{width:18px;height:18px}
+.project-icon-btn:hover{background:var(--teal-bg);color:var(--teal-dark)}
+.project-delete-btn:hover{background:var(--red-bg);color:var(--red)}
+.project-delete-btn.confirming{
+  width:auto;padding:.42rem .8rem;background:var(--red);color:#fff;
+  font-size:.82rem;font-weight:700;animation:trash-pulse 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion:reduce){
+  .project-delete-btn.confirming{animation:none}
+}
+@media (max-width:640px){
+  .search-card,.daftar-card{padding:1.2rem 1.1rem}
+  .project-actions-spacer{display:none}
+  .project-actions .project-icon-btn:first-of-type{margin-left:auto}
+}
