@@ -132,11 +132,10 @@ OAuth. Provider Google harus diaktifkan manual oleh pemilik project
 
 - **Dashboard** — total lead, per wilayah, per Tier, per status CRM,
   follow-up jatuh tempo hari ini/terlambat.
-- **Proyek** — proyek pencarian (nama, kata kunci bisnis, area, maksimal
+- **Proyek** — proyek prospek (nama, kata kunci bisnis, area, maksimal
   hasil 10/20/50/100) dengan ringkasan jumlah prospek, web belum terdeteksi,
   dan masuk CRM per proyek; buat/edit/hapus proyek (menghapus proyek tidak
-  menghapus lead, lead menjadi tanpa proyek). Pencarian Google Maps otomatis
-  **belum tersedia** — proyek diisi lewat Import CSV.
+  menghapus lead, lead menjadi tanpa proyek). Proyek diisi lewat Import CSV.
 - **Prospek** — pencarian nama/alamat/telepon; chip filter website
   berhitungan (Semua website / Web belum terdeteksi / Punya website; website
   lemah/subdomain gratis terhitung punya website dengan badge kuning);

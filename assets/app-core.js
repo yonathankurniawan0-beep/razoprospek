@@ -395,7 +395,7 @@ function downloadCSV(filename, text) {
 function crmLeads() { return state.leads.filter((l) => l.inCRM); }
 function leadById(id) { return state.leads.find((l) => l.id === id); }
 
-/* ---------- Proyek pencarian ---------- */
+/* ---------- Proyek prospek ---------- */
 function projectById(id) { return state.projects.find((p) => p.id === id); }
 function projectName(id) {
   const p = projectById(id);
@@ -887,7 +887,7 @@ function restoreFocus(id) {
   }
 }
 
-/* ---------- Proyek pencarian ---------- */
+/* ---------- Proyek prospek ---------- */
 function maksHasilSelect(id, value) {
   return `<select id="${id}">${MAKS_HASIL_OPTIONS.map((n) =>
     `<option value="${n}" ${Number(value) === n ? "selected" : ""}>${n} Lead Potensial</option>`).join("")}</select>`;
@@ -922,30 +922,9 @@ function viewProyek() {
     <div class="page-head-text">
       <p class="page-eyebrow">Proyek</p>
       <h2 class="page-title">Proyek Prospek</h2>
-      <p class="page-sub">Temukan calon pelanggan dan kelola setiap proyek di satu tempat.</p>
+      <p class="page-sub">Kelola proyek dan prospek jasa website dalam satu tempat.</p>
     </div>
     <button class="btn btn-primary page-head-action" type="button" id="tambahProspekBtn">Tambah prospek</button>
-  </div>
-  <div class="card section-gap search-card">
-    <h3 class="card-title-lg">Cari Lead Potensial</h3>
-    <p class="card-sub">Cari lead potensial berdasarkan kata kunci dan lokasi.</p>
-    <div class="card-divider" aria-hidden="true"></div>
-    <p class="search-note">Proyek diisi lewat <strong>Import CSV</strong> (pencarian Google Maps otomatis belum tersedia) — hanya bisnis bernomor kontak yang masuk.</p>
-    <form id="projectForm">
-      <div class="search-form-grid">
-        <div><label for="pNama">Nama Proyek</label>
-          <input id="pNama" placeholder="Opsional: Restoran Bekasi"></div>
-        <div><label for="pKataKunci">Kata Kunci Bisnis</label>
-          <input id="pKataKunci" placeholder="Contoh: Laundry, Cafe, Bengkel..."></div>
-        <div><label for="pArea">Area Lokasi</label>
-          <input id="pArea" placeholder="Contoh: Bekasi, Surabaya, Jakarta..."></div>
-        <div><label for="pMaksHasil">Maksimal Hasil</label>
-          ${maksHasilSelect("pMaksHasil", 20)}</div>
-      </div>
-      <div class="search-form-actions">
-        <button class="btn btn-primary" type="submit"><span aria-hidden="true">+</span> Cari Lead Potensial</button>
-      </div>
-    </form>
   </div>
   <div class="card daftar-card">
     <div class="daftar-head">
@@ -953,12 +932,15 @@ function viewProyek() {
         <h3 class="card-title-lg">Daftar Proyek</h3>
         <p class="card-sub">Kelola data setiap proyek dan pantau perkembangan prospeknya.</p>
       </div>
-      <span class="count-badge">${state.projects.length} Proyek Aktif</span>
+      <div class="daftar-head-actions">
+        <span class="count-badge">${state.projects.length} Proyek Aktif</span>
+        <button class="btn btn-primary btn-sm" type="button" id="buatProyekBtn">+ Buat proyek</button>
+      </div>
     </div>
     ${state.projects.length
       ? `<div class="project-list">${cards}</div>`
-      : `<div class="daftar-empty"><strong>Belum ada proyek pencarian</strong>
-          <p>Buat proyek pertama lewat formulir di atas, lalu import CSV lead ke proyek tersebut.</p></div>`}
+      : `<div class="daftar-empty"><strong>Belum ada proyek</strong>
+          <p>Buat proyek pertama, lalu import CSV lead ke proyek tersebut.</p></div>`}
     ${tanpa.prospek ? `<div class="project-item project-item-tanpa">
       <h3>Tanpa proyek</h3>
       <p class="project-meta project-meta-tanpa">${tanpa.prospek} lead belum tergabung ke proyek mana pun
@@ -968,6 +950,47 @@ function viewProyek() {
         <button class="btn btn-sm" data-project-action="prospek" data-id="__tanpa">Lihat Prospek Tanpa Proyek</button>
       </div></div>` : ""}
   </div>`;
+}
+
+function openProjectCreate() {
+  document.getElementById("modalTitle").textContent = "Buat Proyek";
+  document.getElementById("modalBody").innerHTML = `
+    <form id="projectCreateForm">
+      <div class="form-grid">
+        <div><label for="cNama">Nama Proyek</label>
+          <input id="cNama" placeholder="Opsional: Renovasi Depok"></div>
+        <div><label for="cKataKunci">Kata Kunci Bisnis</label>
+          <input id="cKataKunci" placeholder="Contoh: Renovasi, Interior..."></div>
+        <div><label for="cArea">Area Lokasi</label>
+          <input id="cArea" placeholder="Contoh: Depok"></div>
+        <div><label for="cMaksHasil">Maksimal Hasil</label>
+          ${maksHasilSelect("cMaksHasil", 50)}</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="submit">Buat Proyek</button>
+        <button class="btn" type="button" id="projectCreateCancel">Batal</button>
+      </div>
+    </form>`;
+  openModal();
+  document.getElementById("projectCreateCancel").onclick = closeDetail;
+  document.getElementById("projectCreateForm").onsubmit = (e) => {
+    e.preventDefault();
+    const nama = document.getElementById("cNama").value.trim();
+    const kataKunci = document.getElementById("cKataKunci").value.trim();
+    const area = document.getElementById("cArea").value.trim();
+    if (!nama && !kataKunci && !area) {
+      showNotice("Isi nama proyek, kata kunci, atau area terlebih dahulu.", true);
+      return;
+    }
+    const project = createProject({
+      nama, kataKunci, area,
+      maksHasil: document.getElementById("cMaksHasil").value,
+    });
+    syncProject(project);
+    closeDetail();
+    render();
+    showNotice('Proyek "' + project.nama + '" dibuat. Import CSV untuk mengisi prospeknya.');
+  };
 }
 
 function openProjectEdit(id) {

@@ -1,25 +1,8 @@
 function bindProyek() {
   const tambah = document.getElementById("tambahProspekBtn");
   if (tambah) tambah.onclick = () => openImportModal("");
-  const form = document.getElementById("projectForm");
-  if (form) form.onsubmit = (e) => {
-    e.preventDefault();
-    const kataKunci = document.getElementById("pKataKunci").value.trim();
-    const area = document.getElementById("pArea").value.trim();
-    const nama = document.getElementById("pNama").value.trim();
-    if (!nama && !kataKunci && !area) {
-      showNotice("Isi nama proyek, kata kunci, atau area terlebih dahulu.", true);
-      return;
-    }
-    const project = createProject({
-      nama, kataKunci, area,
-      maksHasil: document.getElementById("pMaksHasil").value,
-    });
-    syncProject(project);
-    render();
-    showNotice('Proyek "' + project.nama + '" dibuat. Import CSV untuk mengisi prospeknya.');
-    openImportModal(project.id);
-  };
+  const buat = document.getElementById("buatProyekBtn");
+  if (buat) buat.onclick = () => openProjectCreate();
   document.querySelectorAll("[data-project-action]").forEach((b) => {
     b.onclick = async () => {
       const id = b.dataset.id;
@@ -81,7 +64,7 @@ function openImportModal(preselectedProjectId) {
   document.getElementById("modalBody").innerHTML = `
     <p class="hint" style="margin-top:0">Lead hasil import akan tergabung ke proyek tujuan.
       Lead duplikat (nomor sama) yang belum berproyek ikut dimasukkan ke proyek tujuan.
-      Pencarian Google Maps otomatis belum tersedia, jadi proyek diisi lewat file CSV ini.</p>
+      Proyek diisi lewat file CSV ini.</p>
     <label for="importProject">Proyek tujuan</label>
     <select id="importProject">${options}</select>
     <div id="importNewProject" hidden>
