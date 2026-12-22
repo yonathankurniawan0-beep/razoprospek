@@ -1,0 +1,924 @@
+"use strict";
+/* RazoProspek — vanilla JS.
+   Tanpa login: data hidup di localStorage browser (mode lokal).
+   Setelah login Supabase: leads & templates tersinkron ke database
+   (Row Level Security: tiap pengguna hanya mengakses datanya sendiri),
+   localStorage tetap dipakai sebagai cache lokal. */
+
+const STORAGE_KEY = "toolsProspekWebsite.v1";
+const ACCOUNT_STORAGE_PREFIX = "toolsProspekWebsite.account.";
+const STATUSES = ["Belum dihubungi", "Dihubungi", "Tertarik", "Negosiasi", "Deal", "Tidak lanjut"];
+const CSV_HEADERS = [
+  "Skor", "Tier", "Wilayah", "Kota/Kabupaten", "Nama Usaha", "Kategori", "Alamat",
+  "Telepon", "Link WA", "Status Website", "Jam Operasional Tercantum",
+  "Muncul di Pencarian", "Listing dengan Telepon Sama", "Alasan Skor",
+  "Cek di Google Maps", "Latitude", "Longitude", "Place ID",
+];
+
+const EXPORT_HEADERS = [...CSV_HEADERS, "Rating", "Jumlah Ulasan", "Proyek",
+  "Masuk CRM", "Status CRM", "Catatan", "Tanggal Follow-up", "Tindakan Follow-up",
+  "Follow-up Selesai", "Preferensi Kontak", "Nilai Deal"];
+const DEFAULT_TEMPLATES = [
+  {
+    id: "perkenalan",
+    nama: "Perkenalan",
+    isi: "Halo tim {{nama_bisnis}}, salam kenal.\n\nSaya menemukan profil usaha Bapak/Ibu di Google Maps. Saya membantu usaha lokal di {{kota}} yang belum punya website agar lebih mudah ditemukan dan dipercaya calon pelanggan.\n\nBoleh saya kirimkan informasi singkatnya untuk Bapak/Ibu pertimbangkan? Tidak ada kewajiban apa pun.",
+  },
+  {
+    id: "penawaran",
+    nama: "Penawaran singkat",
+    isi: "Halo tim {{nama_bisnis}}, terima kasih sudah berkenan menerima pesan saya.\n\nUntuk usaha {{kategori}} seperti {{nama_bisnis}}, website sederhana bisa menampilkan layanan, galeri hasil kerja, testimoni, dan tombol WhatsApp dalam satu tautan yang rapi dibagikan ke calon pelanggan.\n\nKalau berkenan, saya bisa buatkan contoh tampilannya dulu. Boleh saya kirimkan contohnya?",
+  },
+  {
+    id: "followup",
+    nama: "Follow-up",
+    isi: "Halo tim {{nama_bisnis}}, izin follow-up pesan saya sebelumnya soal website untuk usaha Bapak/Ibu di {{kota}}.\n\nKalau saat ini belum membutuhkan, tidak apa-apa — cukup balas saja, saya tidak akan mengganggu lagi. Kalau mau lihat contohnya dulu juga boleh, gratis.",
+  },
+];
+
+/* Data contoh fiktif (sama dengan data/contoh-lead.csv) agar tombol
+   "Muat Data Contoh" tetap jalan saat app.html dibuka via file://. */
+const SAMPLE_CSV = [
+  CSV_HEADERS.join(","),
+  '95,A,Depok,Depok,CV Contoh Interior Satu,interior designer,"Jl. Contoh Raya No. 1, Depok",0800-0000-0001,https://wa.me/080000000001,Tidak ada website,Ya,4,1,"belum ada website; nomor HP (potensi WA); nama usaha punya brand",https://www.google.com/maps/search/?api=1&query=CV+Contoh+Interior+Satu+Depok,-6.400000,106.800000,contoh-1',
+  '88,A,Bekasi,Bekasi,Studio Contoh Renovasi Dua,jasa renovasi,"Jl. Contoh Indah No. 2, Bekasi",0800-0000-0002,https://wa.me/080000000002,Tidak ada website,Ya,3,1,"belum ada website; nomor HP (potensi WA); ada Studio",https://www.google.com/maps/search/?api=1&query=Studio+Contoh+Renovasi+Dua+Bekasi,-6.240000,107.000000,contoh-2',
+  '76,B,Jogja,Sleman,PT Contoh Desain Tiga,arsitek,"Jl. Contoh Asri No. 3, Sleman",0800-0000-0003,https://wa.me/080000000003,Tidak ada website,Tidak,2,1,"belum ada website; nomor HP (potensi WA)",https://www.google.com/maps/search/?api=1&query=PT+Contoh+Desain+Tiga+Sleman,-7.750000,110.380000,contoh-3',
+].join("\n");
+
+const MAKS_HASIL_OPTIONS = [10, 20, 50, 100];
+let state = loadState();
+let currentView = "dashboard";
+let prospekPage = 1;
+const PAGE_SIZE = 25;
+let selectedIds = new Set();
+let crmMode = "pipeline"; // "pipeline" | "daftar"
+let detailLeadId = null;
+
+function defaultState() {
+  return { ownerId: "", leads: [], projects: [], templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)) };
+}
+
+/* Pastikan state lama / data tersimpan yang tidak sempurna tetap valid.
+   Fungsi ini dipanggil saat loadState() di awal file, jadi hanya boleh
+   memakai konstanta yang sudah didefinisikan di atasnya. */
+function normalizeState(s) {
+  const src = s && typeof s === "object" ? s : {};
+  src.ownerId = String(src.ownerId || "");
+  const seenProjects = new Set();
+  src.projects = (Array.isArray(src.projects) ? src.projects : [])
+    .filter((p) => p && p.id && !seenProjects.has(String(p.id)) && seenProjects.add(String(p.id)))
+    .map((p) => ({
+      id: String(p.id),
+      nama: String(p.nama || "Proyek tanpa nama"),
+      kataKunci: String(p.kataKunci || ""),
+      area: String(p.area || ""),
+      maksHasil: MAKS_HASIL_OPTIONS.includes(Number(p.maksHasil)) ? Number(p.maksHasil) : 20,
+      dibuatPada: p.dibuatPada || "",
+    }));
+  const projectIds = new Set(src.projects.map((p) => p.id));
+  const seenLeads = new Set();
+  src.leads = (Array.isArray(src.leads) ? src.leads : [])
+    .filter((l) => l && l.id && !seenLeads.has(String(l.id)) && seenLeads.add(String(l.id)))
+    .map((lead) => {
+      const out = { ...lead, id: String(lead.id) };
+      out.skor = Number(out.skor) || 0;
+      out.nama = String(out.nama || "Tanpa nama");
+      for (const k of ["tier","wilayah","kota","kategori","alamat","telepon","linkWA",
+        "statusWebsite","jamOperasional","munculDiPencarian","listingTeleponSama",
+        "alasanSkor","maps","latitude","longitude","placeId","catatan",
+        "followupTanggal","followupTindakan","rating","ulasan"]) {
+        out[k] = out[k] == null ? "" : String(out[k]);
+      }
+      out.projectId = projectIds.has(String(out.projectId || "")) ? String(out.projectId) : "";
+      out.inCRM = !!out.inCRM;
+      out.status = STATUSES.includes(out.status) ? out.status : "Belum dihubungi";
+      out.maxStatusRank = Math.max(Number(out.maxStatusRank) || 0,
+        out.inCRM ? STATUSES.indexOf(out.status) : 0,
+        Array.isArray(out.riwayat) && out.riwayat.length ? 1 : 0);
+      out.followupSelesai = !!out.followupSelesai;
+      out.preferensi = out.preferensi === "Jangan dihubungi" ? "Jangan dihubungi" : "Boleh dihubungi";
+      out.nilaiDeal = Math.max(0, Number(out.nilaiDeal) || 0);
+      out.riwayat = Array.isArray(out.riwayat)
+        ? out.riwayat.filter((r) => r && typeof r === "object")
+            .map((r) => ({ tanggal: String(r.tanggal || ""), catatan: String(r.catatan || "") }))
+        : [];
+      return out;
+    });
+  const seenTemplates = new Set();
+  src.templates = (Array.isArray(src.templates) ? src.templates : [])
+    .filter((t) => t && t.id && !seenTemplates.has(String(t.id)) && seenTemplates.add(String(t.id)))
+    .map((t) => ({ id: String(t.id), nama: String(t.nama || "Template"), isi: String(t.isi || "") }));
+  if (!src.templates.length) src.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+  return src;
+}
+
+function storageKeyFor(ownerId) {
+  return ownerId ? ACCOUNT_STORAGE_PREFIX + ownerId : STORAGE_KEY;
+}
+function readStoredState(ownerId) {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(storageKeyFor(ownerId));
+    if (!raw) return null;
+    const parsed = normalizeState(JSON.parse(raw));
+    if (String(parsed.ownerId || "") !== String(ownerId || "")) {
+      /* Cache lama tanpa penanda pemilik yang ternyata milik akun:
+         pindahkan ke key akunnya, jangan tampilkan sebagai mode lokal. */
+      if (parsed.ownerId) {
+        try { localStorage.setItem(storageKeyFor(parsed.ownerId), JSON.stringify(parsed)); } catch (e) {}
+      }
+      return null;
+    }
+    return parsed;
+  } catch (e) { return null; }
+}
+function loadState() {
+  return readStoredState("") || defaultState();
+}
+let saveFailedAt = 0;
+function saveState(targetState) {
+  const data = targetState || state;
+  try {
+    if (typeof localStorage === "undefined") return true;
+    localStorage.setItem(storageKeyFor(data.ownerId || ""), JSON.stringify(data));
+    return true;
+  } catch (e) {
+    saveFailedAt = Date.now();
+    showNotice("Gagal menyimpan ke localStorage: " + e.message +
+      ". Perubahan belum tentu bertahan setelah reload.", true);
+    return false;
+  }
+}
+
+/* ---------- Util ---------- */
+function esc(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function safeHttpUrl(value) {
+  const url = String(value || "").trim();
+  return /^https?:\/\//i.test(url) ? url : "";
+}
+function uid() {
+  return "L" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function normalizePhone(phone) {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("62")) digits = "0" + digits.slice(2);
+  else if (digits.startsWith("8")) digits = "0" + digits;
+  return digits;
+}
+function isValidMobilePhone(phone) {
+  return /^08\d{8,11}$/.test(normalizePhone(phone));
+}
+function waNumber(phone) {
+  const digits = normalizePhone(phone);
+  return digits.startsWith("0") ? "62" + digits.slice(1) : digits;
+}
+function fmtRupiah(n) {
+  const num = Number(n) || 0;
+  return "Rp " + num.toLocaleString("id-ID");
+}
+function todayStr() {
+  const d = new Date();
+  const pad = (x) => String(x).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function fmtDate(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso + (iso.length === 10 ? "T00:00:00" : ""));
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+function showNotice(message, isError) {
+  if (!isError && Date.now() - saveFailedAt < 1000) return;
+  if (typeof document === "undefined") return;
+  const el = document.getElementById("notice");
+  if (!el) return;
+  el.textContent = message;
+  el.className = "notice" + (isError ? " error" : "");
+  el.hidden = false;
+  clearTimeout(showNotice._t);
+  showNotice._t = setTimeout(() => { el.hidden = true; }, 6000);
+}
+function countBy(items, keyFn) {
+  const map = new Map();
+  for (const item of items) {
+    const k = keyFn(item) || "-";
+    map.set(k, (map.get(k) || 0) + 1);
+  }
+  return [...map.entries()].sort((a, b) => b[1] - a[1]);
+}
+function uniqueSorted(values) {
+  return [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "id"));
+}
+
+/* ---------- CSV: parser & serializer ---------- */
+/* Parser CSV RFC 4180: mendukung field berkutip berisi koma, kutip ganda
+   yang di-escape (""), dan baris baru di dalam field. */
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  const src = String(text || "").replace(/^\uFEFF/, "");
+  const firstLine = src.split(/\r?\n/, 1)[0] || "";
+  const delimiter = (firstLine.match(/;/g) || []).length >
+    (firstLine.match(/,/g) || []).length ? ";" : ",";
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"' && field === "") {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(field); field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.length > 1 || row[0].trim() !== "") rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  if (field !== "" || row.length) {
+    row.push(field);
+    if (row.length > 1 || row[0].trim() !== "") rows.push(row);
+  }
+  return rows;
+}
+
+function csvEscape(value) {
+  let s = String(value == null ? "" : value);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function toCSV(headers, rows) {
+  return [headers, ...rows].map((r) => r.map(csvEscape).join(",")).join("\r\n");
+}
+
+function rowToLead(headers, cells) {
+  const lower = headers.map((h) => String(h).trim().toLowerCase());
+  const get = (name) => {
+    const idx = lower.indexOf(name.toLowerCase());
+    return idx >= 0 ? String(cells[idx] || "").trim() : "";
+  };
+  const statusCsv = get("Status CRM");
+  const inCrmCsv = /^(ya|true|1)$/i.test(get("Masuk CRM")) || STATUSES.includes(statusCsv);
+  return {
+    id: uid(),
+    skor: Number(get("Skor")) || 0,
+    tier: get("Tier"),
+    wilayah: get("Wilayah"),
+    kota: get("Kota/Kabupaten"),
+    nama: get("Nama Usaha"),
+    kategori: get("Kategori"),
+    alamat: get("Alamat"),
+    telepon: get("Telepon"),
+    linkWA: get("Link WA"),
+    statusWebsite: get("Status Website"),
+    jamOperasional: get("Jam Operasional Tercantum"),
+    munculDiPencarian: get("Muncul di Pencarian"),
+    listingTeleponSama: get("Listing dengan Telepon Sama"),
+    alasanSkor: get("Alasan Skor"),
+    maps: get("Cek di Google Maps"),
+    latitude: get("Latitude"),
+    longitude: get("Longitude"),
+    placeId: get("Place ID"),
+    /* Kolom opsional: dataset saat ini tidak punya rating/ulasan, tetapi
+       CSV hasil pencarian lain bisa menyertakannya untuk opsi urutan. */
+    rating: get("Rating"),
+    ulasan: get("Jumlah Ulasan") || get("Ulasan"),
+    projectId: "",
+    inCRM: inCrmCsv,
+    status: STATUSES.includes(statusCsv) ? statusCsv : "Belum dihubungi",
+    maxStatusRank: inCrmCsv && STATUSES.includes(statusCsv) ? STATUSES.indexOf(statusCsv) : 0,
+    catatan: get("Catatan"),
+    followupTanggal: get("Tanggal Follow-up"),
+    followupTindakan: get("Tindakan Follow-up"),
+    followupSelesai: /^(ya|true|1)$/i.test(get("Follow-up Selesai")),
+    preferensi: get("Preferensi Kontak") === "Jangan dihubungi" ? "Jangan dihubungi" : "Boleh dihubungi",
+    nilaiDeal: Math.max(0, Number(String(get("Nilai Deal")).replace(/[^0-9.-]/g, "")) || 0),
+    riwayat: [],
+  };
+}
+
+function leadToRow(lead) {
+  return [
+    lead.skor, lead.tier, lead.wilayah, lead.kota, lead.nama, lead.kategori,
+    lead.alamat, lead.telepon, lead.linkWA, lead.statusWebsite,
+    lead.jamOperasional, lead.munculDiPencarian, lead.listingTeleponSama,
+    lead.alasanSkor, lead.maps, lead.latitude, lead.longitude, lead.placeId,
+    lead.rating || "", lead.ulasan || "", lead.projectId ? projectName(lead.projectId) : "",
+    lead.inCRM ? "Ya" : "Tidak", lead.inCRM ? lead.status : "", lead.catatan || "",
+    lead.followupTanggal || "", lead.followupTindakan || "",
+    lead.followupSelesai ? "Ya" : "Tidak", lead.preferensi || "",
+    Number(lead.nilaiDeal) || 0,
+  ];
+}
+
+/* Import teks CSV: deduplikasi berdasarkan nomor telepon ternormalisasi.
+   Lead baru masuk ke proyek tujuan (projectId, "" = tanpa proyek).
+   Lead duplikat yang belum berproyek ikut dimasukkan ke proyek tujuan.
+   Mengembalikan {ditambah, duplikat, dilewati, diperbarui, leads}. */
+function importCSVText(text, projectId) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) throw new Error("CSV kosong atau hanya berisi header.");
+  const headers = rows[0].map((h) => h.trim());
+  const lowerHeaders = headers.map((h) => h.toLowerCase());
+  const missing = ["Nama Usaha", "Telepon"].filter((h) => !lowerHeaders.includes(h.toLowerCase()));
+  if (missing.length) {
+    throw new Error("Kolom wajib tidak ditemukan: " + missing.join(", ") +
+      ". Pastikan format CSV sama dengan data/contoh-lead.csv.");
+  }
+  const targetProjectId = projectId && projectById(projectId) ? projectId : "";
+  const existingByPhone = new Map();
+  for (const l of state.leads) {
+    const key = normalizePhone(l.telepon);
+    if (key && !existingByPhone.has(key)) existingByPhone.set(key, l);
+  }
+  const added = [];
+  let ditambah = 0, duplikat = 0, dilewati = 0, diperbarui = 0, dibatasi = 0;
+  const targetProject = targetProjectId ? projectById(targetProjectId) : null;
+  let projectCount = targetProject ? projectLeads(targetProjectId).length : 0;
+  for (const cells of rows.slice(1)) {
+    const lead = rowToLead(headers, cells);
+    const phoneKey = normalizePhone(lead.telepon);
+    if (!lead.nama || !isValidMobilePhone(lead.telepon)) { dilewati++; continue; }
+    if (existingByPhone.has(phoneKey)) {
+      duplikat++;
+      const existingLead = existingByPhone.get(phoneKey);
+      if (targetProjectId && existingLead.projectId !== targetProjectId) {
+        if (targetProject && projectCount >= targetProject.maksHasil) { dibatasi++; continue; }
+        existingLead.projectId = targetProjectId;
+        projectCount++;
+        added.push(existingLead);
+        diperbarui++;
+      }
+      continue;
+    }
+    if (targetProject && projectCount >= targetProject.maksHasil) { dibatasi++; continue; }
+    projectCount++;
+    lead.projectId = targetProjectId;
+    existingByPhone.set(phoneKey, lead);
+    state.leads.push(lead);
+    added.push(lead);
+    ditambah++;
+  }
+  saveState();
+  return { ditambah, duplikat, dilewati, diperbarui, dibatasi, leads: added };
+}
+
+function validateCSVText(text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) throw new Error("CSV kosong atau hanya berisi header.");
+  const lower = rows[0].map((h) => String(h).trim().toLowerCase());
+  const missing = ["Nama Usaha", "Telepon"].filter((h) => !lower.includes(h.toLowerCase()));
+  if (missing.length) throw new Error("Kolom wajib tidak ditemukan: " + missing.join(", ") +
+    ". Pastikan format CSV sama dengan data/contoh-lead.csv.");
+}
+function downloadCSV(filename, text) {
+  const blob = new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- Query lead ---------- */
+function crmLeads() { return state.leads.filter((l) => l.inCRM); }
+function leadById(id) { return state.leads.find((l) => l.id === id); }
+
+/* ---------- Proyek pencarian ---------- */
+function projectById(id) { return state.projects.find((p) => p.id === id); }
+function projectName(id) {
+  const p = projectById(id);
+  return p ? p.nama : "Tanpa proyek";
+}
+function createProject(data) {
+  const kataKunci = String((data && data.kataKunci) || "").trim();
+  const area = String((data && data.area) || "").trim();
+  const nama = String((data && data.nama) || "").trim() ||
+    [kataKunci, area].filter(Boolean).join(" ") || "Proyek baru";
+  const project = {
+    id: (data && data.id && !projectById(data.id)) ? data.id
+      : ("P" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)),
+    nama,
+    kataKunci,
+    area,
+    maksHasil: MAKS_HASIL_OPTIONS.includes(Number(data && data.maksHasil))
+      ? Number(data.maksHasil) : 20,
+    dibuatPada: (data && data.dibuatPada) || new Date().toISOString(),
+  };
+  state.projects.push(project);
+  saveState();
+  return project;
+}
+function updateProject(id, data) {
+  const project = projectById(id);
+  if (!project) return null;
+  project.nama = String(data.nama || "").trim() ||
+    [data.kataKunci, data.area].filter(Boolean).join(" ").trim() || project.nama;
+  project.kataKunci = String(data.kataKunci || "").trim();
+  project.area = String(data.area || "").trim();
+  project.maksHasil = MAKS_HASIL_OPTIONS.includes(Number(data.maksHasil))
+    ? Number(data.maksHasil) : project.maksHasil;
+  saveState();
+  return project;
+}
+/* Hapus proyek: lead tidak ikut terhapus, menjadi tanpa proyek.
+   Mengembalikan lead yang berubah (untuk sinkronisasi). */
+function deleteProject(id) {
+  const idx = state.projects.findIndex((p) => p.id === id);
+  if (idx < 0) return null;
+  const [removed] = state.projects.splice(idx, 1);
+  const changed = [];
+  for (const lead of state.leads) {
+    if (lead.projectId === id) { lead.projectId = ""; changed.push(lead); }
+  }
+  if (prospekFilter.projectId === id) prospekFilter.projectId = "";
+  if (crmFilter.projectId === id) crmFilter.projectId = "";
+  saveState();
+  return { project: removed, changedLeads: changed };
+}
+function projectLeads(projectId) {
+  return state.leads.filter((l) => (l.projectId || "") === (projectId || ""));
+}
+function projectStats(projectId) {
+  const leads = projectLeads(projectId);
+  const crm = leads.filter((l) => l.inCRM);
+  const deals = crm.filter((l) => l.status === "Deal");
+  return {
+    prospek: leads.length,
+    webBelumTerdeteksi: leads.filter((l) => websiteGroup(l) === "belum").length,
+    punyaWebsite: leads.filter((l) => websiteGroup(l) === "punya").length,
+    masukCRM: crm.length,
+    dihubungi: crm.filter((l) =>
+      Math.max(Number(l.maxStatusRank) || 0, STATUSES.indexOf(l.status)) >= 1).length,
+    closing: deals.length,
+    nilaiDeal: deals.reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0),
+  };
+}
+/* Baris laporan per proyek, termasuk "Tanpa proyek" bila ada lead-nya. */
+function projectReportRows() {
+  const rows = state.projects.map((p) => ({ id: p.id, nama: p.nama, ...projectStats(p.id) }));
+  const tanpa = projectStats("");
+  if (tanpa.prospek) rows.push({ id: "", nama: "Tanpa proyek", ...tanpa });
+  return rows;
+}
+
+/* Kelompok status website untuk filter seperti di video:
+   "belum" = web belum terdeteksi (tidak ada website / kosong / tidak
+   diketahui), "punya" = ada website apa pun (domain sendiri maupun
+   website lemah/subdomain gratis/Instagram). */
+function websiteGroup(lead) {
+  const s = String((lead && lead.statusWebsite) || "").trim().toLowerCase();
+  if (/^(ada|punya|memiliki)\b/.test(s)) return "punya";
+  if (!s || s === "-" || /tidak ada|belum ada|belum terdeteksi|tidak terdeteksi|tidak diketahui|no website|^none$/.test(s)) {
+    return "belum";
+  }
+  return "punya";
+}
+function websiteCounts(leads) {
+  const belum = leads.filter((l) => websiteGroup(l) === "belum").length;
+  return { semua: leads.length, belum, punya: leads.length - belum };
+}
+function followupDue(lead) {
+  return lead.followupTanggal && !lead.followupSelesai && lead.followupTanggal <= todayStr();
+}
+function dueFollowups() {
+  return state.leads.filter(followupDue)
+    .sort((a, b) => a.followupTanggal.localeCompare(b.followupTanggal));
+}
+function tierPill(tier) {
+  const cls = tier === "A" ? "tier-a" : tier === "B" ? "tier-b" : "tier-c";
+  return '<span class="pill ' + cls + '">Tier ' + esc(tier || "-") + "</span>";
+}
+function websitePill(lead) {
+  if (websiteGroup(lead) === "belum") {
+    return '<span class="pill no-web" title="' + esc(lead.statusWebsite || "Status website kosong") +
+      '">Web belum terdeteksi</span>';
+  }
+  const lemah = /lemah|subdomain|gratis|instagram|facebook|linktree/i.test(lead.statusWebsite || "");
+  return '<span class="pill' + (lemah ? " web-weak" : "") + '">' +
+    esc(lead.statusWebsite || "Punya website") + "</span>";
+}
+function projectPill(lead) {
+  if (!lead.projectId || !projectById(lead.projectId)) return "";
+  return '<span class="pill project">' + esc(projectName(lead.projectId)) + "</span>";
+}
+function waLink(lead) {
+  if (lead.preferensi === "Jangan dihubungi") return '<span class="hint">Jangan dihubungi</span>';
+  return '<a class="btn btn-sm" href="https://wa.me/' + waNumber(lead.telepon) + '" target="_blank" rel="noopener">WhatsApp</a>';
+}
+function statusPill(lead) {
+  if (!lead.inCRM) return '<span class="hint">Belum masuk CRM</span>';
+  return '<span class="pill status">' + esc(lead.status) + "</span>";
+}
+function emptyState(title, body, actionHtml) {
+  return '<div class="card empty"><strong>' + esc(title) + "</strong><p>" + esc(body) + "</p>" +
+    (actionHtml || "") + "</div>";
+}
+function emptyImportActions() {
+  return '<div class="empty-actions">' +
+    '<button class="btn btn-primary" type="button" data-empty-action="import">Import CSV</button>' +
+    '<button class="btn" type="button" data-empty-action="sample">Muat Data Contoh</button></div>';
+}
+function barRows(entries, total) {
+  if (!entries.length) return '<p class="hint">Belum ada data.</p>';
+  return entries.map(([label, n]) => {
+    const pct = total ? Math.round((n / total) * 100) : 0;
+    return '<div class="bar-row"><span>' + esc(label) + '</span>' +
+      '<span class="bar-track"><span class="bar-fill" style="display:block;width:' + pct + '%"></span></span>' +
+      "<span>" + n + " (" + pct + "%)</span></div>";
+  }).join("");
+}
+
+/* ---------- Dashboard ---------- */
+function viewDashboard() {
+  const leads = state.leads;
+  if (!leads.length) {
+    return emptyState("Belum ada data lead",
+      "Klik Import CSV untuk memuat file lead Anda, atau Muat Data Contoh untuk mencoba aplikasinya.",
+      emptyImportActions());
+  }
+  const crm = crmLeads();
+  const due = dueFollowups();
+  const overdue = due.filter((l) => l.followupTanggal < todayStr()).length;
+  const deal = crm.filter((l) => l.status === "Deal");
+  const totalDeal = deal.reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0);
+  const statusEntries = STATUSES.map((s) => [s, crm.filter((l) => l.status === s).length]);
+  return `
+  <div class="grid grid-stats section-gap">
+    <div class="card"><div class="stat-label">Total Lead</div><div class="stat-num">${leads.length}</div>
+      <div class="stat-sub">${crm.length} sudah masuk CRM</div></div>
+    <div class="card"><div class="stat-label">Follow-up Jatuh Tempo</div><div class="stat-num">${due.length}</div>
+      <div class="stat-sub">${overdue} terlambat, ${due.length - overdue} hari ini</div></div>
+    <div class="card"><div class="stat-label">Deal</div><div class="stat-num">${deal.length}</div>
+      <div class="stat-sub">Nilai tercatat ${esc(fmtRupiah(totalDeal))}</div></div>
+    <div class="card"><div class="stat-label">Belum Masuk CRM</div><div class="stat-num">${leads.length - crm.length}</div>
+      <div class="stat-sub">Saring di menu Prospek lalu masukkan ke CRM</div></div>
+    <div class="card"><div class="stat-label">Proyek Pencarian</div><div class="stat-num">${state.projects.length}</div>
+      <div class="stat-sub">${websiteCounts(leads).belum} lead web belum terdeteksi</div></div>
+  </div>
+  <div class="grid grid-2">
+    <div class="card"><h2>Lead per Wilayah</h2>${barRows(countBy(leads, (l) => l.wilayah), leads.length)}</div>
+    <div class="card"><h2>Lead per Tier</h2>${barRows(countBy(leads, (l) => "Tier " + (l.tier || "-")), leads.length)}</div>
+    <div class="card"><h2>Status CRM</h2>${crm.length ? barRows(statusEntries, crm.length) : '<p class="hint">Belum ada prospek di CRM.</p>'}</div>
+    <div class="card"><h2>Follow-up Terdekat</h2>${due.length ? due.slice(0, 5).map((l) =>
+      '<p style="margin:.4rem 0"><strong>' + esc(l.nama) + '</strong> — ' + esc(l.followupTindakan || "Follow-up") +
+      ' <span class="hint">(' + esc(fmtDate(l.followupTanggal)) + ")</span></p>").join("")
+      : '<p class="hint">Tidak ada follow-up yang jatuh tempo. Jadwalkan dari detail prospek.</p>'}</div>
+  </div>`;
+}
+
+/* ---------- Prospek ---------- */
+const prospekFilter = {
+  q: "", wilayah: "", kota: "", kategori: "", tier: "", status: "",
+  website: "", projectId: "", sort: "skor-desc",
+};
+
+/* projectId filter: "" = semua proyek, "__tanpa" = tanpa proyek. */
+function matchProjectFilter(lead, projectFilter) {
+  if (!projectFilter) return true;
+  if (projectFilter === "__tanpa") return !lead.projectId;
+  return lead.projectId === projectFilter;
+}
+function projectFilterOptions(allLabel) {
+  const opts = [["", allLabel]];
+  for (const p of state.projects) {
+    opts.push([p.id, p.nama + " (" + projectLeads(p.id).length + ")"]);
+  }
+  opts.push(["__tanpa", "Tanpa proyek (" + projectLeads("").length + ")"]);
+  return opts;
+}
+function ratingNum(value) {
+  /* Rating desimal: "4,9" maupun "4.9" sama-sama 4.9. */
+  return Number(String(value == null ? "" : value).replace(",", ".")) || 0;
+}
+function ulasanNum(value) {
+  /* Jumlah ulasan bilangan bulat: "1.250" maupun "1,250" sama-sama 1250. */
+  return Number(String(value == null ? "" : value).replace(/\D/g, "")) || 0;
+}
+function hasRatingData() {
+  return state.leads.some((l) => ratingNum(l.rating) > 0);
+}
+function hasUlasanData() {
+  return state.leads.some((l) => ulasanNum(l.ulasan) > 0);
+}
+
+function filteredProspek(skipWebsite) {
+  const f = prospekFilter;
+  const q = f.q.trim().toLowerCase();
+  let list = state.leads.filter((l) => {
+    if (q && !(l.nama + " " + l.alamat + " " + l.telepon + " " + l.kota + " " +
+      l.wilayah + " " + l.kategori + " " + projectName(l.projectId)).toLowerCase().includes(q)) return false;
+    if (!matchProjectFilter(l, f.projectId)) return false;
+    if (!skipWebsite && f.website && websiteGroup(l) !== f.website) return false;
+    if (f.wilayah && l.wilayah !== f.wilayah) return false;
+    if (f.kota && l.kota !== f.kota) return false;
+    if (f.kategori && l.kategori !== f.kategori) return false;
+    if (f.tier && l.tier !== f.tier) return false;
+    if (f.status === "__belum_crm" && l.inCRM) return false;
+    if (f.status && f.status !== "__belum_crm" && !(l.inCRM && l.status === f.status)) return false;
+    return true;
+  });
+  const by = {
+    "skor-desc": (a, b) => b.skor - a.skor || a.nama.localeCompare(b.nama, "id"),
+    "skor-asc": (a, b) => a.skor - b.skor || a.nama.localeCompare(b.nama, "id"),
+    "nama": (a, b) => a.nama.localeCompare(b.nama, "id"),
+    "nama-desc": (a, b) => b.nama.localeCompare(a.nama, "id"),
+    "rating-desc": (a, b) => ratingNum(b.rating) - ratingNum(a.rating) || b.skor - a.skor,
+    "rating-asc": (a, b) => ratingNum(a.rating) - ratingNum(b.rating) || b.skor - a.skor,
+    "ulasan-desc": (a, b) => ulasanNum(b.ulasan) - ulasanNum(a.ulasan) || b.skor - a.skor,
+    "ulasan-asc": (a, b) => ulasanNum(a.ulasan) - ulasanNum(b.ulasan) || b.skor - a.skor,
+    "wilayah": (a, b) => (a.wilayah + a.kota).localeCompare(b.wilayah + b.kota, "id") || b.skor - a.skor,
+  };
+  return list.sort(by[f.sort] || by["skor-desc"]);
+}
+
+function filterSelect(id, label, options, value) {
+  return "<div><label for=\"" + id + "\">" + label + "</label><select id=\"" + id + "\">" +
+    options.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === value ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
+    "</select></div>";
+}
+
+function viewProspek() {
+  if (!state.leads.length) {
+    return emptyState("Belum ada data lead",
+      "Klik Import CSV untuk memuat file lead Anda, atau Muat Data Contoh untuk mencoba aplikasinya.",
+      emptyImportActions());
+  }
+  const f = prospekFilter;
+  for (const [key, values] of [["wilayah", state.leads.map((l) => l.wilayah)],
+      ["kota", state.leads.map((l) => l.kota)], ["kategori", state.leads.map((l) => l.kategori)],
+      ["tier", state.leads.map((l) => l.tier)]]) {
+    if (f[key] && !values.includes(f[key])) f[key] = "";
+  }
+  if (f.projectId && f.projectId !== "__tanpa" && !projectById(f.projectId)) f.projectId = "";
+  for (const id of [...selectedIds]) if (!leadById(id)) selectedIds.delete(id);
+  const list = filteredProspek();
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  if (prospekPage > pages) prospekPage = pages;
+  const start = (prospekPage - 1) * PAGE_SIZE;
+  const pageItems = list.slice(start, start + PAGE_SIZE);
+  const opts = (values, allLabel) => [["", allLabel], ...values.map((v) => [v, v])];
+
+  const rows = pageItems.map((l) => `
+    <tr>
+      <td><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
+      <td><strong>${l.skor}</strong><div class="sub">${tierPill(l.tier)}</div></td>
+      <td><strong>${esc(l.nama)}</strong><div class="sub">${esc(l.kategori)} · ${esc(l.kota)}, ${esc(l.wilayah)}</div>
+          <div class="sub">${esc(l.alamat)}</div>
+          ${l.projectId ? `<div class="sub">${projectPill(l)}</div>` : ""}
+          ${ratingNum(l.rating) ? `<div class="sub">★ ${esc(l.rating)}${l.ulasan ? " (" + esc(l.ulasan) + " ulasan)" : ""}</div>` : ""}</td>
+      <td>${esc(l.telepon)}<div class="sub">${websitePill(l)}</div></td>
+      <td>${statusPill(l)}<div class="sub">${esc(l.alasanSkor)}</div></td>
+      <td><div class="row-actions">
+        ${safeHttpUrl(l.maps) ? `<a class="btn btn-sm" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener">Buka Maps</a>` : ""}
+        ${waLink(l)}
+        <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
+        ${l.inCRM ? "" : `<button class="btn btn-sm btn-primary" data-action="to-crm" data-id="${esc(l.id)}">+ CRM</button>`}
+      </div></td>
+    </tr>`).join("");
+
+  const webCounts = websiteCounts(filteredProspek(true));
+  const webChips = [
+    ["", "Semua website (" + webCounts.semua + ")"],
+    ["belum", "Web belum terdeteksi (" + webCounts.belum + ")"],
+    ["punya", "Punya website (" + webCounts.punya + ")"],
+  ];
+  return `
+  <div class="tabs" role="group" aria-label="Filter status website">${webChips.map(([v, t]) =>
+    `<button type="button" data-website-filter="${v}" aria-pressed="${f.website === v}" class="${f.website === v ? "active" : ""}">${esc(t)}</button>`).join("")}</div>
+  <div class="filters">
+    <div><label for="fQ">Cari nama, alamat, atau telepon</label>
+      <input id="fQ" type="search" value="${esc(f.q)}" placeholder="mis. interior, Depok, 0812..."></div>
+    ${filterSelect("fProyek", "Proyek", projectFilterOptions("Semua proyek"), f.projectId)}
+    ${filterSelect("fWilayah", "Wilayah", opts(uniqueSorted(state.leads.map((l) => l.wilayah)), "Semua wilayah"), f.wilayah)}
+    ${filterSelect("fKota", "Kota/Kabupaten", opts(uniqueSorted(state.leads.map((l) => l.kota)), "Semua kota"), f.kota)}
+    ${filterSelect("fKategori", "Kategori", opts(uniqueSorted(state.leads.map((l) => l.kategori)), "Semua kategori"), f.kategori)}
+    ${filterSelect("fTier", "Tier", opts(uniqueSorted(state.leads.map((l) => l.tier)), "Semua tier"), f.tier)}
+    ${filterSelect("fStatus", "Status CRM", [["", "Semua status"], ["__belum_crm", "Belum masuk CRM"], ...STATUSES.map((s) => [s, s])], f.status)}
+  </div>
+  <div class="toolbar">
+    <div class="toolbar-field"><label for="fSort">Urutkan</label>
+      <select id="fSort">
+        <option value="skor-desc" ${f.sort === "skor-desc" ? "selected" : ""}>Skor tertinggi (default)</option>
+        <option value="skor-asc" ${f.sort === "skor-asc" ? "selected" : ""}>Skor terendah</option>
+        ${hasRatingData() ? `
+        <option value="rating-desc" ${f.sort === "rating-desc" ? "selected" : ""}>Rating tertinggi</option>
+        <option value="rating-asc" ${f.sort === "rating-asc" ? "selected" : ""}>Rating terendah</option>` : ""}
+        ${hasUlasanData() ? `
+        <option value="ulasan-desc" ${f.sort === "ulasan-desc" ? "selected" : ""}>Ulasan terbanyak</option>
+        <option value="ulasan-asc" ${f.sort === "ulasan-asc" ? "selected" : ""}>Ulasan tersedikit</option>` : ""}
+        <option value="nama" ${f.sort === "nama" ? "selected" : ""}>Nama (A–Z)</option>
+        <option value="nama-desc" ${f.sort === "nama-desc" ? "selected" : ""}>Nama (Z–A)</option>
+        <option value="wilayah" ${f.sort === "wilayah" ? "selected" : ""}>Wilayah</option>
+      </select></div>
+    <button class="btn" id="exportBtn" type="button">Export CSV Hasil Filter (${list.length})</button>
+    <span class="hint">Menampilkan ${list.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, list.length)} dari ${list.length} lead</span>
+  </div>
+  ${selectedIds.size ? `<div class="bulkbar"><strong>${selectedIds.size} prospek dipilih</strong>
+    <button class="btn btn-sm btn-primary" id="bulkCrmBtn" type="button">Masukkan ke CRM</button>
+    <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></div>` : ""}
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th><input type="checkbox" id="checkAll" class="check-input" aria-label="Pilih semua di halaman ini" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
+      <th>Skor</th><th>Usaha</th><th>Telepon / Website</th><th>Status / Alasan Skor</th><th>Aksi</th>
+    </tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
+  </table></div>
+  <div class="pagination">
+    <button class="btn btn-sm" id="prevPage" ${prospekPage <= 1 ? "disabled" : ""}>← Sebelumnya</button>
+    <span>Halaman ${prospekPage} dari ${pages}</span>
+    <button class="btn btn-sm" id="nextPage" ${prospekPage >= pages ? "disabled" : ""}>Berikutnya →</button>
+  </div>`;
+}
+
+function bindProspek() {
+  const onFilter = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const apply = () => {
+      if (prospekFilter[key] === el.value) return;
+      if (el.type === "search") lastSearchCursor = el.selectionStart;
+      prospekFilter[key] = el.value;
+      if (key !== "sort") selectedIds.clear();
+      prospekPage = 1; render(); restoreFocus(id);
+    };
+    el.addEventListener("input", apply);
+    el.addEventListener("change", apply);
+  };
+  onFilter("fQ", "q"); onFilter("fProyek", "projectId"); onFilter("fWilayah", "wilayah");
+  onFilter("fKota", "kota");
+  onFilter("fKategori", "kategori"); onFilter("fTier", "tier"); onFilter("fStatus", "status");
+  onFilter("fSort", "sort");
+  document.querySelectorAll("[data-website-filter]").forEach((b) => {
+    b.onclick = () => { prospekFilter.website = b.dataset.websiteFilter; selectedIds.clear(); prospekPage = 1; render(); };
+  });
+  const prev = document.getElementById("prevPage");
+  const next = document.getElementById("nextPage");
+  if (prev) prev.onclick = () => { prospekPage--; render(); };
+  if (next) next.onclick = () => { prospekPage++; render(); };
+  const checkAll = document.getElementById("checkAll");
+  if (checkAll) {
+    const boxes = [...document.querySelectorAll(".row-check")];
+    const checked = boxes.filter((cb) => cb.checked).length;
+    checkAll.indeterminate = checked > 0 && checked < boxes.length;
+  }
+  if (checkAll) checkAll.onchange = () => {
+    document.querySelectorAll(".row-check").forEach((cb) => {
+      if (checkAll.checked) selectedIds.add(cb.dataset.id); else selectedIds.delete(cb.dataset.id);
+    });
+    render();
+  };
+  document.querySelectorAll(".row-check").forEach((cb) => {
+    cb.onchange = () => {
+      if (cb.checked) selectedIds.add(cb.dataset.id); else selectedIds.delete(cb.dataset.id);
+      render();
+    };
+  });
+  const bulk = document.getElementById("bulkCrmBtn");
+  if (bulk) bulk.onclick = async () => {
+    const changed = [];
+    for (const id of selectedIds) {
+      const lead = leadById(id);
+      if (lead && !lead.inCRM) { lead.inCRM = true; lead.status = "Belum dihubungi"; changed.push(lead); }
+    }
+    const n = changed.length;
+    selectedIds.clear();
+    saveState(); await syncLeads(changed); render();
+    showNotice(n ? n + " prospek dimasukkan ke CRM." : "Prospek terpilih sudah berada di CRM.");
+  };
+  const bulkClear = document.getElementById("bulkClearBtn");
+  if (bulkClear) bulkClear.onclick = () => { selectedIds.clear(); render(); };
+  const exp = document.getElementById("exportBtn");
+  if (exp) exp.onclick = () => {
+    const list = filteredProspek();
+    downloadCSV("prospek-terfilter.csv", toCSV(EXPORT_HEADERS, list.map(leadToRow)));
+    showNotice(list.length + " lead diexport ke CSV.");
+  };
+}
+
+let lastSearchCursor = null;
+function restoreFocus(id) {
+  const el = document.getElementById(id);
+  if (el && el.type === "search") {
+    el.focus();
+    const pos = lastSearchCursor == null ? el.value.length
+      : Math.min(lastSearchCursor, el.value.length);
+    try { el.setSelectionRange(pos, pos); } catch (e) {}
+  }
+}
+
+/* ---------- Proyek pencarian ---------- */
+function maksHasilSelect(id, value) {
+  return `<select id="${id}">${MAKS_HASIL_OPTIONS.map((n) =>
+    `<option value="${n}" ${Number(value) === n ? "selected" : ""}>${n} Lead Potensial</option>`).join("")}</select>`;
+}
+
+function viewProyek() {
+  const cards = state.projects.map((p) => {
+    const s = projectStats(p.id);
+    return `<div class="card project-card">
+      <h2>${esc(p.nama)}</h2>
+      <p class="hint" style="margin:.1rem 0 .7rem">${esc(p.kataKunci || "-")} · ${esc(p.area || "-")} ·
+        maks ${p.maksHasil} hasil${p.dibuatPada ? " · dibuat " + esc(fmtDate(String(p.dibuatPada).slice(0, 10))) : ""}</p>
+      <div class="project-stats">
+        <div><strong>${s.prospek}</strong><span>Prospek</span></div>
+        <div><strong>${s.webBelumTerdeteksi}</strong><span>Web belum terdeteksi</span></div>
+        <div><strong>${s.masukCRM}</strong><span>Masuk CRM</span></div>
+        <div><strong>${s.closing}</strong><span>Closing</span></div>
+      </div>
+      <div class="row-actions" style="margin-top:.9rem">
+        <button class="btn btn-sm btn-primary" data-project-action="prospek" data-id="${esc(p.id)}">Lihat Prospek</button>
+        <button class="btn btn-sm" data-project-action="crm" data-id="${esc(p.id)}">Buka CRM</button>
+        <button class="btn btn-sm" data-project-action="import" data-id="${esc(p.id)}">Import CSV ke Proyek Ini</button>
+        <button class="btn btn-sm" data-project-action="edit" data-id="${esc(p.id)}">Edit</button>
+        <button class="btn btn-sm btn-danger-ghost" data-project-action="delete" data-id="${esc(p.id)}">Hapus</button>
+      </div>
+    </div>`;
+  }).join("");
+  const tanpa = projectStats("");
+  return `
+  <div class="card section-gap">
+    <h2>Cari Lead Potensial</h2>
+    <p class="hint" style="margin-top:0">Buat proyek pencarian berdasarkan kata kunci bisnis dan area,
+      seperti alur di video Gmap Prospek. <strong>Catatan jujur:</strong> pencarian Google Maps otomatis
+      belum tersedia di RazoProspek — proyek diisi lewat <strong>Import CSV</strong> (tombol di atas atau
+      di kartu proyek), lalu disaring dengan filter website dan dikelola di CRM.</p>
+    <form id="projectForm">
+      <div class="form-grid">
+        <div><label for="pNama">Nama Proyek</label>
+          <input id="pNama" placeholder="Opsional: Restoran Bekasi"></div>
+        <div><label for="pKataKunci">Kata Kunci Bisnis</label>
+          <input id="pKataKunci" placeholder="Contoh: Laundry, Cafe, Bengkel..."></div>
+        <div><label for="pArea">Area Lokasi</label>
+          <input id="pArea" placeholder="Contoh: Bekasi, Surabaya, Jakarta..."></div>
+        <div><label for="pMaksHasil">Maksimal Hasil</label>
+          ${maksHasilSelect("pMaksHasil", 20)}</div>
+      </div>
+      <button class="btn btn-primary" type="submit">+ Buat Proyek</button>
+    </form>
+  </div>
+  <h2 class="section-heading">Daftar Proyek
+    <span class="pill">${state.projects.length} Proyek Aktif</span></h2>
+  ${state.projects.length
+    ? `<div class="grid grid-2">${cards}</div>`
+    : emptyState("Belum ada proyek pencarian",
+        "Buat proyek pertama di atas, lalu import CSV lead ke proyek tersebut.")}
+  ${tanpa.prospek ? `<div class="card" style="margin-top:1rem">
+    <h2>Tanpa proyek</h2>
+    <p class="hint" style="margin:0">${tanpa.prospek} lead belum tergabung ke proyek mana pun
+      (${tanpa.webBelumTerdeteksi} web belum terdeteksi, ${tanpa.masukCRM} masuk CRM).
+      Pindahkan lewat detail prospek atau import ulang CSV ke proyek tujuan.</p>
+    <div class="row-actions" style="margin-top:.8rem">
+      <button class="btn btn-sm" data-project-action="prospek" data-id="__tanpa">Lihat Prospek Tanpa Proyek</button>
+    </div></div>` : ""}`;
+}
+
+function openProjectEdit(id) {
+  const p = projectById(id);
+  if (!p) return;
+  document.getElementById("modalTitle").textContent = "Edit Proyek";
+  document.getElementById("modalBody").innerHTML = `
+    <form id="projectEditForm">
+      <div class="form-grid">
+        <div><label for="eNama">Nama Proyek</label>
+          <input id="eNama" value="${esc(p.nama)}"></div>
+        <div><label for="eKataKunci">Kata Kunci Bisnis</label>
+          <input id="eKataKunci" value="${esc(p.kataKunci)}"></div>
+        <div><label for="eArea">Area Lokasi</label>
+          <input id="eArea" value="${esc(p.area)}"></div>
+        <div><label for="eMaksHasil">Maksimal Hasil</label>
+          ${maksHasilSelect("eMaksHasil", p.maksHasil)}</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="submit">Simpan Proyek</button>
+        <button class="btn" type="button" id="projectEditCancel">Batal</button>
+      </div>
+    </form>`;
+  openModal();
+  document.getElementById("projectEditCancel").onclick = closeDetail;
+  document.getElementById("projectEditForm").onsubmit = (e) => {
+    e.preventDefault();
+    const updated = updateProject(id, {
+      nama: document.getElementById("eNama").value,
+      kataKunci: document.getElementById("eKataKunci").value,
+      area: document.getElementById("eArea").value,
+      maksHasil: document.getElementById("eMaksHasil").value,
+    });
+    if (!updated) { closeDetail(); render(); showNotice("Proyek sudah tidak ada.", true); return; }
+    syncProject(updated);
+    closeDetail();
+    render();
+    showNotice('Proyek "' + updated.nama + '" disimpan.');
+  };
+}
+

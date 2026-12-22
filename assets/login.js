@@ -36,13 +36,15 @@
   }
 
   function setMode(next, updateHash) {
+    if (busy) return;
     mode = next === "daftar" ? "daftar" : "masuk";
     var daftar = mode === "daftar";
     els.tabMasuk.classList.toggle("active", !daftar);
     els.tabDaftar.classList.toggle("active", daftar);
-    els.tabMasuk.setAttribute("aria-selected", String(!daftar));
-    els.tabDaftar.setAttribute("aria-selected", String(daftar));
+    els.tabMasuk.setAttribute("aria-pressed", String(!daftar));
+    els.tabDaftar.setAttribute("aria-pressed", String(daftar));
     els.title.textContent = daftar ? "Daftar akun RazoProspek" : "Masuk ke RazoProspek";
+    document.title = (daftar ? "Daftar" : "Masuk") + " — RazoProspek";
     els.lead.textContent = daftar
       ? "Buat akun agar prospek, CRM, dan template Anda tersimpan di database Supabase dan bisa diakses dari perangkat mana pun."
       : "Masuk untuk menyimpan prospek, CRM, dan template Anda di database Supabase dan mengaksesnya dari perangkat mana pun.";
@@ -73,6 +75,8 @@
     els.password.disabled = value;
     els.tabMasuk.disabled = value;
     els.tabDaftar.disabled = value;
+    var link = document.getElementById("switchLink");
+    if (link) link.style.pointerEvents = value ? "none" : "";
     if (value) {
       els.submitBtn.textContent = mode === "daftar" ? "Mendaftarkan…" : "Memproses masuk…";
     } else {
@@ -116,7 +120,10 @@
     els.sessionBox.hidden = false;
     els.authBox.hidden = true;
     els.title.textContent = "Anda sudah masuk";
-    els.lead.textContent = "Sesi akun Anda masih aktif di browser ini. Lanjutkan ke aplikasi untuk mengelola prospek.";
+    document.title = "Akun — RazoProspek";
+    els.lead.textContent = window.location.hash === "#daftar"
+      ? "Anda sudah masuk. Lanjutkan ke aplikasi, atau keluar dulu bila ingin mendaftarkan akun lain."
+      : "Sesi akun Anda masih aktif di browser ini. Lanjutkan ke aplikasi untuk mengelola prospek.";
   }
 
   function showAuthForm() {
@@ -152,6 +159,15 @@
 
   els.tabMasuk.addEventListener("click", function () { hideNotice(); setMode("masuk", true); });
   els.tabDaftar.addEventListener("click", function () { hideNotice(); setMode("daftar", true); });
+  [els.tabMasuk, els.tabDaftar].forEach(function (tab, idx, tabs) {
+    tab.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      var next = tabs[(idx + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus();
+      next.click();
+    });
+  });
   window.addEventListener("hashchange", function () {
     setMode(window.location.hash === "#daftar" ? "daftar" : "masuk", false);
   });
@@ -178,22 +194,23 @@
     hideNotice();
     setBusy(true);
 
-    var request = mode === "daftar"
+    var requestMode = mode;
+    var request = requestMode === "daftar"
       ? client.auth.signUp({ email: email, password: password })
       : client.auth.signInWithPassword({ email: email, password: password });
 
     request.then(function (result) {
       setBusy(false);
       if (result.error) {
-        showNotice((mode === "daftar" ? "Gagal daftar: " : "Gagal masuk: ") + translateError(result.error), true);
+        showNotice((requestMode === "daftar" ? "Gagal daftar: " : "Gagal masuk: ") + translateError(result.error), true);
         return;
       }
-      if (mode === "daftar" && !(result.data && result.data.session)) {
+      if (requestMode === "daftar" && !(result.data && result.data.session)) {
         showNotice("Pendaftaran diterima. Cek email Anda dan klik tautan konfirmasi, lalu masuk di sini.", false);
         setMode("masuk", true);
         return;
       }
-      showNotice("Berhasil " + (mode === "daftar" ? "daftar" : "masuk") + " sebagai " + email + ". Mengarahkan ke aplikasi…", false);
+      showNotice("Berhasil " + (requestMode === "daftar" ? "daftar" : "masuk") + " sebagai " + email + ". Mengarahkan ke aplikasi…", false);
       window.location.href = "app.html";
     }).catch(function (err) {
       setBusy(false);
@@ -222,6 +239,10 @@
   setMode(window.location.hash === "#daftar" ? "daftar" : "masuk", false);
   if (initClient()) {
     client.auth.getSession().then(function (result) {
+      if (result && result.error) {
+        showNotice("Gagal memeriksa sesi login: " + translateError(result.error), true);
+        return;
+      }
       var session = result && result.data ? result.data.session : null;
       if (session && session.user) showSession(session.user);
     }).catch(function (err) {

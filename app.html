@@ -9,6 +9,7 @@
 </head>
 <body>
 <div class="layout">
+  <button class="sidebar-scrim" id="sidebarScrim" type="button" aria-label="Tutup menu" hidden></button>
   <aside class="sidebar" id="sidebar">
     <a class="brand brand-link" href="index.html" title="Kembali ke halaman awal">
       <div class="brand-mark" aria-hidden="true">◎</div>
@@ -18,13 +19,13 @@
       </div>
     </a>
     <nav class="nav" id="mainNav" aria-label="Menu utama">
-      <button data-view="dashboard" class="active">Dashboard</button>
-      <button data-view="proyek">Proyek</button>
-      <button data-view="prospek">Prospek</button>
-      <button data-view="crm">CRM</button>
-      <button data-view="aktivitas">Aktivitas <span class="badge" id="badgeAktivitas" hidden>0</span></button>
-      <button data-view="template">Template</button>
-      <button data-view="laporan">Laporan</button>
+      <button type="button" data-view="dashboard" class="active">Dashboard</button>
+      <button type="button" data-view="proyek">Proyek</button>
+      <button type="button" data-view="prospek">Prospek</button>
+      <button type="button" data-view="crm">CRM</button>
+      <button type="button" data-view="aktivitas">Aktivitas <span class="badge" id="badgeAktivitas" hidden>0</span></button>
+      <button type="button" data-view="template">Template</button>
+      <button type="button" data-view="laporan">Laporan</button>
     </nav>
     <div class="account-panel" id="accountPanel"></div>
     <div class="sidebar-foot">
@@ -35,7 +36,7 @@
 
   <div class="main">
     <header class="topbar">
-      <button class="menu-btn" id="menuBtn" aria-label="Buka menu">☰</button>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">☰</button>
       <h1 id="pageTitle">Dashboard</h1>
       <div class="topbar-actions">
         <button class="btn btn-primary" id="importBtn" type="button">Import CSV</button>
@@ -62,6 +63,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-config.js"></script>
+<script src="assets/app-core.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>
