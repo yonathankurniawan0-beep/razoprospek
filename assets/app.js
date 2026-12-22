@@ -444,9 +444,10 @@ function crmPipeline(crm) {
     const cards = items.map((l) => `
       <article class="kcard" draggable="true" data-drag-id="${esc(l.id)}">
         <strong>${esc(l.nama)}</strong>
-        <div class="meta">${esc(l.kota)}, ${esc(l.wilayah)} · Tier ${esc(l.tier || "-")}
-          ${l.followupTanggal && !l.followupSelesai ? "<br>Follow-up: " + esc(fmtDate(l.followupTanggal)) : ""}
-          ${l.status === "Deal" && l.nilaiDeal ? "<br>" + esc(fmtRupiah(l.nilaiDeal)) : ""}</div>
+        ${(() => { const meta = [
+          l.followupTanggal && !l.followupSelesai ? "Follow-up: " + esc(fmtDate(l.followupTanggal)) : "",
+          l.status === "Deal" && l.nilaiDeal ? esc(fmtRupiah(l.nilaiDeal)) : "",
+        ].filter(Boolean); return meta.length ? `<div class="meta">${meta.join("<br>")}</div>` : ""; })()}
         <label class="hint" for="st-${esc(l.id)}">Pindah tahap</label>
         <select id="st-${esc(l.id)}" data-status-select="${esc(l.id)}">
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}

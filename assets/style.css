@@ -95,6 +95,7 @@ td .sub{color:var(--muted);font-size:.82rem}
 .kcard{background:#fff;border:1px solid var(--line);border-radius:11px;padding:.7rem .8rem;margin-bottom:.6rem;box-shadow:var(--shadow);cursor:grab}
 .kcard:active{cursor:grabbing}
 .kcard strong{display:block;font-size:.93rem}
+.kcard strong + label{display:block;margin-top:.45rem}
 .kcard .meta{color:var(--muted);font-size:.8rem;margin:.25rem 0 .5rem}
 .kcard select{padding:.3rem .45rem;font-size:.82rem;margin-bottom:.45rem}
 .kempty{color:var(--muted);font-size:.85rem;text-align:center;padding:1rem .4rem}
