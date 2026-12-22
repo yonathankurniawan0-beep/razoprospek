@@ -146,7 +146,8 @@ td .sub{color:var(--muted);font-size:.82rem}
   padding:.02rem .38rem;font-size:.62rem;font-weight:700;vertical-align:1px;text-transform:none;letter-spacing:0}
 .import-note{margin:0 0 .75rem}
 .import-choice-title{font-weight:750;font-size:.92rem;margin:0 0 .45rem}
-.import-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.8rem}
+.import-choices{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem;margin-bottom:.8rem}
+.import-choices-single{grid-template-columns:1fr}
 .import-choice{display:flex;gap:.5rem;align-items:flex-start;border:1px solid var(--line);
   border-radius:12px;padding:.6rem .7rem;cursor:pointer;background:#fff;margin:0;
   font-size:.88rem;font-weight:600;color:var(--ink);transition:border-color .15s,background .15s}

@@ -175,7 +175,8 @@ function bindProyek() {
 }
 
 /* Modal import CSV: pilih proyek tujuan secara eksplisit —
-   proyek yang sudah ada, proyek baru (input nama), atau tanpa proyek. */
+   proyek yang sudah ada atau proyek baru (input nama). Import
+   selalu masuk ke sebuah proyek (tidak ada opsi tanpa proyek). */
 let pendingImport = null; // {projectId} atau {newProject:{...}}
 function findProjectByName(nama) {
   const key = String(nama || "").trim().toLowerCase();
@@ -217,13 +218,11 @@ function openImportModal(preselectedProjectId) {
     </div>
     <p class="hint import-note">Duplikat nomor sama yang belum berproyek ikut masuk ke proyek tujuan.</p>
     <p class="import-choice-title">Proyek tujuan</p>
-    <div class="import-choices" role="radiogroup" aria-label="Proyek tujuan">
+    <div class="import-choices${hasProjects ? "" : " import-choices-single"}" role="radiogroup" aria-label="Proyek tujuan">
       ${hasProjects ? radio("existing", "Pilih proyek yang ada",
         "Ke proyek yang sudah ada.") : ""}
       ${radio("new", "Buat proyek baru",
         "Dibuat saat import.")}
-      ${radio("none", "Tanpa proyek",
-        "Langsung ke daftar prospek.")}
     </div>
     <div id="importExistingBox" ${defaultMode !== "existing" ? "hidden" : ""}>
       <label for="importProject">Nama proyek</label>
@@ -246,7 +245,7 @@ function openImportModal(preselectedProjectId) {
   const newBox = document.getElementById("importNewBox");
   const namaInput = document.getElementById("iNama");
   const dupHint = document.getElementById("importDupHint");
-  const mode = () => (radios.find((r) => r.checked) || {}).value || "none";
+  const mode = () => (radios.find((r) => r.checked) || {}).value || defaultMode;
   const refresh = () => {
     existingBox.hidden = mode() !== "existing";
     newBox.hidden = mode() !== "new";
@@ -280,10 +279,8 @@ function openImportModal(preselectedProjectId) {
       } else {
         pendingImport = { newProject: { nama } };
       }
-    } else if (mode() === "existing") {
-      pendingImport = { projectId: document.getElementById("importProject").value };
     } else {
-      pendingImport = { projectId: "" };
+      pendingImport = { projectId: document.getElementById("importProject").value };
     }
     closeDetail();
     document.getElementById("importFile").click();

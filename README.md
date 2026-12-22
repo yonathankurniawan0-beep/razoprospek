@@ -59,8 +59,8 @@ Pilih salah satu:
    `data/contoh-lead.csv` tetap diterima.
 2. Masuk akun lalu buka aplikasi (`app.html`), klik **Import CSV** di tab Prospek.
    Muncul panduan format + preview template dan pilihan **proyek tujuan**:
-   tanpa proyek, proyek yang sudah ada, atau buat proyek baru langsung dari
-   modal import. Lalu pilih file tersebut.
+   proyek yang sudah ada atau buat proyek baru langsung dari modal import
+   (import selalu masuk ke sebuah proyek). Lalu pilih file tersebut.
 3. Lead dengan nomor telepon yang sudah ada otomatis dilewati (deduplikasi),
    jadi import ulang file yang sama aman. Lead duplikat yang belum berproyek
    ikut dimasukkan ke proyek tujuan import.
