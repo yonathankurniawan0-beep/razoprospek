@@ -871,7 +871,7 @@ function barRows(entries, total) {
     const pct = total ? Math.round((n / total) * 100) : 0;
     return '<div class="bar-row"><span>' + esc(label) + '</span>' +
       '<span class="bar-track"><span class="bar-fill" style="display:block;width:' + pct + '%"></span></span>' +
-      "<span>" + n + " (" + pct + "%)</span></div>";
+      '<span class="bar-val">' + n + " · " + pct + "%</span></div>";
   }).join("");
 }
 
@@ -936,11 +936,11 @@ function viewDashboard() {
   return `
   <div class="dash-stats">
     ${statCard("teal", DASH_ICONS.users, "Total prospek di CRM", crm.length,
-      "Seluruh prospek yang masuk ke CRM.", "crm", "Buka menu CRM")}
+      "Seluruh prospek di CRM.", "crm", "Buka menu CRM")}
     ${statCard("amber", DASH_ICONS.chat, "Belum dihubungi", belumDihubungi,
-      "Prospek yang masih di tahap awal.", "crm", "Buka menu CRM")}
+      "Masih di tahap awal.", "crm", "Buka menu CRM")}
     ${statCard("red", DASH_ICONS.clock, "Menunggu follow-up", menungguFollowup,
-      "Sudah dihubungi, belum ada follow-up selesai.", "aktivitas", "Buka menu Aktivitas")}
+      "Sudah dihubungi · follow-up terjadwal.", "aktivitas", "Buka menu Aktivitas")}
     ${statCard("green", DASH_ICONS.check, "Total closing", deal.length,
       closingPct + "% dari prospek CRM · nilai deal " + fmtRupiah(totalDeal),
       "crm", "Buka menu CRM")}
@@ -949,7 +949,6 @@ function viewDashboard() {
     <div class="daftar-head">
       <div>
         <h3 class="card-title-lg">Tindak lanjut penjualan</h3>
-        <p class="card-sub">Jadwalkan follow-up dan repeat order dari detail prospek CRM.</p>
       </div>
       <button class="btn dash-outline-btn" type="button" data-dash-goto="aktivitas">Buka aktivitas</button>
     </div>
@@ -966,7 +965,6 @@ function viewDashboard() {
     <div class="daftar-head">
       <div>
         <h3 class="card-title-lg">Ringkasan Proyek Terdaftar</h3>
-        <p class="card-sub">Daftar proyek yang tersimpan beserta metrik konversi data kontak.</p>
       </div>
       <button class="dash-text-link" type="button" data-dash-goto="proyek">Kelola di Menu Proyek <span aria-hidden="true">›</span></button>
     </div>
