@@ -809,7 +809,6 @@ body.sidebar-collapsed .sidebar{display:none}
 .prospek-table .sub-meta,.prospek-table .sub-addr{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prospek-badges{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.35rem}
 .prospek-badges .pill{padding:.05rem .5rem;font-size:.74rem}
-.pill.skor{background:#f1f5f9;color:#475569;border-color:var(--line)}
 .phone-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;font-weight:600;white-space:nowrap}
 .wa-badge-row{margin-top:.18rem}
 .wa-status{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;white-space:nowrap}

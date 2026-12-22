@@ -825,7 +825,7 @@ function viewProspek() {
         <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="${esc(l.nama)} — lihat detail prospek">${esc(l.nama)}</button>
         ${meta ? `<div class="sub sub-meta" title="${esc(meta)}">${esc(meta)}</div>` : ""}
         ${l.alamat ? `<div class="sub sub-addr" title="${esc(l.alamat)}">${esc(l.alamat)}</div>` : ""}
-        <div class="prospek-badges">${tierPill(l.tier)}<span class="pill skor" title="${esc(l.alasanSkor)}">Skor ${l.skor}</span>${projectPill(l)}${l.inCRM ? statusPill(l) : ""}</div>
+        <div class="prospek-badges">${tierPill(l.tier)}${projectPill(l)}${l.inCRM ? statusPill(l) : ""}</div>
       </td>
       <td class="col-phone"><span class="phone-num">${esc(l.telepon) || "—"}</span>
         ${waBadge(l) ? `<div class="wa-badge-row">${waBadge(l)}</div>` : ""}
