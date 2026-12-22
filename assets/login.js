@@ -22,6 +22,8 @@
     email: document.getElementById("authEmail"),
     password: document.getElementById("authPassword"),
     submitBtn: document.getElementById("submitBtn"),
+    googleBtn: document.getElementById("googleBtn"),
+    googleBtnLabel: document.getElementById("googleBtnLabel"),
     switchText: document.getElementById("loginSwitch"),
   };
 
@@ -71,6 +73,7 @@
   function setBusy(value) {
     busy = value;
     els.submitBtn.disabled = value || !client;
+    els.googleBtn.disabled = value || !client;
     els.email.disabled = value;
     els.password.disabled = value;
     els.tabMasuk.disabled = value;
@@ -112,6 +115,9 @@
     if (lower.indexOf("signups not allowed") !== -1) {
       return "Pendaftaran akun baru sedang tidak dibuka. Hubungi pengelola RazoProspek.";
     }
+    if (lower.indexOf("provider is not enabled") !== -1 || lower.indexOf("unsupported provider") !== -1) {
+      return "Login dengan Google belum diaktifkan. Gunakan email dan password dulu.";
+    }
     return msg || "Terjadi kesalahan. Coba lagi.";
   }
 
@@ -143,6 +149,7 @@
         true
       );
       els.submitBtn.disabled = true;
+      els.googleBtn.disabled = true;
       return false;
     }
     try {
@@ -152,6 +159,7 @@
       client = null;
       showNotice("Layanan login tidak tersedia: " + e.message + ". Anda tetap bisa mencoba aplikasi tanpa akun.", true);
       els.submitBtn.disabled = true;
+      els.googleBtn.disabled = true;
       return false;
     }
     return true;
@@ -214,6 +222,36 @@
       window.location.href = "app.html";
     }).catch(function (err) {
       setBusy(false);
+      showNotice("Gagal terhubung: " + translateError(err), true);
+    });
+  });
+
+  /* Login dengan Google (OAuth). Setelah Google selesai, Supabase
+     mengarahkan kembali ke app.html — sama seperti alur login email —
+     dan sesi terbaca otomatis di sana (getSession/onAuthStateChange). */
+  els.googleBtn.addEventListener("click", function () {
+    if (busy) return;
+    if (!client) {
+      showNotice("Layanan login tidak tersedia. Coba muat ulang halaman, atau gunakan aplikasi tanpa akun.", true);
+      return;
+    }
+    hideNotice();
+    setBusy(true);
+    els.googleBtnLabel.textContent = "Mengarahkan ke Google…";
+    client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: new URL("app.html", window.location.href).href },
+    }).then(function (result) {
+      /* Bila berhasil, browser langsung diarahkan ke Google;
+         kode di bawah hanya jalan bila ada error sebelum redirect. */
+      if (result && result.error) {
+        setBusy(false);
+        els.googleBtnLabel.textContent = "Masuk dengan Google";
+        showNotice("Gagal masuk dengan Google: " + translateError(result.error), true);
+      }
+    }).catch(function (err) {
+      setBusy(false);
+      els.googleBtnLabel.textContent = "Masuk dengan Google";
       showNotice("Gagal terhubung: " + translateError(err), true);
     });
   });

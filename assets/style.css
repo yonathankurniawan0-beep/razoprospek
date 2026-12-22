@@ -224,6 +224,10 @@ code{background:#f1f5f9;padding:.08rem .35rem;border-radius:6px;font-size:.86em}
 .login-card label{margin-top:.8rem}
 .login-card input{padding:.65rem .75rem}
 .login-submit{width:100%;justify-content:center;margin-top:1.2rem}
+.login-divider{display:flex;align-items:center;gap:.8rem;margin:1.2rem 0;color:var(--muted);font-size:.85rem}
+.login-divider::before,.login-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
+.btn-google{width:100%;justify-content:center;gap:.6rem;background:#fff}
+.btn-google:hover{border-color:#cbd5e1;color:var(--ink);background:#f8fafc}
 .login-switch{text-align:center;color:var(--muted);font-size:.92rem;margin:1rem 0 0}
 .login-alt{border-top:1px solid var(--line);margin:1.3rem 0 0;padding-top:1.1rem;color:var(--muted);font-size:.92rem;text-align:center}
 @media (max-width:900px){

@@ -94,6 +94,33 @@ frontend karena akses data dibatasi Row Level Security).
    `localStorage` di browser ini, tanpa mengirim data ke mana pun. Klik
    **Keluar** untuk kembali ke mode lokal.
 
+### Login dengan Google (perlu diaktifkan sekali)
+
+Tombol **Masuk dengan Google** di `login.html` memakai Supabase Auth
+OAuth. Provider Google harus diaktifkan manual oleh pemilik project
+(kredensialnya tidak bisa dibuatkan dari kode):
+
+1. **Google Cloud Console** (console.cloud.google.com) → buat/pilih
+   project → *APIs & Services → OAuth consent screen*: User type
+   **External** (agar siapa pun bisa masuk dengan akun Google-nya
+   sendiri), isi nama aplikasi + email dukungan. Lalu klik
+   **Publish app** sampai statusnya *In production* — kalau dibiarkan
+   *Testing*, hanya email yang didaftarkan sebagai test user yang bisa
+   masuk. Login ini hanya memakai scope dasar (openid, email, profil),
+   jadi tidak perlu proses verifikasi penuh Google.
+   Lanjut ke *Credentials → Create credentials → OAuth client ID* →
+   tipe **Web application**. Di *Authorized redirect URIs* isi persis:
+   `https://zcgdtrfduxtubatcpcsz.supabase.co/auth/v1/callback`
+   Simpan **Client ID** dan **Client secret**-nya.
+2. **Supabase Dashboard** → project `razoprospek` →
+   *Authentication → Providers → Google* → aktifkan, tempel Client ID +
+   Client secret dari langkah 1, simpan.
+3. **Supabase Dashboard** → *Authentication → URL Configuration* →
+   **Site URL**: `https://razoprospek.vercel.app` dan tambahkan
+   **Redirect URLs**: `https://razoprospek.vercel.app/app.html`
+   (tombol Google mengarahkan kembali ke `app.html`; sesi terbaca
+   otomatis di sana sama seperti login email).
+
 ## Fitur
 
 - **Dashboard** — total lead, per wilayah, per Tier, per status CRM,
