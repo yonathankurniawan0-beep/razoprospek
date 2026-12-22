@@ -1522,3 +1522,62 @@ body.sidebar-collapsed .sidebar{display:none}
   .activity{padding:1rem 1.1rem}
   .activity-done{width:100%}
 }
+
+/* Tab Prospek dipoles estetik & compact (2026-12-22), selaras CRM Daftar */
+.prospek-card{padding:1.15rem 1.3rem 1rem;border-color:#e8eef4;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.prospek-head{margin-bottom:.8rem;align-items:center}
+.prospek-card .card-title-lg{font-size:1.05rem;font-weight:700;color:#0f172a}
+.prospek-card .card-sub{margin-top:.15rem;font-size:.84rem;color:#94a3b8}
+.prospek-head-actions{gap:.45rem}
+.prospek-head-actions .btn{min-height:38px;padding:.42rem .85rem;font-size:.86rem;border-radius:10px;border-color:#e2e8f0;color:#334155;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.prospek-head-actions .btn:hover{border-color:#99f6e4;background:#f0fdfa;color:var(--teal-dark)}
+.prospek-head-actions .btn-primary{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 1px 2px rgba(15,118,110,.25)}
+.prospek-head-actions .btn-primary:hover{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
+.prospek-filters select,.prospek-search input{min-height:38px;font-size:.88rem;background:#fbfcfe}
+.prospek-filters select:focus,.prospek-search input:focus,.prospek-filters-sub select:focus{outline:none;background:#fff;border-color:#5eead4;box-shadow:0 0 0 3px rgba(15,118,110,.10)}
+.prospek-filters-sub select{background:#fbfcfe}
+.prospek-table{min-width:1040px}
+.prospek-table .c-project{width:130px}
+.prospek-table .c-phone{width:172px}
+.prospek-table .c-web{width:142px}
+.prospek-table .c-maps{width:64px}
+.prospek-table .c-aksi{width:118px}
+.prospek-table th{padding:.45rem .6rem;background:#fbfcfe;border-bottom:1px solid #e8eef4;font-size:.71rem;font-weight:700;letter-spacing:.06em;color:#94a3b8}
+.prospek-table td{padding:.5rem .6rem;border-bottom:1px solid #f1f5f9;font-size:.9rem}
+.prospek-table tbody tr{transition:background .12s ease}
+.prospek-table tbody tr:hover{background:#f8fcfb}
+.prospek-table tbody tr:has(.row-check:checked){background:#f0fdfa}
+.prospek-table .col-no{font-size:.84rem;color:#94a3b8;font-variant-numeric:tabular-nums}
+.prospek-table .check-input{width:17px;height:17px;accent-color:var(--teal)}
+.prospek-name{font-weight:600;font-size:.93rem;color:#1e293b;line-height:1.3}
+.prospek-meta-line{display:flex;align-items:center;gap:.45rem;margin-top:.1rem;min-width:0}
+.prospek-meta-line .sub-meta{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prospek-table td .sub{margin-top:.08rem;font-size:.8rem;line-height:1.3}
+.prospek-table .sub-meta{color:#94a3b8}
+.prospek-table .sub-addr{color:#a8b6c4}
+.prospek-meta-line .pill{flex:none;padding:0 .45rem;font-size:.7rem;font-weight:700;line-height:1.55;border-color:transparent}
+.prospek-meta-line .pill.tier-a{background:#ecfdf5;color:#15803d}
+.prospek-meta-line .pill.tier-b{background:#fffbeb;color:#b45309}
+.prospek-meta-line .pill.tier-c{background:#f1f5f9;color:#64748b}
+.prospek-table .project-name{font-weight:500;font-size:.88rem;color:#475569}
+.phone-num{font-size:.86rem;font-weight:600;color:#334155;font-variant-numeric:tabular-nums}
+.phone-num.wa-aktif-num{background:#ecfdf5;color:#15803d;border:1px solid #bbf7d0;border-radius:999px;padding:.16rem .55rem}
+.prospek-table .web-badge{gap:.4rem;padding:.2rem .6rem;font-size:.78rem;font-weight:650;background:#fef2f2;color:#dc2626;border-color:#fee2e2}
+.prospek-table .web-dot{width:6px;height:6px;background:#f87171}
+.prospek-table .web-link{font-weight:600;font-size:.86rem}
+.maps-icon-btn{width:34px;height:34px;border-radius:9px;background:#f8fafc;border:1px solid #eef2f7;transition:background .15s ease,border-color .15s ease}
+.maps-icon-btn svg{width:18px;height:18px;color:#f43f5e}
+.maps-icon-btn:hover{background:#fff1f2;border-color:#fecdd3;color:#e11d48}
+.prospek-actions{gap:.35rem}
+.crm-add-btn{border:1px solid #99f6e4;background:#f0fdfa;color:var(--teal-dark);padding:.32rem .8rem;font-weight:700;font-size:.82rem;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.crm-add-btn:hover{background:var(--teal);border-color:var(--teal);color:#fff}
+.prospek-actions .trash-btn{width:32px;height:32px;color:#b6c2d0;transition:background .15s ease,color .15s ease}
+.prospek-actions .trash-btn svg{width:17px;height:17px}
+.prospek-actions .trash-btn:hover{background:#fef2f2;color:#dc2626}
+.prospek-card .bulkbar{border-radius:12px;padding:.5rem .85rem}
+.prospek-card .pagination{border-top-color:#eef2f7;padding-top:.7rem;font-size:.86rem}
+@media (max-width:640px){
+  .prospek-card{padding:.95rem .9rem .85rem}
+  .prospek-head{align-items:stretch}
+}
+@media (prefers-reduced-motion:reduce){.prospek-head-actions .btn,.prospek-table tbody tr,.maps-icon-btn,.crm-add-btn,.prospek-actions .trash-btn{transition:none}}

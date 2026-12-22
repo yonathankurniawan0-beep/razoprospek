@@ -1222,9 +1222,8 @@ function viewProspek() {
       <td class="col-check"><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
       <td class="col-name">
         <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="${esc(l.nama)} — lihat detail prospek">${esc(l.nama)}</button>
-        ${meta ? `<div class="sub sub-meta" title="${esc(meta)}">${esc(meta)}</div>` : ""}
+        <div class="prospek-meta-line">${meta ? `<span class="sub sub-meta" title="${esc(meta)}">${esc(meta)}</span>` : ""}${tierPill(l.tier)}</div>
         ${l.alamat ? `<div class="sub sub-addr" title="${esc(l.alamat)}">${esc(l.alamat)}</div>` : ""}
-        <div class="prospek-badges">${tierPill(l.tier)}</div>
       </td>
       <td class="col-project">${proyek
         ? `<span class="project-name" title="${esc(proyek)}">${esc(proyek)}</span>`
