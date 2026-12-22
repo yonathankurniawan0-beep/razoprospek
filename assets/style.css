@@ -121,27 +121,59 @@ td .sub{color:var(--muted);font-size:.82rem}
 .modal-sm .modal-body{padding:1.1rem 1.3rem 1.3rem}
 .modal-sm .form-grid{margin-bottom:0}
 .modal-sm .modal-actions{flex-direction:row-reverse;justify-content:flex-start;margin-top:1.15rem}
-/* Modal import CSV: pilihan proyek tujuan */
-.import-choice-title{font-weight:700;margin:1rem 0 .5rem}
-.import-choices{display:grid;gap:.55rem;margin-bottom:1rem}
-.import-choice{display:flex;gap:.65rem;align-items:flex-start;border:1px solid var(--line);border-radius:11px;padding:.7rem .85rem;cursor:pointer;background:#fff}
-.import-choice input{margin-top:.2rem;accent-color:var(--teal)}
-.import-choice .sub{display:block;color:var(--muted);font-size:.85rem;margin-top:.1rem}
-.import-choice.active{border-color:var(--teal);background:var(--teal-bg)}
-/* Modal import CSV: panduan format + unduh template + preview mini */
-.import-format{border:1px solid var(--teal);background:var(--teal-bg);border-radius:12px;padding:.9rem 1rem;margin-bottom:1rem}
-.import-format-head{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
-.import-format-head .btn{flex:0 0 auto}
-.import-format-title{font-weight:700;margin:0 0 .25rem}
-.import-format-head .hint{margin:0;max-width:520px}
-.import-format-guide{font-size:.85rem;color:var(--muted);margin:.7rem 0 0;line-height:1.55}
+/* Modal import CSV — compact & estetik (2026-12-22) */
+.modal.modal-import{max-width:680px;border-radius:18px}
+.modal-import .modal-head{padding:.85rem 1.15rem;z-index:3}
+.modal-import .modal-head h2{font-size:1.02rem}
+.modal-import .modal-body{padding:1rem 1.15rem 0}
+.modal-import .hint{font-size:.82rem;line-height:1.45}
+.import-format{border:1px solid #99f6e4;background:linear-gradient(180deg,#f0fdfa,#f8fffd);
+  border-radius:14px;padding:.8rem .9rem;margin-bottom:.8rem}
+.import-format-head{display:flex;gap:.9rem;align-items:center;justify-content:space-between}
+.import-format-head .btn{flex:0 0 auto;padding:.48rem .85rem;font-size:.86rem;border-radius:10px;
+  box-shadow:0 6px 14px -8px rgba(15,118,110,.7)}
+.import-format-title{font-weight:750;font-size:.95rem;margin:0 0 .12rem}
+.import-format-head .hint{margin:0}
+.import-format-guide{font-size:.8rem;color:var(--muted);margin:.55rem 0 0;line-height:1.5}
 .import-format-guide strong{color:var(--ink)}
-.import-preview-wrap{overflow-x:auto;margin-top:.7rem;border:1px solid var(--line);border-radius:9px;background:#fff}
-.import-preview{border-collapse:collapse;font-size:.76rem;white-space:nowrap;min-width:100%}
-.import-preview th,.import-preview td{padding:.42rem .6rem;border-bottom:1px solid var(--line);text-align:left;max-width:180px;overflow:hidden;text-overflow:ellipsis}
-.import-preview th{background:#f8fafc;font-weight:700;color:var(--muted)}
+.import-preview-wrap{overflow-x:auto;margin-top:.6rem;border:1px solid #d7e6e2;border-radius:10px;background:#fff;
+  scrollbar-width:thin}
+.import-preview{border-collapse:collapse;font-size:.72rem;white-space:nowrap;min-width:100%}
+.import-preview th,.import-preview td{padding:.32rem .55rem;border-bottom:1px solid #edf3f1;
+  text-align:left;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.import-preview th{background:#f8fafc;font-weight:700;color:var(--muted);
+  font-size:.66rem;text-transform:uppercase;letter-spacing:.03em}
 .import-preview tbody tr:last-child td{border-bottom:0}
-.import-required{display:inline-block;background:#fef3c7;color:#92400e;border-radius:99px;padding:.02rem .4rem;font-size:.66rem;font-weight:700;vertical-align:1px}
+.import-required{display:inline-block;background:#fef3c7;color:#92400e;border-radius:99px;
+  padding:.02rem .38rem;font-size:.62rem;font-weight:700;vertical-align:1px;text-transform:none;letter-spacing:0}
+.import-note{margin:0 0 .75rem}
+.import-choice-title{font-weight:750;font-size:.92rem;margin:0 0 .45rem}
+.import-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.8rem}
+.import-choice{display:flex;gap:.5rem;align-items:flex-start;border:1px solid var(--line);
+  border-radius:12px;padding:.6rem .7rem;cursor:pointer;background:#fff;margin:0;
+  font-size:.88rem;font-weight:600;color:var(--ink);transition:border-color .15s,background .15s}
+.import-choice:hover{border-color:#99f6e4}
+.import-choice input[type=radio]{width:16px;height:16px;flex:0 0 16px;margin:.14rem 0 0;
+  padding:0;accent-color:var(--teal);cursor:pointer}
+.import-choice strong{display:block;line-height:1.3}
+.import-choice .sub{display:block;color:var(--muted);font-size:.78rem;font-weight:400;
+  line-height:1.4;margin-top:.14rem}
+.import-choice.active{border-color:var(--teal);background:var(--teal-bg);
+  box-shadow:inset 0 0 0 1px var(--teal)}
+.modal-import #importExistingBox,.modal-import #importNewBox{margin-bottom:.2rem}
+.modal-import #importExistingBox label,.modal-import #importNewBox label{margin-bottom:.3rem}
+.modal-import select,.modal-import #iNama{padding:.52rem .7rem;border-radius:10px}
+.modal-import .form-grid{margin-bottom:.2rem!important}
+.modal-import .modal-actions{position:sticky;bottom:0;background:#fff;
+  border-top:1px solid var(--line);margin:1rem -1.15rem 0;padding:.8rem 1.15rem;
+  justify-content:flex-end;gap:.55rem;z-index:2}
+.modal-import .modal-actions .btn{padding:.52rem 1rem}
+@media (max-width:600px){
+  .import-choices{grid-template-columns:1fr}
+  .import-format-head{align-items:flex-start;flex-wrap:wrap}
+  .modal-import .modal-actions .btn{flex:1 1 130px;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){.import-choice{transition:none}}
 
 
 /* Aktivitas & laporan */

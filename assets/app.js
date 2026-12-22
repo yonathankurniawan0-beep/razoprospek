@@ -205,29 +205,26 @@ function openImportModal(preselectedProjectId) {
       <div class="import-format-head">
         <div>
           <p class="import-format-title">Belum punya file CSV-nya?</p>
-          <p class="hint">Unduh template, isi di Excel/Google Sheets, lalu import kembali di sini.
-            Dua baris contoh di dalamnya tinggal diganti data Anda.</p>
+          <p class="hint">Isi template di Excel/Google Sheets, lalu import kembali di sini.</p>
         </div>
         <button class="btn btn-primary" type="button" id="importDownloadTemplate">⬇ Unduh template CSV</button>
       </div>
       <p class="import-format-guide"><strong>Wajib:</strong> Nama Bisnis, Nomor Telepon.
         <strong>Opsional:</strong> Alamat, Kota, Kategori, Website, Rating, Jumlah Ulasan, Tier, Skor, Google Maps.
-        Nomor boleh format 08… atau 62…; pemisah koma, titik koma, atau tab terdeteksi otomatis.
-        Nama kolom fleksibel — misalnya "Nama Usaha"/"No HP" juga dikenali.</p>
+        Nomor 08…/62… bisa; pemisah dan nama kolom fleksibel ("Nama Usaha"/"No HP" dikenali).</p>
       <div class="import-preview-wrap"><table class="import-preview">
         <thead><tr>${previewHead}</tr></thead><tbody>${previewRows}</tbody>
       </table></div>
     </div>
-    <p class="hint">Lead hasil import akan masuk ke proyek tujuan yang dipilih.
-      Lead duplikat (nomor sama) yang belum berproyek ikut dimasukkan ke proyek tujuan.</p>
+    <p class="hint import-note">Duplikat nomor sama yang belum berproyek ikut masuk ke proyek tujuan.</p>
     <p class="import-choice-title">Proyek tujuan</p>
     <div class="import-choices" role="radiogroup" aria-label="Proyek tujuan">
       ${hasProjects ? radio("existing", "Pilih proyek yang ada",
-        "Lead masuk ke proyek yang sudah dibuat sebelumnya.") : ""}
+        "Ke proyek yang sudah ada.") : ""}
       ${radio("new", "Buat proyek baru",
-        "Ketik nama proyeknya, proyek dibuat saat import.")}
+        "Dibuat saat import.")}
       ${radio("none", "Tanpa proyek",
-        "Lead masuk daftar prospek tanpa proyek.")}
+        "Langsung ke daftar prospek.")}
     </div>
     <div id="importExistingBox" ${defaultMode !== "existing" ? "hidden" : ""}>
       <label for="importProject">Nama proyek</label>
@@ -244,7 +241,7 @@ function openImportModal(preselectedProjectId) {
       <button class="btn btn-primary" type="button" id="importChooseFile">Pilih File CSV</button>
       <button class="btn" type="button" id="importCancel">Batal</button>
     </div>`;
-  openModal();
+  openModal("import");
   const radios = [...document.querySelectorAll('input[name="importMode"]')];
   const existingBox = document.getElementById("importExistingBox");
   const newBox = document.getElementById("importNewBox");
@@ -2424,7 +2421,9 @@ let modalReturnFocus = null;
 function openModal(size) {
   if (!modalReturnFocus && document.activeElement) modalReturnFocus = document.activeElement;
   const backdrop = document.getElementById("modalBackdrop");
-  backdrop.querySelector(".modal").classList.toggle("modal-sm", size === "sm");
+  const modalEl = backdrop.querySelector(".modal");
+  modalEl.classList.toggle("modal-sm", size === "sm");
+  modalEl.classList.toggle("modal-import", size === "import");
   backdrop.hidden = false;
   document.body.classList.add("modal-open");
   const first = document.querySelector("#modalBody input, #modalBody select, #modalBody textarea, #modalBody button");
