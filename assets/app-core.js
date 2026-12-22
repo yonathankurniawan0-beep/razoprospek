@@ -18,7 +18,9 @@ const CSV_HEADERS = [
 
 const EXPORT_HEADERS = [...CSV_HEADERS, "Rating", "Jumlah Ulasan", "Proyek",
   "Masuk CRM", "Status CRM", "Catatan", "Tanggal Follow-up", "Tindakan Follow-up",
-  "Follow-up Selesai", "Preferensi Kontak", "Nilai Deal", "Status WA", "Dicek WA Pada"];
+  "Follow-up Selesai", "Preferensi Kontak", "Nilai Deal", "Status WA", "Dicek WA Pada",
+  "Nama PIC", "Jabatan PIC", "Nomor Kontak PIC", "Email PIC", "Label",
+  "Alasan Preferensi Kontak"];
 const DEFAULT_TEMPLATES = [
   {
     id: "perkenalan",
@@ -59,6 +61,7 @@ let detailLeadId = null;
 function defaultState() {
   return {
     ownerId: "", leads: [], projects: [], purchases: [], attachments: [],
+    followups: [],
     templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)),
   };
 }
@@ -91,7 +94,9 @@ function normalizeState(s) {
       for (const k of ["tier","wilayah","kota","kategori","alamat","telepon","linkWA",
         "statusWebsite","jamOperasional","munculDiPencarian","listingTeleponSama",
         "alasanSkor","maps","latitude","longitude","placeId","catatan",
-        "followupTanggal","followupTindakan","rating","ulasan"]) {
+        "followupTanggal","followupTindakan","rating","ulasan",
+        "picNama","picJabatan","picTelepon","picEmail","label",
+        "preferensiAlasan"]) {
         out[k] = out[k] == null ? "" : String(out[k]);
       }
       out.projectId = projectIds.has(String(out.projectId || "")) ? String(out.projectId) : "";
@@ -139,6 +144,19 @@ function normalizeState(s) {
       localOnly: !!a.localOnly || !a.storagePath,
       dibuatPada: String(a.dibuatPada || ""),
     }));
+  const seenFollowups = new Set();
+  src.followups = (Array.isArray(src.followups) ? src.followups : [])
+    .filter((f) => f && f.id && leadIds.has(String(f.leadId || "")) &&
+      !seenFollowups.has(String(f.id)) && seenFollowups.add(String(f.id)))
+    .map((f) => ({
+      id: String(f.id),
+      leadId: String(f.leadId),
+      tindakan: String(f.tindakan || ""),
+      jadwal: String(f.jadwal || ""),
+      selesai: !!f.selesai,
+      dibuatPada: String(f.dibuatPada || ""),
+    }))
+    .filter((f) => /^\d{4}-\d{2}-\d{2}/.test(f.jadwal));
   const seenTemplates = new Set();
   src.templates = (Array.isArray(src.templates) ? src.templates : [])
     .filter((t) => t && t.id && !seenTemplates.has(String(t.id)) && seenTemplates.add(String(t.id)))
@@ -339,6 +357,12 @@ function rowToLead(headers, cells) {
     waStatus: /^(aktif|ya|true|1)$/i.test(get("Status WA")) ? "aktif"
       : /^(tidak[ _-]?aktif|tidak|false|0)$/i.test(get("Status WA")) ? "tidak_aktif" : "",
     waCheckedAt: get("Dicek WA Pada"),
+    picNama: get("Nama PIC"),
+    picJabatan: get("Jabatan PIC"),
+    picTelepon: get("Nomor Kontak PIC"),
+    picEmail: get("Email PIC"),
+    label: get("Label"),
+    preferensiAlasan: get("Alasan Preferensi Kontak"),
     riwayat: [],
   };
 }
@@ -356,6 +380,8 @@ function leadToRow(lead) {
     Number(lead.nilaiDeal) || 0,
     lead.waStatus === "aktif" ? "Aktif" : lead.waStatus === "tidak_aktif" ? "Tidak aktif" : "",
     lead.waCheckedAt || "",
+    lead.picNama || "", lead.picJabatan || "", lead.picTelepon || "",
+    lead.picEmail || "", lead.label || "", lead.preferensiAlasan || "",
   ];
 }
 
@@ -489,6 +515,145 @@ function deleteAttachmentRecord(id) {
   saveState();
   return removed;
 }
+/* ---------- Jadwal follow-up banyak per prospek ----------
+   Jadwal tersimpan sebagai baris tersendiri (state.followups, tabel
+   followups di database) dengan jam WIB. Jadwal lama satu-per-lead
+   (followupTanggal/followupTindakan di lead) tampil sebagai jadwal
+   "legacy" sampai diubah, lalu dimaterialkan jadi baris biasa.
+   Kolom lama di lead tetap dicerminkan dari jadwal terdekat yang
+   belum selesai agar tampilan lama (CRM, dashboard) konsisten. */
+function legacyFollowup(lead) {
+  if (!lead || !lead.followupTanggal) return null;
+  /* Bila sudah ada baris jadwal, kolom lama di lead hanyalah cermin
+     jadwal terdekat — bukan jadwal legacy tambahan. */
+  if (state.followups.some((f) => f.leadId === String(lead.id))) return null;
+  return {
+    id: "legacy-" + lead.id,
+    leadId: String(lead.id),
+    tindakan: lead.followupTindakan || "Follow-up",
+    jadwal: lead.followupTanggal + "T09:00:00+07:00",
+    selesai: !!lead.followupSelesai,
+    dibuatPada: "",
+    legacy: true,
+  };
+}
+function followupsForLead(leadId) {
+  const lead = leadById(leadId);
+  const list = state.followups.filter((f) => f.leadId === String(leadId));
+  const legacy = lead ? legacyFollowup(lead) : null;
+  if (legacy) list.push(legacy);
+  return list.sort((a, b) =>
+    (a.selesai - b.selesai) ||
+    (a.selesai
+      ? String(b.jadwal).localeCompare(String(a.jadwal))
+      : String(a.jadwal).localeCompare(String(b.jadwal))));
+}
+function nearestFollowup(lead) {
+  if (!lead) return null;
+  const pending = followupsForLead(lead.id).filter((f) => !f.selesai);
+  return pending.length ? pending[0] : null;
+}
+function followupDateStr(f) {
+  return String((f && f.jadwal) || "").slice(0, 10);
+}
+function fmtFollowupWhen(f) {
+  const date = followupDateStr(f);
+  if (!date) return "—";
+  const time = String(f.jadwal || "").slice(11, 16).replace(":", ".");
+  return fmtDate(date) + (time && !f.legacy ? " · " + time + " WIB" : "");
+}
+function materializeLegacyFollowup(lead) {
+  const legacy = legacyFollowup(lead);
+  if (!legacy) return state.followups.find((f) => f.id === "legacy-" + lead.id) || null;
+  const { legacy: _drop, ...record } = legacy;
+  record.dibuatPada = new Date().toISOString();
+  state.followups.push(record);
+  return record;
+}
+function syncLeadFollowupMirror(lead) {
+  const nearest = nearestFollowup(lead);
+  if (nearest) {
+    lead.followupTanggal = followupDateStr(nearest);
+    lead.followupTindakan = nearest.tindakan || "";
+    lead.followupSelesai = false;
+    return;
+  }
+  const done = followupsForLead(lead.id).filter((f) => f.selesai);
+  if (done.length) {
+    lead.followupTanggal = followupDateStr(done[0]);
+    lead.followupTindakan = done[0].tindakan || "";
+    lead.followupSelesai = true;
+  } else {
+    lead.followupTanggal = "";
+    lead.followupTindakan = "";
+    lead.followupSelesai = false;
+  }
+}
+function addFollowupRecord(leadId, data) {
+  const lead = leadById(leadId);
+  if (lead) materializeLegacyFollowup(lead);
+  const followup = {
+    id: "F" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    leadId: String(leadId),
+    tindakan: String((data && data.tindakan) || "").trim(),
+    jadwal: String((data && data.jadwal) || ""),
+    selesai: false,
+    dibuatPada: new Date().toISOString(),
+  };
+  state.followups.push(followup);
+  if (lead) syncLeadFollowupMirror(lead);
+  saveState();
+  return followup;
+}
+function setFollowupDone(id, done) {
+  let followup = state.followups.find((f) => f.id === String(id));
+  if (!followup && String(id).startsWith("legacy-")) {
+    const lead = leadById(String(id).slice(7));
+    if (lead) followup = materializeLegacyFollowup(lead);
+  }
+  if (!followup) return null;
+  followup.selesai = !!done;
+  const lead = leadById(followup.leadId);
+  if (lead) syncLeadFollowupMirror(lead);
+  saveState();
+  return followup;
+}
+function deleteFollowupRecord(id) {
+  let idx = state.followups.findIndex((f) => f.id === String(id));
+  if (idx < 0 && String(id).startsWith("legacy-")) {
+    const lead = leadById(String(id).slice(7));
+    if (lead && materializeLegacyFollowup(lead)) {
+      idx = state.followups.findIndex((f) => f.id === String(id));
+    }
+  }
+  if (idx < 0) return null;
+  const [removed] = state.followups.splice(idx, 1);
+  const lead = leadById(removed.leadId);
+  if (lead) syncLeadFollowupMirror(lead);
+  saveState();
+  return removed;
+}
+function pendingFollowups() {
+  const out = [];
+  for (const lead of state.leads) {
+    for (const f of followupsForLead(lead.id)) {
+      if (!f.selesai) out.push({ followup: f, lead });
+    }
+  }
+  return out.sort((a, b) => String(a.followup.jadwal).localeCompare(String(b.followup.jadwal)));
+}
+/* Preferensi "Jangan dihubungi" berlaku juga untuk prospek lain
+   dengan nomor ternormalisasi yang sama (proyek mana pun). */
+function isJanganDihubungi(lead) {
+  if (!lead) return false;
+  if (lead.preferensi === "Jangan dihubungi") return true;
+  const key = normalizePhone(lead.telepon);
+  if (!key) return false;
+  return state.leads.some((l) =>
+    l.id !== lead.id && l.preferensi === "Jangan dihubungi" &&
+    normalizePhone(l.telepon) === key);
+}
+
 function validateAttachmentFile(file) {
   if (!file) return "Pilih file lampiran dulu.";
   if (!ATTACHMENT_TYPES.includes(String(file.type || ""))) {
@@ -627,11 +792,13 @@ function websiteCounts(leads) {
   return { semua: leads.length, belum, punya: leads.length - belum };
 }
 function followupDue(lead) {
-  return lead.followupTanggal && !lead.followupSelesai && lead.followupTanggal <= todayStr();
+  const nearest = nearestFollowup(lead);
+  return !!nearest && followupDateStr(nearest) <= todayStr();
 }
 function dueFollowups() {
   return state.leads.filter(followupDue)
-    .sort((a, b) => a.followupTanggal.localeCompare(b.followupTanggal));
+    .sort((a, b) => String(nearestFollowup(a).jadwal)
+      .localeCompare(String(nearestFollowup(b).jadwal)));
 }
 function tierPill(tier) {
   const cls = tier === "A" ? "tier-a" : tier === "B" ? "tier-b" : "tier-c";
@@ -651,7 +818,7 @@ function projectPill(lead) {
   return '<span class="pill project">' + esc(projectName(lead.projectId)) + "</span>";
 }
 function waLink(lead) {
-  if (lead.preferensi === "Jangan dihubungi") return '<span class="hint">Jangan dihubungi</span>';
+  if (isJanganDihubungi(lead)) return '<span class="hint">Jangan dihubungi</span>';
   return '<a class="btn btn-sm" href="https://wa.me/' + waNumber(lead.telepon) + '" target="_blank" rel="noopener">WhatsApp</a>';
 }
 /* Keterangan status WhatsApp hasil pengecekan gateway (tombol Cek
@@ -726,13 +893,13 @@ function viewDashboard() {
      termasuk yang jadwalnya masih di masa depan. */
   const menungguFollowup = crm.filter((l) =>
     ["Dihubungi", "Tertarik", "Negosiasi"].includes(l.status) &&
-    l.followupTanggal && !l.followupSelesai).length;
+    nearestFollowup(l)).length;
   const deal = crm.filter((l) => l.status === "Deal");
   const totalDeal = deal.reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0);
   const closingPct = crm.length ? Math.round((deal.length / crm.length) * 100) : 0;
-  const scheduled = leads.filter((l) => l.followupTanggal && !l.followupSelesai);
-  const aktivitasHariIni = scheduled.filter((l) => l.followupTanggal === today).length;
-  const aktivitasTerlambat = scheduled.filter((l) => l.followupTanggal < today).length;
+  const scheduled = pendingFollowups();
+  const aktivitasHariIni = scheduled.filter((x) => followupDateStr(x.followup) === today).length;
+  const aktivitasTerlambat = scheduled.filter((x) => followupDateStr(x.followup) < today).length;
   const due = dueFollowups();
   const statusEntries = STATUSES.map((s) => [s, crm.filter((l) => l.status === s).length]);
   const projectRows = projectReportRows();
@@ -817,8 +984,9 @@ function viewDashboard() {
       <p class="dash-lead-summary">Total lead ${leads.length} · ${leads.length - crm.length} belum masuk CRM ·
         ${websiteCounts(leads).belum} web belum terdeteksi</p></div>
     <div class="card"><h2>Follow-up Terdekat</h2>${due.length ? due.slice(0, 5).map((l) =>
-      '<p class="dash-followup-item"><strong>' + esc(l.nama) + '</strong> — ' + esc(l.followupTindakan || "Follow-up") +
-      ' <span class="hint">(' + esc(fmtDate(l.followupTanggal)) + ")</span></p>").join("")
+      '<p class="dash-followup-item"><strong>' + esc(l.nama) + '</strong> — ' +
+      esc(nearestFollowup(l).tindakan || "Follow-up") +
+      ' <span class="hint">(' + esc(fmtFollowupWhen(nearestFollowup(l))) + ")</span></p>").join("")
       : '<p class="hint">Tidak ada follow-up yang jatuh tempo. Jadwalkan dari detail prospek.</p>'}</div>
   </div>`;
 }

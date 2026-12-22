@@ -404,7 +404,7 @@ function crmPipeline(crm) {
       <article class="kcard" draggable="true" data-drag-id="${esc(l.id)}">
         <strong>${esc(l.nama)}</strong>
         ${(() => { const meta = [
-          l.followupTanggal && !l.followupSelesai ? "Follow-up: " + esc(fmtDate(l.followupTanggal)) : "",
+          nearestFollowup(l) ? "Follow-up: " + esc(fmtFollowupWhen(nearestFollowup(l))) : "",
           l.status === "Deal" && l.nilaiDeal ? esc(fmtRupiah(l.nilaiDeal)) : "",
         ].filter(Boolean); return meta.length ? `<div class="meta">${meta.join("<br>")}</div>` : ""; })()}
         <select id="st-${esc(l.id)}" data-status-select="${esc(l.id)}" aria-label="Pindah tahap ${esc(l.nama)}">
@@ -431,7 +431,7 @@ function crmPipeline(crm) {
    preferensi "Jangan dihubungi" atau nomor bukan HP valid. Bila belum
    ada template, membuka tab WhatsApp di detail prospek. */
 function crmWaButton(lead) {
-  const jangan = lead.preferensi === "Jangan dihubungi";
+  const jangan = isJanganDihubungi(lead);
   const valid = isValidMobilePhone(lead.telepon);
   const off = jangan || !valid;
   const title = jangan
@@ -447,7 +447,7 @@ function crmWaButton(lead) {
 }
 
 function sendCrmWhatsApp(lead) {
-  if (lead.preferensi === "Jangan dihubungi") {
+  if (isJanganDihubungi(lead)) {
     showNotice(lead.nama + " berpreferensi jangan dihubungi. Hormati permintaan tersebut.", true);
     return;
   }
@@ -509,9 +509,10 @@ function crmList(crm) {
         <td><select class="crm-status-select" data-status-select="${esc(l.id)}" aria-label="Status ${esc(l.nama)}">
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
         </select></td>
-        <td>${l.followupTanggal && !l.followupSelesai
-          ? esc(fmtDate(l.followupTanggal)) +
-            (l.followupTindakan ? '<div class="sub">' + esc(l.followupTindakan) + "</div>" : "")
+        <td>${nearestFollowup(l)
+          ? esc(fmtFollowupWhen(nearestFollowup(l))) +
+            (nearestFollowup(l).tindakan
+              ? '<div class="sub">' + esc(nearestFollowup(l).tindakan) + "</div>" : "")
           : '<span class="hint">—</span>'}</td>
         <td><input class="crm-note-input" data-crm-note="${esc(l.id)}" value="${esc(l.catatan || "")}"
           placeholder="+ Tambahkan catatan" aria-label="Catatan ${esc(l.nama)}"></td>
@@ -638,7 +639,7 @@ function broadcastRecipientPool(projectId) {
   const excluded = { jangan: 0, nonHp: 0 };
   const recipients = [];
   for (const lead of crm) {
-    if (lead.preferensi === "Jangan dihubungi") { excluded.jangan++; continue; }
+    if (isJanganDihubungi(lead)) { excluded.jangan++; continue; }
     if (!isValidMobilePhone(lead.telepon)) { excluded.nonHp++; continue; }
     recipients.push(lead);
   }
@@ -936,26 +937,26 @@ async function sendBroadcast() {
 
 /* ---------- Aktivitas ---------- */
 function viewAktivitas() {
-  const scheduled = state.leads
-    .filter((l) => l.followupTanggal && !l.followupSelesai)
-    .sort((a, b) => a.followupTanggal.localeCompare(b.followupTanggal));
+  const scheduled = pendingFollowups();
   if (!scheduled.length) {
     return emptyState("Tidak ada follow-up terjadwal",
       "Jadwalkan follow-up dari detail prospek agar muncul di sini sebagai pengingat.");
   }
   const today = todayStr();
-  return scheduled.map((l) => {
-    const cls = l.followupTanggal < today ? "overdue" : l.followupTanggal === today ? "today" : "";
-    const label = l.followupTanggal < today ? "Terlambat · " : l.followupTanggal === today ? "Hari ini · " : "";
+  return scheduled.map(({ followup: f, lead: l }) => {
+    const date = followupDateStr(f);
+    const cls = date < today ? "overdue" : date === today ? "today" : "";
+    const label = date < today ? "Terlambat · " : date === today ? "Hari ini · " : "";
     return `<div class="activity">
       <div class="grow">
         <strong>${esc(l.nama)}</strong>
         <div class="hint">${esc(l.kota)}, ${esc(l.wilayah)} · ${esc(l.inCRM ? l.status : "Belum masuk CRM")} · ${esc(l.telepon)}</div>
-        <div>${esc(l.followupTindakan || "Follow-up")}</div>
-        <div class="due ${cls}">${label}${esc(fmtDate(l.followupTanggal))}</div>
+        <div>${esc(f.tindakan || "Follow-up")}</div>
+        <div class="due ${cls}">${label}${esc(fmtFollowupWhen(f))}</div>
       </div>
       <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
-      <button class="btn btn-sm btn-primary" data-action="done-followup" data-id="${esc(l.id)}">Tandai Selesai</button>
+      <button class="btn btn-sm btn-primary" data-action="done-followup"
+        data-id="${esc(f.id)}" data-lead-id="${esc(l.id)}">Tandai Selesai</button>
     </div>`;
   }).join("");
 }
@@ -1128,9 +1129,6 @@ function captureDetailDraft() {
     status: statusEl.value,
     nilaiDeal: document.getElementById("dNilaiDeal").value,
     catatan: document.getElementById("dCatatan").value,
-    followupTanggal: document.getElementById("dFollowupTanggal").value,
-    followupTindakan: document.getElementById("dFollowupTindakan").value,
-    preferensi: document.getElementById("dPreferensi").value,
     projectId: document.getElementById("dProyek").value,
   };
 }
@@ -1141,9 +1139,6 @@ function detailDraftFor(lead) {
     status: lead.inCRM ? lead.status : "__belum",
     nilaiDeal: Number(lead.nilaiDeal) || 0,
     catatan: lead.catatan || "",
-    followupTanggal: lead.followupTanggal || "",
-    followupTindakan: lead.followupTindakan || "",
-    preferensi: lead.preferensi || "Boleh dihubungi",
     projectId: lead.projectId || "",
   };
 }
@@ -1170,12 +1165,6 @@ function applyDetailDraft(lead, draft) {
     });
   }
   lead.projectId = draft.projectId || "";
-  lead.preferensi = draft.preferensi === "Jangan dihubungi"
-    ? "Jangan dihubungi" : "Boleh dihubungi";
-  lead.followupTanggal = draft.followupTanggal || "";
-  lead.followupTindakan = String(draft.followupTindakan || "").trim();
-  /* Menyimpan dari detail mengaktifkan kembali follow-up terjadwal. */
-  if (lead.followupTanggal) lead.followupSelesai = false;
   lead.nilaiDeal = Math.max(0, Number(draft.nilaiDeal) || 0);
   lead.catatan = String(draft.catatan || "");
   detailDraft = null;
@@ -1195,23 +1184,14 @@ function detailProfileRows(lead) {
     ["Rating Google Maps", rating ? String(lead.rating).replace(".", ",") + " / 5" : "—"],
     ["Jumlah ulasan", lead.ulasan ? ulasanNum(lead.ulasan).toLocaleString("id-ID") + " ulasan" : "—"],
     ["Website", website],
-    ["Kota / Wilayah", [lead.kota, lead.wilayah].filter(Boolean).join(", ") || "—"],
-    ["Proyek", projectName(lead.projectId)],
-    ["Tier", lead.tier ? "Tier " + lead.tier : "—"],
-    ["Jam operasional tercantum", lead.jamOperasional || "—"],
-    ["Google Maps", null], // khusus: tautan
   ];
   return rows.map(([label, value]) => {
     let body;
     if (label === "Telepon / WhatsApp") {
       body = esc(lead.telepon || "—") +
         (waBadge(lead) ? '<span class="detail-wa-badge">' + waBadge(lead) + "</span>" : "") +
-        (lead.preferensi === "Jangan dihubungi"
+        (isJanganDihubungi(lead)
           ? '<span class="detail-profile-note">Preferensi: jangan dihubungi</span>' : "");
-    } else if (label === "Google Maps") {
-      body = safeHttpUrl(lead.maps)
-        ? '<a href="' + esc(safeHttpUrl(lead.maps)) + '" target="_blank" rel="noopener">Buka Google Maps ↗</a>'
-        : "—";
     } else {
       body = esc(value);
     }
@@ -1219,8 +1199,68 @@ function detailProfileRows(lead) {
   }).join("");
 }
 
+function detailLabelChips(lead) {
+  const labels = String(lead.label || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (!labels.length) return "";
+  return '<div class="detail-label-chips">' +
+    labels.map((l) => '<span class="pill detail-label-chip">' + esc(l) + "</span>").join("") +
+    "</div>";
+}
+
+function viewDetailPicCard(lead) {
+  const sub = lead.picNama
+    ? "PIC: " + lead.picNama + (lead.picJabatan ? " · " + lead.picJabatan : "")
+    : "Kelola kontak dan label prospek";
+  return `<details class="card detail-pic-card" id="detailPicCard">
+    <summary class="detail-pic-summary">
+      <span class="detail-pic-summary-text">
+        <span class="detail-pic-title">Kontak PIC &amp; label</span>
+        <span class="detail-pic-sub">${esc(sub)}</span>
+      </span>
+    </summary>
+    <form id="detailPicForm" class="detail-pic-form">
+      <label for="dPicNama">Nama PIC</label>
+      <input id="dPicNama" value="${esc(lead.picNama || "")}" autocomplete="name">
+      <label for="dPicJabatan">Jabatan / peran</label>
+      <input id="dPicJabatan" value="${esc(lead.picJabatan || "")}"
+        placeholder="Pemilik / Purchasing">
+      <label for="dPicTelepon">Nomor kontak PIC</label>
+      <input id="dPicTelepon" value="${esc(lead.picTelepon || "")}" inputmode="tel"
+        autocomplete="tel">
+      <label for="dPicEmail">Email PIC</label>
+      <input id="dPicEmail" type="email" value="${esc(lead.picEmail || "")}"
+        autocomplete="email">
+      <label for="dLabel">Label prospek</label>
+      <input id="dLabel" value="${esc(lead.label || "")}"
+        placeholder="mis. prioritas, interior, jakarta">
+      <p class="hint">Pisahkan label dengan koma.</p>
+      ${detailLabelChips(lead)}
+      <button class="btn detail-full-btn" type="submit">Simpan kontak PIC</button>
+    </form>
+  </details>`;
+}
+
 function viewDetailTindak(lead) {
   const d = detailDraftFor(lead);
+  const schedules = followupsForLead(lead.id);
+  const scheduleRows = schedules.map((f) => {
+    const date = followupDateStr(f);
+    const today = todayStr();
+    const cls = f.selesai ? "done" : date < today ? "overdue" : date === today ? "today" : "";
+    const tag = f.selesai ? "Selesai" : date < today ? "Terlambat" : date === today ? "Hari ini" : "";
+    return `<li class="detail-followup-item ${cls}">
+      <div class="detail-followup-main">
+        <strong>${esc(f.tindakan || "Follow-up")}</strong>
+        <span class="detail-followup-when">${esc(fmtFollowupWhen(f))}${tag ? " · " + esc(tag) : ""}</span>
+      </div>
+      <div class="detail-followup-actions">
+        <button class="btn btn-sm" type="button" data-followup-done="${esc(f.id)}"
+          data-done="${f.selesai ? "0" : "1"}">${f.selesai ? "Batalkan selesai" : "Tandai selesai"}</button>
+        <button class="crm-remove-btn" type="button" data-followup-delete="${esc(f.id)}"
+          title="Hapus jadwal ${esc(f.tindakan || "follow-up")}">🗑 Hapus</button>
+      </div>
+    </li>`;
+  }).join("");
   return `<div class="card detail-tab-card">
     <h3 class="detail-card-title">Status &amp; catatan</h3>
     <form id="detailTindakForm">
@@ -1235,18 +1275,7 @@ function viewDetailTindak(lead) {
       </div>
       <label for="dCatatan">Catatan</label>
       <textarea id="dCatatan" rows="5" placeholder="Catat percakapan dan rencana tindak lanjut.">${esc(d.catatan)}</textarea>
-      <div class="detail-form-row detail-form-row-3">
-        <div><label for="dFollowupTanggal">Tanggal follow-up</label>
-          <input id="dFollowupTanggal" type="date" value="${esc(d.followupTanggal)}"></div>
-        <div><label for="dFollowupTindakan">Tindakan berikutnya</label>
-          <input id="dFollowupTindakan" value="${esc(d.followupTindakan)}" placeholder="mis. Kirim contoh website"></div>
-        <div><label for="dPreferensi">Preferensi kontak</label>
-          <select id="dPreferensi">
-            <option ${d.preferensi === "Boleh dihubungi" ? "selected" : ""}>Boleh dihubungi</option>
-            <option ${d.preferensi === "Jangan dihubungi" ? "selected" : ""}>Jangan dihubungi</option>
-          </select></div>
-      </div>
-      <div class="detail-form-row">
+      <div class="detail-form-row detail-proyek-row">
         <div><label for="dProyek">Proyek</label>
           <select id="dProyek">
             <option value="" ${!d.projectId ? "selected" : ""}>Tanpa proyek</option>
@@ -1257,6 +1286,40 @@ function viewDetailTindak(lead) {
       <div class="detail-save-row">
         <button class="btn btn-primary detail-save-btn" id="dSave" type="submit">Simpan perubahan</button>
       </div>
+    </form>
+  </div>
+  <div class="card detail-tab-card detail-stack-card">
+    <h3 class="detail-card-title">Jadwal follow-up</h3>
+    ${schedules.length
+      ? `<ul class="detail-followup-list">${scheduleRows}</ul>`
+      : '<p class="detail-followup-empty">Belum ada jadwal yang perlu dikerjakan.</p>'}
+    <form id="detailFollowupForm" class="detail-followup-form">
+      <h4 class="detail-sub-title">Tambah jadwal baru</h4>
+      <div class="detail-form-row detail-followup-row">
+        <div><label for="dFollowupTindakan">Tindakan berikutnya</label>
+          <input id="dFollowupTindakan" placeholder="Kirim katalog / telepon purchasing" required></div>
+        <div><label for="dFollowupJadwal">Tanggal &amp; jam (WIB)</label>
+          <input id="dFollowupJadwal" type="datetime-local" required></div>
+      </div>
+      <div class="detail-save-row">
+        <button class="btn btn-primary detail-save-btn" type="submit">Jadwalkan follow-up</button>
+      </div>
+      <p class="hint detail-followup-note">Pengingat tampil di dashboard dan menu Aktivitas. Tidak mengirim pesan otomatis.</p>
+    </form>
+  </div>
+  <div class="card detail-tab-card detail-stack-card">
+    <h3 class="detail-card-title">Preferensi kontak</h3>
+    <form id="detailPreferensiForm">
+      <label for="dPreferensi">Preferensi</label>
+      <select id="dPreferensi">
+        <option ${lead.preferensi === "Boleh dihubungi" ? "selected" : ""}>Boleh dihubungi</option>
+        <option ${lead.preferensi === "Jangan dihubungi" ? "selected" : ""}>Jangan dihubungi</option>
+      </select>
+      <label for="dPreferensiAlasan" style="margin-top:.9rem">Alasan (opsional)</label>
+      <input id="dPreferensiAlasan" value="${esc(lead.preferensiAlasan || "")}"
+        placeholder="Contoh: pemilik meminta tidak dikontak">
+      <p class="hint detail-preferensi-note">Penanda berlaku juga untuk prospek dengan nomor yang sama di proyek lain. Kontak akan dilewati dari broadcast dan tombol WhatsApp dinonaktifkan.</p>
+      <button class="btn detail-full-btn" type="submit">Simpan preferensi kontak</button>
     </form>
   </div>`;
 }
@@ -1273,7 +1336,7 @@ function detailWaState(lead) {
 }
 function viewDetailWhatsApp(lead) {
   const wa = detailWaState(lead);
-  const jangan = lead.preferensi === "Jangan dihubungi";
+  const jangan = isJanganDihubungi(lead);
   const broadcastCount = (lead.riwayat || [])
     .filter((r) => /broadcast/i.test(r.catatan || "")).length;
   return `<div class="card detail-tab-card">
@@ -1359,10 +1422,11 @@ function detailTimeline(lead) {
       jenis: "Lampiran",
     });
   }
-  if (lead.followupTanggal && !lead.followupSelesai) {
+  for (const f of followupsForLead(lead.id)) {
     items.push({
-      tanggal: lead.followupTanggal + "T00:00:00",
-      teks: "Follow-up terjadwal: " + (lead.followupTindakan || "Follow-up"),
+      tanggal: f.jadwal,
+      teks: (f.selesai ? "Follow-up selesai: " : "Follow-up terjadwal: ") +
+        (f.tindakan || "Follow-up") + " (" + fmtFollowupWhen(f) + ")",
       jenis: "Follow-up",
     });
   }
@@ -1446,10 +1510,17 @@ function viewDetail() {
     <span class="pill status detail-status-pill">${esc(detailStatusLabel(lead))}</span>
   </div>
   <div class="detail-layout">
-    <section class="card detail-profile-card">
-      <h3 class="detail-card-title">Profil bisnis</h3>
-      <dl class="detail-profile">${detailProfileRows(lead)}</dl>
-    </section>
+    <div class="detail-left">
+      <section class="card detail-profile-card">
+        <h3 class="detail-card-title">Profil bisnis</h3>
+        <dl class="detail-profile">${detailProfileRows(lead)}</dl>
+        ${safeHttpUrl(lead.maps)
+          ? `<a class="btn detail-full-btn detail-maps-btn" href="${esc(safeHttpUrl(lead.maps))}"
+              target="_blank" rel="noopener">Buka Google Maps ↗</a>`
+          : ""}
+      </section>
+      ${viewDetailPicCard(lead)}
+    </div>
     <section class="detail-main">
       <div class="detail-tabs" role="tablist" aria-label="Detail prospek">
         ${DETAIL_TABS.map(([value, label]) =>
@@ -1493,6 +1564,104 @@ function bindDetail() {
     applyDetailDraft(lead, detailDraftFor(lead));
     render();
     showNotice("Perubahan " + lead.nama + " disimpan.");
+  };
+
+  const picForm = document.getElementById("detailPicForm");
+  if (picForm) picForm.onsubmit = (e) => {
+    e.preventDefault();
+    const email = document.getElementById("dPicEmail").value.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showNotice("Email PIC tidak valid.", true);
+      document.getElementById("dPicEmail").focus();
+      return;
+    }
+    lead.picNama = document.getElementById("dPicNama").value.trim();
+    lead.picJabatan = document.getElementById("dPicJabatan").value.trim();
+    lead.picTelepon = document.getElementById("dPicTelepon").value.trim();
+    lead.picEmail = email;
+    const seenLabel = new Set();
+    lead.label = document.getElementById("dLabel").value.split(",")
+      .map((x) => x.trim()).filter((x) => x && !seenLabel.has(x.toLowerCase()) &&
+        seenLabel.add(x.toLowerCase())).join(", ");
+    saveState();
+    syncLead(lead);
+    captureDetailDraft();
+    render();
+    const card = document.getElementById("detailPicCard");
+    if (card) card.open = true;
+    showNotice("Kontak PIC & label " + lead.nama + " disimpan.");
+  };
+
+  const followupForm = document.getElementById("detailFollowupForm");
+  if (followupForm) followupForm.onsubmit = (e) => {
+    e.preventDefault();
+    captureDetailDraft();
+    const tindakan = document.getElementById("dFollowupTindakan").value.trim();
+    const jadwalLocal = document.getElementById("dFollowupJadwal").value;
+    if (!tindakan || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(jadwalLocal)) {
+      showNotice("Isi tindakan berikutnya dan tanggal & jam follow-up.", true);
+      return;
+    }
+    const followup = addFollowupRecord(lead.id, {
+      tindakan, jadwal: jadwalLocal.slice(0, 16) + ":00+07:00",
+    });
+    syncFollowup(followup);
+    syncLead(lead);
+    render();
+    showNotice("Follow-up " + lead.nama + " dijadwalkan " + fmtFollowupWhen(followup) + ".");
+  };
+  document.querySelectorAll("[data-followup-done]").forEach((b) => {
+    b.onclick = () => {
+      captureDetailDraft();
+      const followup = setFollowupDone(b.dataset.followupDone, b.dataset.done === "1");
+      if (!followup) return;
+      syncFollowup(followup);
+      syncLead(lead);
+      render();
+      showNotice(followup.selesai
+        ? "Follow-up " + lead.nama + " ditandai selesai."
+        : "Follow-up " + lead.nama + " dibuka kembali.");
+    };
+  });
+  document.querySelectorAll("[data-followup-delete]").forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.confirm !== "1") {
+        b.dataset.confirm = "1";
+        b.textContent = "Yakin hapus?";
+        setTimeout(() => { if (b.isConnected) { b.dataset.confirm = ""; b.textContent = "🗑 Hapus"; } }, 4000);
+        return;
+      }
+      captureDetailDraft();
+      const removed = deleteFollowupRecord(b.dataset.followupDelete);
+      if (!removed) return;
+      deleteRemoteFollowup(removed.id);
+      syncLead(lead);
+      render();
+      showNotice("Jadwal follow-up " + lead.nama + " dihapus.");
+    };
+  });
+
+  const preferensiForm = document.getElementById("detailPreferensiForm");
+  if (preferensiForm) preferensiForm.onsubmit = (e) => {
+    e.preventDefault();
+    captureDetailDraft();
+    const preferensi = document.getElementById("dPreferensi").value === "Jangan dihubungi"
+      ? "Jangan dihubungi" : "Boleh dihubungi";
+    const alasan = document.getElementById("dPreferensiAlasan").value.trim();
+    if (lead.preferensi !== preferensi) {
+      lead.riwayat = lead.riwayat || [];
+      lead.riwayat.push({
+        tanggal: new Date().toISOString(),
+        catatan: "Preferensi kontak diubah menjadi " + preferensi +
+          (alasan ? " — " + alasan : "") + ".",
+      });
+    }
+    lead.preferensi = preferensi;
+    lead.preferensiAlasan = alasan;
+    saveState();
+    syncLead(lead);
+    render();
+    showNotice("Preferensi kontak " + lead.nama + " disimpan: " + preferensi + ".");
   };
 
   const tplSel = document.getElementById("dTemplate");
@@ -1720,6 +1889,7 @@ let syncStatusError = false;
 let projectsTableMissing = false;   // database belum dimigrasi (migration-projects.sql)
 let leadsColumnsMissing = false;    // kolom project_client_id/rating/ulasan belum ada
 let purchasesTableMissing = false;  // tabel purchases/attachments belum dimigrasi
+let followupsTableMissing = false;  // tabel followups/kolom PIC belum dimigrasi
 let migrationNoticeShown = false;
 let sessionGeneration = 0;
 
@@ -1732,9 +1902,17 @@ function migrationNotice() {
 }
 function isMissingSchemaError(error) {
   const msg = String((error && (error.message || error.code)) || error || "");
-  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|purchases|attachments|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
+  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|purchases|attachments|followups|pic_name|pic_role|pic_phone|pic_email|labels|preferensi_alasan|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
 }
 let purchasesMigrationNoticeShown = false;
+let followupsMigrationNoticeShown = false;
+function followupsMigrationNotice() {
+  if (followupsMigrationNoticeShown) return;
+  followupsMigrationNoticeShown = true;
+  showNotice("Tabel jadwal follow-up/kolom PIC belum termigrasi di database Supabase, jadi " +
+    "jadwal follow-up dan kontak PIC hanya tersimpan lokal di browser ini. " +
+    "Terapkan supabase/migration-pic-label-followups.sql agar ikut tersinkron.", true);
+}
 function purchasesMigrationNotice() {
   if (purchasesMigrationNoticeShown) return;
   purchasesMigrationNoticeShown = true;
@@ -1780,6 +1958,12 @@ function leadToDb(lead, ownerId) {
     wa_checked_at: lead.waCheckedAt ? lead.waCheckedAt : null,
     riwayat: Array.isArray(lead.riwayat) ? lead.riwayat : [],
     project_client_id: lead.projectId || "",
+    pic_name: lead.picNama || "",
+    pic_role: lead.picJabatan || "",
+    pic_phone: lead.picTelepon || "",
+    pic_email: lead.picEmail || "",
+    labels: lead.label || "",
+    preferensi_alasan: lead.preferensiAlasan || "",
     rating: String(lead.rating == null ? "" : lead.rating),
     ulasan: String(lead.ulasan == null ? "" : lead.ulasan),
     updated_at: new Date().toISOString(),
@@ -1821,6 +2005,12 @@ function dbToLead(row) {
     waCheckedAt: row.wa_checked_at || "",
     riwayat: Array.isArray(row.riwayat) ? row.riwayat : [],
     projectId: row.project_client_id || "",
+    picNama: row.pic_name || "",
+    picJabatan: row.pic_role || "",
+    picTelepon: row.pic_phone || "",
+    picEmail: row.pic_email || "",
+    label: row.labels || "",
+    preferensiAlasan: row.preferensi_alasan || "",
     rating: row.rating == null ? "" : String(row.rating),
     ulasan: row.ulasan == null ? "" : String(row.ulasan),
   };
@@ -1909,6 +2099,36 @@ function dbToAttachment(row) {
     tipe: row.tipe || "",
     storagePath: row.storage_path || "",
     localOnly: !row.storage_path,
+    dibuatPada: row.created_at || "",
+  };
+}
+
+function followupToDb(followup, ownerId) {
+  return {
+    owner_id: ownerId,
+    client_id: String(followup.id),
+    lead_client_id: String(followup.leadId),
+    tindakan: followup.tindakan || "",
+    jadwal: followup.jadwal,
+    selesai: !!followup.selesai,
+    updated_at: new Date().toISOString(),
+  };
+}
+function dbToFollowup(row) {
+  /* jadwal timestamptz -> jam dinding WIB agar tampilan konsisten. */
+  const d = new Date(row.jadwal);
+  const wib = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+  const pad = (x) => String(x).padStart(2, "0");
+  const jadwal = isNaN(d.getTime()) ? String(row.jadwal || "")
+    : wib.getUTCFullYear() + "-" + pad(wib.getUTCMonth() + 1) + "-" +
+      pad(wib.getUTCDate()) + "T" + pad(wib.getUTCHours()) + ":" +
+      pad(wib.getUTCMinutes()) + ":00+07:00";
+  return {
+    id: row.client_id,
+    leadId: row.lead_client_id || "",
+    tindakan: row.tindakan || "",
+    jadwal,
+    selesai: !!row.selesai,
     dibuatPada: row.created_at || "",
   };
 }
@@ -2011,10 +2231,11 @@ function enqueueSync(op) {
   const ownerId = sbUser.id;
   op.id = op.id || ("op" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   const ops = readOutbox(ownerId);
-  if (["deleteProject", "deleteLead", "deletePurchase", "deleteAttachment"].includes(op.type)) {
+  if (["deleteProject", "deleteLead", "deletePurchase", "deleteAttachment", "deleteFollowup"].includes(op.type)) {
     /* Upsert yang belum terkirim untuk entitas ini tidak relevan lagi. */
     const upsertType = { deleteProject: "projects", deleteLead: "leads",
-      deletePurchase: "purchases", deleteAttachment: "attachments" }[op.type];
+      deletePurchase: "purchases", deleteAttachment: "attachments",
+      deleteFollowup: "followups" }[op.type];
     const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
     for (const o of ops) {
       if (o.type === upsertType) o.items = o.items.filter((x) => !deletedIds.has(String(x.id)));
@@ -2045,7 +2266,7 @@ async function sendSyncOp(op, ownerId) {
       }
     };
     let rows = op.items.map((l) => leadToDb(l, ownerId));
-    const strip = (rs) => rs.map(({ project_client_id, rating, ulasan, max_status_rank, wa_status, wa_checked_at, ...rest }) => rest);
+    const strip = (rs) => rs.map(({ project_client_id, rating, ulasan, max_status_rank, wa_status, wa_checked_at, pic_name, pic_role, pic_phone, pic_email, labels, preferensi_alasan, ...rest }) => rest);
     if (leadsColumnsMissing) rows = strip(rows);
     try {
       await upsertRows(rows);
@@ -2053,7 +2274,7 @@ async function sendSyncOp(op, ownerId) {
       if (!leadsColumnsMissing && isMissingSchemaError(e)) {
         leadsColumnsMissing = true;
         await upsertRows(strip(rows));
-        migrationNotice();
+        followupsMigrationNotice();
       } else throw e;
     }
     return;
@@ -2082,6 +2303,25 @@ async function sendSyncOp(op, ownerId) {
     const { error } = await sbClient.from(op.type)
       .upsert(rows, { onConflict: "owner_id,client_id" });
     if (error) throw error;
+    return;
+  }
+  if (op.type === "followups") {
+    if (followupsTableMissing) { followupsMigrationNotice(); return; }
+    const rows = op.items.map((x) => followupToDb(x, ownerId));
+    if (!rows.length) return;
+    const { error } = await sbClient.from("followups")
+      .upsert(rows, { onConflict: "owner_id,client_id" });
+    if (error) throw error;
+    return;
+  }
+  if (op.type === "deleteFollowup") {
+    if (followupsTableMissing) { followupsMigrationNotice(); return; }
+    const ids = (op.clientIds || [op.clientId]).map(String);
+    for (let i = 0; i < ids.length; i += 500) {
+      const { error } = await sbClient.from("followups").delete()
+        .eq("owner_id", ownerId).in("client_id", ids.slice(i, i + 500));
+      if (error) throw error;
+    }
     return;
   }
   if (op.type === "deletePurchase" || op.type === "deleteAttachment") {
@@ -2128,6 +2368,12 @@ function processOutbox(ownerId) {
         if ((op.type === "projects" || op.type === "deleteProject") && isMissingSchemaError(e)) {
           projectsTableMissing = true;
           migrationNotice();
+          writeOutbox(ownerId, readOutbox(ownerId).filter((o) => o.id !== op.id));
+          continue;
+        }
+        if (["followups", "deleteFollowup"].includes(op.type) && isMissingSchemaError(e)) {
+          followupsTableMissing = true;
+          followupsMigrationNotice();
           writeOutbox(ownerId, readOutbox(ownerId).filter((o) => o.id !== op.id));
           continue;
         }
@@ -2197,6 +2443,17 @@ function deleteRemotePurchase(clientId) {
   if (purchasesTableMissing) { purchasesMigrationNotice(); return Promise.resolve(false); }
   return enqueueSync({ type: "deletePurchase", clientId: String(clientId) });
 }
+function syncFollowups(followups) {
+  if (!followups || !followups.length) return Promise.resolve(true);
+  if (followupsTableMissing) { followupsMigrationNotice(); return Promise.resolve(false); }
+  return enqueueSync({ type: "followups", items: JSON.parse(JSON.stringify(followups)) });
+}
+function syncFollowup(followup) { return syncFollowups(followup ? [followup] : []); }
+function deleteRemoteFollowup(clientId) {
+  if (!sbClient || !sbUser) return Promise.resolve(true);
+  if (followupsTableMissing) { followupsMigrationNotice(); return Promise.resolve(false); }
+  return enqueueSync({ type: "deleteFollowup", clientId: String(clientId) });
+}
 function deleteRemoteAttachment(clientId) {
   if (!sbClient || !sbUser) return Promise.resolve(true);
   if (purchasesTableMissing) { purchasesMigrationNotice(); return Promise.resolve(false); }
@@ -2208,9 +2465,14 @@ function cleanupLeadChildren(leadIds) {
   const idSet = new Set(leadIds.map(String));
   const purchases = state.purchases.filter((p) => idSet.has(p.leadId));
   const attachments = state.attachments.filter((a) => idSet.has(a.leadId));
-  if (!purchases.length && !attachments.length) return;
+  const followups = state.followups.filter((f) => idSet.has(f.leadId));
+  if (!purchases.length && !attachments.length && !followups.length) return;
   state.purchases = state.purchases.filter((p) => !idSet.has(p.leadId));
   state.attachments = state.attachments.filter((a) => !idSet.has(a.leadId));
+  state.followups = state.followups.filter((f) => !idSet.has(f.leadId));
+  if (followups.length && sbClient && sbUser && !followupsTableMissing) {
+    enqueueSync({ type: "deleteFollowup", clientIds: followups.map((f) => f.id) });
+  }
   const paths = attachments.map((a) => a.storagePath).filter(Boolean);
   if (paths.length && sbClient && sbUser) {
     try {
@@ -2371,13 +2633,14 @@ function applyOutboxToState(ownerId) {
       const byId = new Map(state.templates.map((t) => [String(t.id), t]));
       for (const item of op.items) byId.set(String(item.id), item);
       state.templates = [...byId.values()];
-    } else if (op.type === "purchases" || op.type === "attachments") {
+    } else if (op.type === "purchases" || op.type === "attachments" || op.type === "followups") {
       const key = op.type;
       const byId = new Map((state[key] || []).map((x) => [String(x.id), x]));
       for (const item of op.items) byId.set(String(item.id), item);
       state[key] = [...byId.values()];
-    } else if (op.type === "deletePurchase" || op.type === "deleteAttachment") {
-      const key = op.type === "deletePurchase" ? "purchases" : "attachments";
+    } else if (op.type === "deletePurchase" || op.type === "deleteAttachment" || op.type === "deleteFollowup") {
+      const key = op.type === "deletePurchase" ? "purchases"
+        : op.type === "deleteAttachment" ? "attachments" : "followups";
       const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
       state[key] = (state[key] || []).filter((x) => !deletedIds.has(String(x.id)));
     } else if (op.type === "deleteLead") {
@@ -2438,12 +2701,23 @@ async function loadRemoteData(generation, localData) {
       } else throw e;
     }
     if (!stillCurrent()) return false;
+    let followupRows = null;
+    try {
+      followupRows = await fetchAllRows("followups");
+    } catch (e) {
+      if (isMissingSchemaError(e)) {
+        followupsTableMissing = true;
+        followupsMigrationNotice();
+      } else throw e;
+    }
+    if (!stillCurrent()) return false;
 
     const migrate = !isMigrated(ownerId) && localData && !localData.ownerId;
     const remoteLeads = leadRows.map(dbToLead);
     const remoteProjects = projectRows ? projectRows.map(dbToProject) : null;
     const remoteTemplates = tplRows.map(dbToTemplate);
     const remotePurchases = purchaseRows ? purchaseRows.map(dbToPurchase) : null;
+    const remoteFollowups = followupRows ? followupRows.map(dbToFollowup) : null;
     const remoteAttachments = attachmentRows ? attachmentRows.map(dbToAttachment) : null;
     /* Lampiran metadata-saja (mode lokal, file belum terunggah) tidak ada
        di database; pertahankan catatannya di cache akun agar tidak hilang
@@ -2453,7 +2727,8 @@ async function loadRemoteData(generation, localData) {
       ...(state.attachments || []),
     ].filter((a) => a && a.localOnly && !a.storagePath);
 
-    let uploadLeads = [], uploadProjects = [], uploadTemplates = [], uploadPurchases = [];
+    let uploadLeads = [], uploadProjects = [], uploadTemplates = [], uploadPurchases = [],
+      uploadFollowups = [];
     if (migrate) {
       const remoteLeadIds = new Set(remoteLeads.map((l) => l.id));
       const remotePhones = new Set(remoteLeads.map((l) => normalizePhone(l.telepon)).filter(Boolean));
@@ -2471,6 +2746,24 @@ async function loadRemoteData(generation, localData) {
         uploadPurchases = (localData.purchases || []).filter((x) =>
           !remotePurchaseIds.has(x.id) && knownLeadIds.has(String(x.leadId || "")));
       }
+      if (remoteFollowups) {
+        const remoteFollowupIds = new Set(remoteFollowups.map((x) => x.id));
+        const knownLeadIds = new Set([...remoteLeads, ...uploadLeads].map((l) => l.id));
+        uploadFollowups = (localData.followups || []).filter((x) =>
+          !remoteFollowupIds.has(x.id) && knownLeadIds.has(String(x.leadId || "")));
+        /* Jadwal lama satu-per-lead dari data lokal ikut jadi baris. */
+        for (const lead of uploadLeads) {
+          if (lead.followupTanggal &&
+              !uploadFollowups.some((x) => x.id === "legacy-" + lead.id)) {
+            uploadFollowups.push({
+              id: "legacy-" + lead.id, leadId: lead.id,
+              tindakan: lead.followupTindakan || "Follow-up",
+              jadwal: lead.followupTanggal + "T09:00:00+07:00",
+              selesai: !!lead.followupSelesai, dibuatPada: "",
+            });
+          }
+        }
+      }
     }
 
     /* Database menggantikan cache sepenuhnya; hanya unggahan migrasi
@@ -2480,6 +2773,11 @@ async function loadRemoteData(generation, localData) {
     state.templates = remoteTemplates.length
       ? [...remoteTemplates, ...uploadTemplates]
       : (state.templates.length ? state.templates : normalizeState({}).templates);
+    if (remoteFollowups) {
+      state.followups = [...remoteFollowups, ...uploadFollowups];
+    } else if (migrate && localData.followups) {
+      state.followups = [...localData.followups];
+    }
     if (remotePurchases) {
       state.purchases = [...remotePurchases, ...uploadPurchases];
     } else if (migrate && localData.purchases) {
@@ -2512,6 +2810,7 @@ async function loadRemoteData(generation, localData) {
         syncLeads(uploadLeads),
         syncTemplates(uploadTemplates),
         remotePurchases ? syncPurchases(uploadPurchases) : Promise.resolve(true),
+        remoteFollowups ? syncFollowups(uploadFollowups) : Promise.resolve(true),
       ]);
       if (!stillCurrent()) return false;
       if (results.every(Boolean)) {
@@ -2521,7 +2820,8 @@ async function loadRemoteData(generation, localData) {
         const emptyLocal = defaultState();
         saveState(emptyLocal);
         if (localSnapshot && !localSnapshot.ownerId) localSnapshot = emptyLocal;
-        const total = uploadLeads.length + uploadProjects.length + uploadPurchases.length;
+        const total = uploadLeads.length + uploadProjects.length +
+          uploadPurchases.length + uploadFollowups.length;
         if (total) {
           showNotice(total + " data lokal diunggah ke database akun Anda. " +
             "Mulai sekarang semua data tersimpan di database.");
@@ -3063,7 +3363,7 @@ function init() {
     }
     const btn = e.target.closest("[data-action]");
     if (!btn) return;
-    const lead = leadById(btn.dataset.id);
+    const lead = leadById(btn.dataset.leadId || btn.dataset.id);
     if (!lead) return;
     if (btn.dataset.action === "detail") openDetail(lead.id);
     else if (btn.dataset.action === "to-crm") {
@@ -3093,8 +3393,15 @@ function init() {
       saveState(); deleteRemoteLead(lead.id); render();
       showNotice(lead.nama + " dihapus.");
     } else if (btn.dataset.action === "done-followup") {
-      lead.followupSelesai = true;
-      saveState(); syncLead(lead); render();
+      const followup = setFollowupDone(btn.dataset.id, true);
+      if (followup) {
+        syncFollowup(followup);
+        syncLead(lead);
+      } else {
+        lead.followupSelesai = true;
+        saveState(); syncLead(lead);
+      }
+      render();
       showNotice("Follow-up " + lead.nama + " ditandai selesai.");
     }
   });
@@ -3131,6 +3438,10 @@ if (typeof module !== "undefined" && module.exports) {
     parseCSV, toCSV, csvEscape, normalizePhone, waNumber, fillTemplate,
     leadToDb, dbToLead, templateToDb, dbToTemplate, projectToDb, dbToProject,
     purchaseToDb, dbToPurchase, attachmentToDb, dbToAttachment,
+    followupToDb, dbToFollowup, followupsForLead, nearestFollowup,
+    addFollowupRecord, setFollowupDone, deleteFollowupRecord,
+    pendingFollowups, followupDue, dueFollowups, isJanganDihubungi,
+    syncFollowups, syncFollowup, deleteRemoteFollowup, viewAktivitas,
     purchasesForLead, totalPembelian, addPurchaseRecord, deletePurchaseRecord,
     attachmentsForLead, addAttachmentRecord, deleteAttachmentRecord,
     validateAttachmentFile, viewDetail, detailTimeline, applyDetailDraft,
@@ -3166,8 +3477,9 @@ if (typeof module !== "undefined" && module.exports) {
     setSupabaseForTest: (client, user) => {
       sbClient = client; sbUser = user;
       projectsTableMissing = false; leadsColumnsMissing = false;
-      purchasesTableMissing = false;
+      purchasesTableMissing = false; followupsTableMissing = false;
       migrationNoticeShown = false; purchasesMigrationNoticeShown = false;
+      followupsMigrationNoticeShown = false;
     },
   };
 }

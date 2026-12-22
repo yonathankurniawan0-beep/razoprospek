@@ -175,9 +175,14 @@ terhubung; fitur lain tidak terpengaruh.
   hasil filter.
 - **Detail prospek** — halaman penuh (klik **Detail** di CRM/Prospek):
   profil bisnis di kiri (alamat, kategori, telepon/WA + status WA, rating,
-  jumlah ulasan, website, proyek, tautan Google Maps), tab di kanan:
-  **Tindak lanjut** (status prospek, nilai deal, catatan, follow-up,
-  preferensi kontak, proyek), **WhatsApp** (template + isi pesan bisa
+  jumlah ulasan, website, tombol Buka Google Maps) dan kartu lipat
+  **Kontak PIC & label** (nama PIC, jabatan/peran, nomor kontak, email,
+  label), tab di kanan:
+  **Tindak lanjut** (kartu Status & catatan; kartu Jadwal follow-up —
+  banyak jadwal per prospek dengan tanggal & jam WIB, bisa ditandai
+  selesai/dihapus, tampil sebagai pengingat di Dashboard/Aktivitas;
+  kartu Preferensi kontak — penanda Jangan dihubungi berlaku juga untuk
+  nomor yang sama di proyek lain), **WhatsApp** (template + isi pesan bisa
   disunting, kirim via `wa.me`, tandai dihubungi), **Pembelian** (catatan
   transaksi per prospek + total), **Riwayat** (perubahan status, pesan,
   broadcast, pembelian, lampiran), dan **Lampiran** (upload gambar/PDF

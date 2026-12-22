@@ -1197,3 +1197,44 @@ body.sidebar-collapsed .sidebar{display:none}
 @media (prefers-reduced-motion:reduce){
   .crm-project-tanpa{transition:none}
 }
+
+/* Detail prospek ala referensi lengkap (2026-12-22): kolom kiri
+   Profil bisnis + Kontak PIC & label, Tindak lanjut tiga kartu. */
+.detail-left{display:grid;gap:1.2rem;align-content:start;min-width:0}
+.detail-full-btn{width:100%;justify-content:center;margin-top:1.1rem;padding:.75rem 1rem;border-radius:11px}
+.detail-maps-btn{text-decoration:none}
+.detail-pic-card{padding:0;overflow:hidden}
+.detail-pic-summary{cursor:pointer;list-style:none;padding:1.15rem 1.5rem;display:flex;align-items:center;gap:.7rem}
+.detail-pic-summary::-webkit-details-marker{display:none}
+.detail-pic-summary::before{content:"▸";color:var(--teal-dark);font-weight:800;transition:transform .15s ease}
+.detail-pic-card[open] .detail-pic-summary::before{transform:rotate(90deg)}
+.detail-pic-summary-text{display:grid;gap:.15rem;min-width:0}
+.detail-pic-title{font-weight:750;font-size:1.02rem}
+.detail-pic-sub{color:var(--muted);font-size:.88rem;overflow-wrap:anywhere}
+.detail-pic-form{padding:0 1.5rem 1.4rem;border-top:1px solid #f1f5f9}
+.detail-pic-form label{margin-top:.9rem}
+.detail-pic-form .hint{margin:.45rem 0 0}
+.detail-label-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}
+.detail-label-chip{background:var(--teal-bg);color:var(--teal-dark);border-color:var(--teal-soft,#99f6e4)}
+.detail-stack-card{margin-top:1.2rem}
+.detail-proyek-row{margin-top:1rem;margin-bottom:0}
+.detail-sub-title{margin:0 0 .9rem;font-size:1rem}
+.detail-followup-empty{border:1.5px dashed var(--line);border-radius:12px;padding:1rem 1.1rem;color:var(--muted);margin:0 0 1.2rem;background:#fbfdff}
+.detail-followup-list{list-style:none;margin:0 0 1.2rem;padding:0;display:grid;gap:.6rem}
+.detail-followup-item{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:.8rem 1rem;background:#fbfdff}
+.detail-followup-item.overdue{border-color:#fecaca;background:#fff7f7}
+.detail-followup-item.today{border-color:#fde68a;background:#fffbeb}
+.detail-followup-item.done{opacity:.65}
+.detail-followup-item.done strong{text-decoration:line-through}
+.detail-followup-main{display:grid;gap:.15rem;min-width:0}
+.detail-followup-when{color:var(--muted);font-size:.87rem}
+.detail-followup-item.overdue .detail-followup-when{color:var(--red);font-weight:650}
+.detail-followup-actions{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.detail-followup-form{border-top:1px solid var(--line);padding-top:1.1rem}
+.detail-followup-row{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.detail-followup-note{margin:.9rem 0 0}
+.detail-preferensi-note{margin:1rem 0 0;line-height:1.55}
+@media (max-width:640px){
+  .detail-followup-row{grid-template-columns:1fr}
+  .detail-followup-item{align-items:flex-start}
+}

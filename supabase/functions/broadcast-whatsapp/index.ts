@@ -180,6 +180,24 @@ export async function handleBroadcast(req: Request, deps: Deps): Promise<Respons
   }
   const rowById = new Map(rows.map((r) => [String(r.client_id || ""), r]));
 
+  // 4b) Penanda "Jangan dihubungi" berlaku juga untuk nomor yang sama
+  //     di proyek lain: ambil semua nomor ternormalisasi milik pemanggil
+  //     yang berpenanda itu, penerima bernomor sama ikut dilewati.
+  const janganNumbers = new Set<string>();
+  try {
+    const url = supabaseUrl + "/rest/v1/leads?select=telepon_normalized" +
+      "&owner_id=eq." + encodeURIComponent(userId) +
+      "&preferensi=eq." + encodeURIComponent("Jangan dihubungi");
+    const res = await fetchFn(url, { headers: restHeaders });
+    if (res.ok) {
+      const janganRows = await res.json();
+      for (const r of janganRows) {
+        const n = String(r.telepon_normalized || "").replace(/\D/g, "");
+        if (n) janganNumbers.add(n.startsWith("62") ? "0" + n.slice(2) : n);
+      }
+    }
+  } catch (_e) { /* pengecekan per-baris di bawah tetap berjalan */ }
+
   // 5) Kirim satu-satu dengan jeda; catat hasil per penerima.
   const results: Result[] = [];
   let sentSoFar = 0;
@@ -195,7 +213,11 @@ export async function handleBroadcast(req: Request, deps: Deps): Promise<Respons
         reason: "Prospek belum masuk CRM." });
       continue;
     }
-    if (String(row.preferensi || "") === "Jangan dihubungi") {
+    const normalized = String(row.telepon_normalized || "").replace(/\D/g, "");
+    const normalizedLocal = normalized.startsWith("62")
+      ? "0" + normalized.slice(2) : normalized;
+    if (String(row.preferensi || "") === "Jangan dihubungi" ||
+        (normalizedLocal && janganNumbers.has(normalizedLocal))) {
       results.push({ client_id: item.clientId, ok: false, status: "skipped",
         reason: "Preferensi kontak: Jangan dihubungi." });
       continue;

@@ -34,6 +34,12 @@ create table public.leads (
   wa_checked_at timestamptz,
   riwayat jsonb not null default '[]'::jsonb,
   project_client_id text not null default '',
+  pic_name text not null default '',
+  pic_role text not null default '',
+  pic_phone text not null default '',
+  pic_email text not null default '',
+  labels text not null default '',
+  preferensi_alasan text not null default '',
   rating text not null default '',
   ulasan text not null default '',
   created_at timestamptz not null default now(),
@@ -186,3 +192,38 @@ create policy "lampiran_delete_own" on storage.objects
     bucket_id = 'lampiran'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- RazoProspek: jadwal follow-up banyak per prospek (kartu Jadwal
+-- follow-up di halaman Detail Prospek). Kontak PIC & label ada di
+-- kolom leads di atas. Database lama: terapkan
+-- supabase/migration-pic-label-followups.sql sekali.
+
+create table if not exists public.followups (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  client_id text not null,
+  lead_client_id text not null,
+  tindakan text not null default '',
+  jadwal timestamptz not null,
+  selesai boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(owner_id, client_id)
+);
+create index if not exists followups_owner_lead_idx
+  on public.followups(owner_id, lead_client_id);
+create index if not exists followups_owner_jadwal_idx
+  on public.followups(owner_id, selesai, jadwal);
+alter table public.followups enable row level security;
+drop policy if exists "followups_select_own" on public.followups;
+drop policy if exists "followups_insert_own" on public.followups;
+drop policy if exists "followups_update_own" on public.followups;
+drop policy if exists "followups_delete_own" on public.followups;
+create policy "followups_select_own" on public.followups
+  for select using (auth.uid() = owner_id);
+create policy "followups_insert_own" on public.followups
+  for insert with check (auth.uid() = owner_id);
+create policy "followups_update_own" on public.followups
+  for update using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+create policy "followups_delete_own" on public.followups
+  for delete using (auth.uid() = owner_id);
