@@ -796,12 +796,12 @@ body.sidebar-collapsed .sidebar{display:none}
 .phone-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;font-weight:600;white-space:nowrap}
 .wa-mini{font-size:.82rem;font-weight:650;text-decoration:none}
 .wa-mini:hover{text-decoration:underline}
-.wa-badge-row{margin-top:.4rem}
-.pill.wa-badge{display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .75rem;font-size:.86rem;font-weight:800;white-space:nowrap;border-width:1.5px}
-.pill.wa-badge svg{width:15px;height:15px;flex:none}
-.pill.wa-aktif{background:#16a34a;color:#fff;border-color:#15803d;white-space:nowrap}
-.pill.wa-tidak{background:#fef2f2;color:#b91c1c;border-color:#fecaca;white-space:nowrap}
-.pill.wa-belum{background:#fff;color:#64748b;border-color:#cbd5e1;border-style:dashed;white-space:nowrap}
+.wa-badge-row{margin-top:.25rem}
+.wa-status{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;white-space:nowrap}
+.wa-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.wa-aktif{color:#15803d}
+.wa-tidak{color:#b91c1c}
+.wa-belum{color:#94a3b8}
 #cekWaBtn svg{width:18px;height:18px;flex:none}
 #cekWaBtn:disabled{opacity:.65;cursor:wait}
 .web-badge{display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .75rem;font-size:.82rem;white-space:nowrap}

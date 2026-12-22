@@ -525,24 +525,19 @@ function waLink(lead) {
   return '<a class="btn btn-sm" href="https://wa.me/' + waNumber(lead.telepon) + '" target="_blank" rel="noopener">WhatsApp</a>';
 }
 /* Keterangan status WhatsApp hasil pengecekan gateway (tombol Cek
-   WhatsApp): pill besar berikon tepat di bawah nomor agar hasil cek
-   langsung terbaca. Hanya untuk nomor HP valid; belum dicek netral. */
+   WhatsApp): teks kecil sederhana, dot berwarna + label, di bawah
+   nomor. Hanya untuk nomor HP valid; belum dicek netral. */
 function waBadge(lead) {
   if (!isValidMobilePhone(lead.telepon)) return "";
   const when = lead.waCheckedAt ? "Dicek " + fmtDate(String(lead.waCheckedAt).slice(0, 10)) : "";
-  const icon = (paths) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    paths + "</svg>";
   if (lead.waStatus === "aktif") {
-    return '<span class="pill wa-badge wa-aktif" title="' + esc(when) + '">' +
-      icon('<path d="m4.5 12.5 5 5 10-11"/>') + "WA aktif</span>";
+    return '<span class="wa-status wa-aktif" title="' + esc(when) + '"><span class="wa-dot"></span>WA aktif</span>';
   }
   if (lead.waStatus === "tidak_aktif") {
-    return '<span class="pill wa-badge wa-tidak" title="' + esc(when) + '">' +
-      icon('<path d="M6 6l12 12M18 6L6 18"/>') + "WA tidak aktif</span>";
+    return '<span class="wa-status wa-tidak" title="' + esc(when) + '"><span class="wa-dot"></span>WA tidak aktif</span>';
   }
-  return '<span class="pill wa-badge wa-belum" title="Belum pernah dicek dengan tombol Cek WhatsApp">' +
-    icon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') + "Belum dicek</span>";
+  return '<span class="wa-status wa-belum" title="Belum pernah dicek dengan tombol Cek WhatsApp">' +
+    '<span class="wa-dot"></span>Belum dicek</span>';
 }
 function statusPill(lead) {
   if (!lead.inCRM) return '<span class="hint">Belum masuk CRM</span>';
