@@ -1160,29 +1160,102 @@ async function sendBroadcast() {
 }
 
 /* ---------- Aktivitas ---------- */
+let aktivitasFilter = "semua";
+function isRepeatOrderFollowup(f) {
+  return /^penawaran ulang\b/i.test(String((f && f.tindakan) || "").trim());
+}
+function fmtAktivitasWhen(f) {
+  const date = followupDateStr(f);
+  if (!date) return "—";
+  const d = new Date(date + "T00:00:00");
+  const weekday = isNaN(d) ? "" :
+    d.toLocaleDateString("id-ID", { weekday: "long" }) + ", ";
+  const time = String(f.jadwal || "").slice(11, 16);
+  return weekday + fmtDate(date) +
+    (time && !f.legacy ? " · " + time + " WIB" : "");
+}
 function viewAktivitas() {
   const scheduled = pendingFollowups();
-  if (!scheduled.length) {
-    return emptyState("Tidak ada follow-up terjadwal",
-      "Jadwalkan follow-up dari detail prospek agar muncul di sini sebagai pengingat.");
-  }
   const today = todayStr();
-  return scheduled.map(({ followup: f, lead: l }) => {
+  const isToday = (x) => followupDateStr(x.followup) === today;
+  const isOverdue = (x) => followupDateStr(x.followup) < today;
+  const isUpcoming = (x) => followupDateStr(x.followup) > today;
+  const isRepeat = (x) => isRepeatOrderFollowup(x.followup);
+  const chips = [
+    ["semua", "Semua", scheduled.length, ""],
+    ["hari-ini", "Hari ini", scheduled.filter(isToday).length, " amber"],
+    ["terlambat", "Terlambat", scheduled.filter(isOverdue).length, " red"],
+    ["mendatang", "Mendatang", scheduled.filter(isUpcoming).length, ""],
+    ["repeat-order", "Repeat order", scheduled.filter(isRepeat).length, ""],
+  ];
+  if (!chips.some(([v]) => v === aktivitasFilter)) aktivitasFilter = "semua";
+  const filtered = scheduled.filter((x) =>
+    aktivitasFilter === "hari-ini" ? isToday(x) :
+    aktivitasFilter === "terlambat" ? isOverdue(x) :
+    aktivitasFilter === "mendatang" ? isUpcoming(x) :
+    aktivitasFilter === "repeat-order" ? isRepeat(x) : true);
+  const header = `<div class="aktivitas-head">
+      <div>
+        <p class="page-eyebrow">Tindak lanjut</p>
+        <h2 class="aktivitas-title">Aktivitas</h2>
+        <p class="aktivitas-sub">Daftar follow-up dan repeat order yang perlu Anda kerjakan. Tandai selesai setelah menghubungi prospek.</p>
+      </div>
+      <button class="btn btn-primary aktivitas-buka-crm" type="button"
+        data-aktivitas-goto="crm">Buka CRM</button>
+    </div>
+    <div class="crm-chips aktivitas-chips">${chips.map(([v, t, n, cls]) =>
+      `<button type="button" data-aktivitas-filter="${v}"
+        aria-pressed="${aktivitasFilter === v}"
+        class="crm-chip${aktivitasFilter === v ? " active" : ""}">${t}
+        <span class="crm-chip-count${cls}">${n}</span></button>`).join("")}
+    </div>`;
+  const emptyMessages = {
+    "semua": ["Tidak ada aktivitas terjadwal",
+      "Jadwalkan follow-up dari detail prospek agar muncul di sini sebagai pengingat."],
+    "hari-ini": ["Tidak ada aktivitas hari ini",
+      "Tidak ada follow-up atau repeat order yang jatuh tempo hari ini."],
+    "terlambat": ["Tidak ada aktivitas terlambat",
+      "Semua jadwal sudah dikerjakan tepat waktu."],
+    "mendatang": ["Tidak ada aktivitas mendatang",
+      "Belum ada follow-up atau repeat order yang dijadwalkan untuk hari berikutnya."],
+    "repeat-order": ["Tidak ada repeat order terjadwal",
+      "Pengingat penawaran ulang dari pencatatan pembelian akan muncul di sini."],
+  };
+  const body = filtered.length ? filtered.map(({ followup: f, lead: l }) => {
     const date = followupDateStr(f);
-    const cls = date < today ? "overdue" : date === today ? "today" : "";
-    const label = date < today ? "Terlambat · " : date === today ? "Hari ini · " : "";
+    const state = date < today ? ["Terlambat", "overdue"] :
+      date === today ? ["Hari ini", "today"] : ["Terjadwal", "scheduled"];
+    const repeat = isRepeatOrderFollowup(f);
+    const title = repeat
+      ? String(f.tindakan).replace(/^penawaran ulang\s*:\s*/i, "").trim() || "Penawaran ulang"
+      : (f.tindakan || "Follow-up");
+    const proyek = l.projectId ? projectName(l.projectId) : "Tanpa proyek";
     return `<div class="activity">
       <div class="grow">
-        <strong>${esc(l.nama)}</strong>
-        <div class="hint">${esc(l.kota)}, ${esc(l.wilayah)} · ${esc(l.inCRM ? l.status : "Belum masuk CRM")} · ${esc(l.telepon)}</div>
-        <div>${esc(f.tindakan || "Follow-up")}</div>
-        <div class="due ${cls}">${label}${esc(fmtFollowupWhen(f))}</div>
+        <div class="activity-badges">
+          <span class="activity-badge ${state[1]}">${state[0]}</span>
+          <span class="activity-badge type">${repeat ? "Repeat order" : "Follow-up"}</span>
+        </div>
+        <h3 class="activity-title">${esc(title)}</h3>
+        <div class="activity-meta">${esc(fmtAktivitasWhen(f))} ·
+          <button type="button" class="activity-lead" data-action="detail"
+            data-id="${esc(l.id)}" title="Buka detail ${esc(l.nama)}">${esc(l.nama)}</button>
+          <span>(${esc(proyek)})</span></div>
       </div>
-      <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
-      <button class="btn btn-sm btn-primary" data-action="done-followup"
-        data-id="${esc(f.id)}" data-lead-id="${esc(l.id)}">Tandai Selesai</button>
+      <button class="btn activity-done" type="button" data-action="done-followup"
+        data-id="${esc(f.id)}" data-lead-id="${esc(l.id)}">Tandai selesai</button>
     </div>`;
-  }).join("");
+  }).join("") : emptyState(...emptyMessages[aktivitasFilter]);
+  return header + body +
+    `<p class="aktivitas-note">Pengingat muncul di ikon lonceng dan dashboard saat aplikasi dibuka. Aplikasi tidak mengirim pesan otomatis.</p>`;
+}
+function bindAktivitas() {
+  document.querySelectorAll("[data-aktivitas-filter]").forEach((b) => {
+    b.onclick = () => { aktivitasFilter = b.dataset.aktivitasFilter; render(); };
+  });
+  document.querySelectorAll("[data-aktivitas-goto]").forEach((b) => {
+    b.onclick = () => { currentView = b.dataset.aktivitasGoto; render(); };
+  });
 }
 
 /* ---------- Template ---------- */
@@ -3802,7 +3875,7 @@ function render() {
   else if (currentView === "proyek") { app.innerHTML = viewProyek(); bindProyek(); }
   else if (currentView === "prospek") { app.innerHTML = viewProspek(); bindProspek(); }
   else if (currentView === "crm") { app.innerHTML = viewCRM(); bindCRM(); }
-  else if (currentView === "aktivitas") app.innerHTML = viewAktivitas();
+  else if (currentView === "aktivitas") { app.innerHTML = viewAktivitas(); bindAktivitas(); }
   else if (currentView === "template") { app.innerHTML = viewTemplate(); bindTemplate(); }
   else if (currentView === "laporan") app.innerHTML = viewLaporan();
   else if (currentView === "detail") { app.innerHTML = viewDetail(); bindDetail(); }
@@ -4040,6 +4113,7 @@ if (typeof module !== "undefined" && module.exports) {
     addFollowupRecord, setFollowupDone, deleteFollowupRecord,
     pendingFollowups, followupDue, dueFollowups, isJanganDihubungi,
     syncFollowups, syncFollowup, deleteRemoteFollowup, viewAktivitas,
+    setAktivitasFilter: (v) => { aktivitasFilter = v; },
     purchasesForLead, totalPembelian, addPurchaseRecord, deletePurchaseRecord,
     attachmentsForLead, addAttachmentRecord, deleteAttachmentRecord,
     validateAttachmentFile, ATTACHMENT_MAX_PER_LEAD, viewDetail, detailTimeline, gatewayTimeline, applyDetailDraft,

@@ -1490,3 +1490,35 @@ body.sidebar-collapsed .sidebar{display:none}
   .crm-search .btn{width:auto}
 }
 @media (prefers-reduced-motion:reduce){.crm-chip,.crm-table tbody tr,.crm-status-wrap,.crm-remove-btn{transition:none}}
+
+/* Tab Aktivitas (referensi tindak lanjut) */
+.aktivitas-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:.4rem 0 1.6rem}
+.aktivitas-head .page-eyebrow{margin-bottom:.55rem}
+.aktivitas-title{margin:0;font-size:1.9rem;font-weight:800;letter-spacing:-.02em;color:#0f172a}
+.aktivitas-sub{margin:.65rem 0 0;color:var(--muted);font-size:.98rem;max-width:760px}
+.aktivitas-buka-crm{flex:0 0 auto;margin-top:2.2rem;padding:.72rem 1.35rem;border-radius:10px;font-weight:700}
+.aktivitas-chips{margin-bottom:1.6rem}
+.aktivitas-chips .crm-chip{padding:.55rem 1.05rem;font-size:.92rem;background:#fff}
+.crm-chip-count.red{background:#fee2e2;color:#dc2626}
+.activity{align-items:center;background:#fff;border:1px solid #e8eef4;border-radius:14px;padding:1.25rem 1.5rem;margin-bottom:.9rem;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.activity-badges{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.85rem}
+.activity-badge{display:inline-block;padding:.22rem .7rem;border-radius:999px;font-size:.8rem;font-weight:700;line-height:1.35}
+.activity-badge.scheduled{background:#dcfce7;color:#15803d}
+.activity-badge.today{background:var(--amber-bg);color:var(--amber)}
+.activity-badge.overdue{background:#fee2e2;color:#dc2626}
+.activity-badge.type{background:#f1f5f9;color:#64748b}
+.activity-title{margin:0 0 .45rem;font-size:1.28rem;font-weight:750;letter-spacing:-.01em;color:#0f172a;overflow-wrap:anywhere}
+.activity-meta{color:var(--muted);font-size:.93rem}
+.activity-lead{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--teal-dark);cursor:pointer}
+.activity-lead:hover{text-decoration:underline}
+.activity-done{flex:0 0 auto;padding:.68rem 1.2rem;border-radius:10px;background:#fff;color:#334155;font-weight:600}
+.activity-done:hover{border-color:#99f6e4;background:#f0fdfa;color:var(--teal-dark)}
+.aktivitas-note{margin:1.4rem 0 0;color:var(--muted);font-size:.93rem}
+@media (max-width:640px){
+  .aktivitas-head{margin-bottom:1.1rem}
+  .aktivitas-title{font-size:1.55rem}
+  .aktivitas-buka-crm{margin-top:0;width:100%}
+  .aktivitas-chips{margin-bottom:1.1rem}
+  .activity{padding:1rem 1.1rem}
+  .activity-done{width:100%}
+}
