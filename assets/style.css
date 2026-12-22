@@ -402,3 +402,91 @@ body.modal-open{overflow:hidden}
   .mock-col:last-child{grid-column:1/-1}
 }
 @media(max-width:480px){.mock-cols{grid-template-columns:1fr}}
+
+/* Halaman login — redesain (2026-12-22): hierarki rapi, aksi sekunder
+   tidak lagi berebut tempat di header. Semua aturan ter-scope ke
+   .login-* agar landing & aplikasi tidak ikut berubah. */
+.login-body{
+  min-height:100dvh;display:flex;flex-direction:column;
+  background:
+    radial-gradient(720px 420px at 85% -8%,rgba(20,184,166,.20),transparent 65%),
+    radial-gradient(640px 400px at -10% 30%,rgba(15,118,110,.13),transparent 65%),
+    linear-gradient(180deg,var(--teal-bg) 0,#fff 460px,var(--bg) 100%);
+}
+.login-header{
+  width:100%;max-width:1180px;margin:0 auto;padding:1rem 1.4rem;
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+}
+.login-back{
+  display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap;
+  color:var(--muted);text-decoration:none;font-weight:600;font-size:.92rem;
+  padding:.5rem .8rem;border-radius:999px;transition:color .15s,background .15s;
+}
+.login-back:hover{color:var(--teal-dark);background:rgba(204,251,241,.65)}
+.login-main{flex:1;width:100%;max-width:1180px;margin:0 auto;
+  padding:1.6rem 1.4rem 2.6rem;display:grid;place-items:center}
+.login-wrap{width:100%;max-width:448px}
+.login-card{
+  background:#fff;border:1px solid rgba(226,232,240,.9);border-radius:22px;
+  box-shadow:0 1px 2px rgba(15,23,42,.05),0 24px 60px -18px rgba(15,23,42,.22);
+  padding:2.3rem 2.2rem 2rem;width:100%;max-width:none;
+}
+.login-brand{display:flex;justify-content:center;margin-bottom:1.05rem}
+.login-brand-mark{width:52px;height:52px;border-radius:16px;font-size:1.7rem;
+  background:linear-gradient(145deg,#14b8a6,var(--teal-dark));
+  box-shadow:0 10px 22px -8px rgba(15,118,110,.55)}
+.login-card h1{font-size:1.5rem;letter-spacing:-.015em;text-align:center;margin:0 0 .55rem}
+.login-lead{color:#475569;text-align:center;margin:0 auto 1.5rem;max-width:34ch;font-size:.96rem}
+.login-notice{margin:0 0 1.1rem;width:auto}
+.login-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:.3rem;margin-bottom:1.35rem;
+  background:#eef2f7;border:1px solid var(--line);border-radius:999px;padding:.3rem;
+}
+.login-tabs button{
+  border:0;background:transparent;border-radius:999px;padding:.55rem 1rem;
+  font-weight:700;color:var(--muted);min-height:42px;transition:background .15s,color .15s,box-shadow .15s;
+}
+.login-tabs button:hover{color:var(--teal-dark)}
+.login-tabs button.active{background:#fff;color:var(--teal-dark);
+  box-shadow:0 1px 4px rgba(15,23,42,.14)}
+.login-card label{margin:.95rem 0 .35rem;font-size:.85rem;color:#334155}
+.login-card label:first-of-type{margin-top:0}
+.login-card input{
+  padding:.78rem .9rem;border-radius:12px;border-color:#cbd5e1;background:#fbfdff;
+  transition:border-color .15s,box-shadow .15s,background .15s;
+}
+.login-card input::placeholder{color:#94a3b8}
+.login-card input:focus{background:#fff;border-color:var(--teal);
+  box-shadow:0 0 0 4px rgba(20,184,166,.16)}
+.login-submit{width:100%;justify-content:center;margin-top:1.45rem;border-radius:12px;
+  box-shadow:0 10px 20px -10px rgba(15,118,110,.6)}
+.login-divider{display:flex;align-items:center;gap:.85rem;margin:1.35rem 0;
+  color:#94a3b8;font-size:.82rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.login-divider::before,.login-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
+.btn-google{width:100%;justify-content:center;gap:.65rem;background:#fff;
+  border-color:#cbd5e1;border-radius:12px;font-weight:700;color:#1e293b;
+  transition:border-color .15s,background .15s,box-shadow .15s}
+.btn-google:hover{border-color:#94a3b8;color:#0f172a;background:#f8fafc;
+  box-shadow:0 6px 16px -10px rgba(15,23,42,.35)}
+.login-switch{text-align:center;color:var(--muted);font-size:.93rem;margin:1.25rem 0 0}
+.login-switch a{font-weight:700;text-decoration:none}
+.login-switch a:hover{text-decoration:underline}
+.login-card .account-email{text-align:center}
+.login-card .sync-status{text-align:center}
+.login-card .account-actions{margin-top:1rem}
+.login-try{
+  text-align:center;color:var(--muted);font-size:.95rem;margin:1.35rem 0 0;line-height:1.55;
+}
+.login-try a{font-weight:800;color:var(--teal-dark);text-decoration:none;white-space:nowrap}
+.login-try a:hover{text-decoration:underline}
+.login-try-note{display:block;font-size:.85rem;color:#94a3b8;margin-top:.15rem}
+.login-footer{width:100%;max-width:1180px;margin:0 auto;padding:0 1.4rem 1.8rem;
+  text-align:center;color:#94a3b8;font-size:.85rem}
+.login-footer p{margin:0}
+@media (max-width:560px){
+  .login-header{padding:.85rem 1rem}
+  .login-back-long{display:none}
+  .login-main{padding:1rem 1rem 2rem}
+  .login-card{padding:1.8rem 1.35rem 1.6rem;border-radius:19px}
+  .login-card h1{font-size:1.35rem}
+}
