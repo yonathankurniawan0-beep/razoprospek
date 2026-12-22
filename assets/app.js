@@ -767,6 +767,12 @@ function setSyncStatus(text, isError) {
   const el = document.getElementById("syncStatus");
   if (!el) return;
   const view = syncStatusView(text, isError);
+  if (el.classList.contains("sync-dot")) {
+    el.className = "sync-dot" + view.cls;
+    el.title = view.label;
+    el.setAttribute("aria-label", view.label);
+    return;
+  }
   el.className = "sync-status" + view.cls;
   const label = el.querySelector(".sync-text");
   if (label) label.textContent = view.label;
@@ -825,10 +831,11 @@ function enqueueSync(op) {
   const ownerId = sbUser.id;
   op.id = op.id || ("op" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   const ops = readOutbox(ownerId);
-  if (op.type === "deleteProject") {
-    /* Upsert proyek yang belum terkirim untuk proyek ini tidak relevan lagi. */
+  if (op.type === "deleteProject" || op.type === "deleteLead") {
+    /* Upsert yang belum terkirim untuk entitas ini tidak relevan lagi. */
+    const upsertType = op.type === "deleteProject" ? "projects" : "leads";
     for (const o of ops) {
-      if (o.type === "projects") o.items = o.items.filter((x) => String(x.id) !== String(op.clientId));
+      if (o.type === upsertType) o.items = o.items.filter((x) => String(x.id) !== String(op.clientId));
     }
     ops.push(op);
   } else {
@@ -840,7 +847,7 @@ function enqueueSync(op) {
       op.id = existing.id;
     } else ops.push(op);
   }
-  writeOutbox(ownerId, ops.filter((o) => o.type === "deleteProject" || (o.items && o.items.length)));
+  writeOutbox(ownerId, ops.filter((o) => o.type === "deleteProject" || o.type === "deleteLead" || (o.items && o.items.length)));
   return processOutbox(ownerId).then(() =>
     !readOutbox(ownerId).some((o) => o.id === op.id));
 }
@@ -886,6 +893,11 @@ async function sendSyncOp(op, ownerId) {
   if (op.type === "deleteProject") {
     if (projectsTableMissing) { migrationNotice(); return; }
     const { error } = await sbClient.from("projects").delete()
+      .eq("owner_id", ownerId).eq("client_id", String(op.clientId));
+    if (error) throw error;
+  }
+  if (op.type === "deleteLead") {
+    const { error } = await sbClient.from("leads").delete()
       .eq("owner_id", ownerId).eq("client_id", String(op.clientId));
     if (error) throw error;
   }
@@ -936,6 +948,10 @@ function syncProjects(projects) {
   return enqueueSync({ type: "projects", items: JSON.parse(JSON.stringify(projects)) });
 }
 function syncProject(project) { return syncProjects(project ? [project] : []); }
+function deleteRemoteLead(clientId) {
+  if (!sbClient || !sbUser) return Promise.resolve(true);
+  return enqueueSync({ type: "deleteLead", clientId: String(clientId) });
+}
 function deleteRemoteProject(clientId) {
   if (!sbClient || !sbUser) return Promise.resolve(true);
   if (projectsTableMissing) { migrationNotice(); return Promise.resolve(false); }
@@ -950,7 +966,7 @@ async function deleteRemoteLeads() {
     if (error) throw error;
     /* Buang antrean upsert lead: jangan sampai lead yang baru dikosongkan
        hidup lagi dari outbox. */
-    writeOutbox(sbUser.id, readOutbox(sbUser.id).filter((o) => o.type !== "leads"));
+    writeOutbox(sbUser.id, readOutbox(sbUser.id).filter((o) => o.type !== "leads" && o.type !== "deleteLead"));
     setSyncStatus("Database: terhubung");
     return true;
   } catch (e) {
@@ -975,6 +991,8 @@ function applyOutboxToState(ownerId) {
       const byId = new Map(state.templates.map((t) => [String(t.id), t]));
       for (const item of op.items) byId.set(String(item.id), item);
       state.templates = [...byId.values()];
+    } else if (op.type === "deleteLead") {
+      state.leads = state.leads.filter((l) => String(l.id) !== String(op.clientId));
     } else if (op.type === "deleteProject") {
       state.projects = state.projects.filter((pr) => String(pr.id) !== String(op.clientId));
     }
@@ -1112,11 +1130,7 @@ function renderAccountPanel() {
   if (!panel) return;
   const note = document.getElementById("storageNote");
   const foot = document.getElementById("sidebarFoot");
-  const head = '<h2 class="account-eyebrow">Akun &amp; Database</h2>';
-  const statusRow = (cls, label) =>
-    '<p class="sync-status' + cls + '" id="syncStatus" role="status">' +
-    '<span class="sync-dot" aria-hidden="true"></span>' +
-    '<span class="sync-text">' + esc(label) + "</span></p>";
+  const head = "";
   if (!sbClient) {
     panel.innerHTML = head +
       '<div class="account-user">' +
@@ -1124,7 +1138,6 @@ function renderAccountPanel() {
       '<div class="account-identity">' +
       '<p class="account-name">Mode lokal</p>' +
       '<p class="account-email">Database tidak tersedia</p></div></div>' +
-      statusRow(" error", "Tidak terhubung ke database") +
       '<p class="account-note">Library Supabase gagal dimuat, aplikasi berjalan ' +
       'dalam mode lokal. <a href="login.html">Coba halaman login</a>.</p>';
     renderTopbarAvatar("!", "", "Mode lokal — database tidak tersedia");
@@ -1144,15 +1157,19 @@ function renderAccountPanel() {
         : "") + "</span>";
     const view = syncStatusView(syncStatusText || "Database: terhubung", syncStatusError);
     panel.innerHTML = head +
-      '<div class="account-user">' + avatar +
+      '<div class="account-user">' +
+      '<span class="account-avatar-wrap">' + avatar +
+      '<span class="sync-dot' + view.cls + '" id="syncStatus" role="status" title="' +
+      esc(view.label) + '" aria-label="' + esc(view.label) + '"></span></span>' +
       '<div class="account-identity">' +
       (name
         ? '<p class="account-name" title="' + esc(name) + '">' + esc(name) + "</p>" +
           '<p class="account-email" title="' + esc(email) + '">' + esc(email) + "</p>"
         : '<p class="account-name" title="' + esc(email) + '">' + esc(email) + "</p>") +
-      "</div></div>" +
-      statusRow(view.cls, view.label) +
-      '<div class="account-actions"><button class="btn btn-sm account-signout" id="signOutBtn" type="button">Keluar</button></div>';
+      "</div>" +
+      '<button class="account-signout-icon" id="signOutBtn" type="button" title="Keluar" aria-label="Keluar">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>' +
+      "</button></div>";
     renderTopbarAvatar(initial, avatarUrl, name || email || "Akun");
     if (note) { note.textContent = ""; note.hidden = true; }
     if (foot) foot.hidden = true;
@@ -1170,7 +1187,6 @@ function renderAccountPanel() {
     '<div class="account-identity">' +
     '<p class="account-name">Mode lokal</p>' +
     '<p class="account-email">Belum masuk akun</p></div></div>' +
-    statusRow(" pending", "Data tersimpan di browser ini") +
     '<form id="authForm" class="account-form">' +
     '<label for="authEmail">Email</label>' +
     '<input id="authEmail" type="email" autocomplete="email" required placeholder="nama@email.com">' +
@@ -1520,6 +1536,26 @@ function init() {
       lead.status = "Belum dihubungi";
       saveState(); syncLead(lead); render();
       showNotice(lead.nama + " dimasukkan ke CRM.");
+    } else if (btn.dataset.action === "delete-lead") {
+      if (btn.dataset.confirm !== "1") {
+        btn.dataset.confirm = "1";
+        btn.classList.add("confirming");
+        btn.title = "Klik lagi untuk menghapus " + lead.nama;
+        btn.setAttribute("aria-label", "Klik lagi untuk menghapus " + lead.nama);
+        showNotice("Klik ikon sampah sekali lagi untuk menghapus " + lead.nama + ".", true);
+        setTimeout(() => {
+          if (btn.isConnected) {
+            btn.dataset.confirm = "";
+            btn.classList.remove("confirming");
+            btn.title = "Hapus prospek";
+          }
+        }, 4000);
+        return;
+      }
+      state.leads = state.leads.filter((l) => String(l.id) !== String(lead.id));
+      selectedIds.delete(lead.id);
+      saveState(); deleteRemoteLead(lead.id); render();
+      showNotice(lead.nama + " dihapus.");
     } else if (btn.dataset.action === "done-followup") {
       lead.followupSelesai = true;
       saveState(); syncLead(lead); render();
@@ -1561,7 +1597,7 @@ if (typeof module !== "undefined" && module.exports) {
     importCSVText, createProject, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
     websiteGroup, websiteCounts, filteredProspek, viewProyek, viewProspek,
-    viewCRM, viewLaporan, syncProjects, syncProject, deleteRemoteProject,
+    viewCRM, viewLaporan, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     syncLeads, syncTemplates, processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
     getState: () => state,
     setState: (s) => { state = normalizeState(s); },

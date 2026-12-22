@@ -780,3 +780,88 @@ body.sidebar-collapsed .sidebar{display:none}
   .page-head-action{width:100%}
   .bell-btn{padding:0 .65rem}
 }
+
+/* Tab Prospek: kartu daftar ala referensi */
+.prospek-card{border-radius:16px;padding:1.5rem 1.6rem}
+.prospek-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.15rem}
+.prospek-head-actions{display:flex;gap:.55rem;flex-wrap:wrap}
+.prospek-filters{display:grid;grid-template-columns:minmax(170px,.9fr) minmax(160px,.85fr) minmax(170px,.9fr) minmax(220px,1.6fr);gap:.7rem;margin-bottom:.8rem}
+.prospek-filters select,.prospek-search input{min-height:44px;padding:.55rem .75rem;border-radius:10px;border-color:#dbe3ec}
+.prospek-search{position:relative}
+.prospek-search svg{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);width:17px;height:17px;color:#94a3b8;pointer-events:none}
+.prospek-search input{padding-left:2.35rem}
+.prospek-search input::placeholder{color:#94a3b8}
+.prospek-filters-sub{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.7rem;margin-bottom:1rem}
+.prospek-filters-sub label{font-size:.76rem}
+.prospek-filters-sub select{min-height:38px;padding:.4rem .55rem;font-size:.88rem}
+.prospek-table-wrap{border:0;box-shadow:none;border-radius:0;overflow-x:auto}
+.prospek-table{min-width:1020px}
+.prospek-table th{background:#fff;padding:.7rem .8rem;border-bottom:1px solid var(--line)}
+.prospek-table td{padding:1rem .8rem;vertical-align:middle}
+.prospek-table tbody tr:hover{background:#fbfefe}
+.th-sort{background:none;border:0;padding:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;font-weight:700;display:inline-flex;gap:.3rem;align-items:center}
+.th-sort:hover{color:var(--teal-dark)}
+.th-sort-active{color:var(--amber)}
+.col-check{width:40px}
+.col-name{min-width:260px}
+.prospek-name{background:none;border:0;padding:0;text-align:left;font:inherit;font-weight:650;color:var(--ink);line-height:1.4}
+.prospek-name:hover{color:var(--teal-dark);text-decoration:underline}
+.prospek-badges{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.45rem}
+.pill.skor{background:#f1f5f9;color:#475569;border-color:var(--line)}
+.phone-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;font-weight:600;white-space:nowrap}
+.wa-mini{font-size:.82rem;font-weight:650;text-decoration:none}
+.wa-mini:hover{text-decoration:underline}
+.rating-cell{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
+.rating-cell svg{width:16px;height:16px;color:#f59e0b;flex:none}
+.rating-count{color:var(--muted);font-size:.85rem}
+.web-badge{display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .75rem;font-size:.82rem;white-space:nowrap}
+.web-dot{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none}
+.web-link{display:inline-flex;align-items:center;gap:.3rem;font-weight:650;text-decoration:none;white-space:nowrap}
+.web-link svg{width:14px;height:14px}
+.web-link:hover{text-decoration:underline}
+.maps-btn{display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .85rem;border-radius:9px;background:#f1f5f9;color:#334155;font-weight:650;font-size:.88rem;text-decoration:none;white-space:nowrap}
+.maps-btn svg{width:16px;height:16px;color:#e11d48}
+.maps-btn:hover{background:var(--teal-bg);color:var(--teal-dark)}
+.prospek-actions{align-items:center;flex-wrap:nowrap;justify-content:flex-end}
+.col-aksi{text-align:right}
+.crm-add-btn{border:1.5px solid var(--teal);background:#fff;color:var(--teal-dark);border-radius:999px;padding:.42rem 1rem;font-weight:700;font-size:.88rem;white-space:nowrap}
+.crm-add-btn:hover{background:var(--teal);color:#fff}
+.crm-state{padding:.32rem .75rem;white-space:nowrap}
+.trash-btn{display:inline-grid;place-items:center;width:38px;height:38px;border:0;border-radius:9px;background:none;color:#94a3b8}
+.trash-btn svg{width:19px;height:19px}
+.trash-btn:hover{background:var(--red-bg);color:var(--red)}
+.trash-btn.confirming{background:var(--red);color:#fff;animation:trash-pulse 1s ease-in-out infinite}
+@keyframes trash-pulse{50%{opacity:.65}}
+.prospek-card .pagination{border-top:1px solid var(--line);padding-top:1rem;margin-top:0}
+.prospek-card .pagination .hint{margin-right:auto}
+@media (max-width:1180px){
+  .prospek-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .prospek-filters-sub{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .prospek-card{padding:1.15rem 1rem}
+  .prospek-filters{grid-template-columns:1fr}
+  .prospek-filters-sub{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .prospek-head-actions,.prospek-head-actions .btn{width:100%}
+}
+
+/* Blok akun sidebar disederhanakan (2026-12-22): satu baris profil,
+   titik status database menempel di avatar, Keluar berupa icon. */
+.sidebar .account-avatar-wrap{position:relative;flex:none;display:block}
+.sidebar .account-avatar-wrap .sync-dot{
+  position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;
+  border:2px solid #fff;box-shadow:none;z-index:1;
+}
+.sidebar .account-avatar-wrap .sync-dot.pending{
+  background:#f59e0b;animation:sync-pulse 1.2s ease-in-out infinite;
+}
+.sidebar .account-avatar-wrap .sync-dot.error{background:#ef4444;animation:none}
+@media (prefers-reduced-motion:reduce){
+  .sidebar .account-avatar-wrap .sync-dot.pending{animation:none}
+}
+.sidebar .account-signout-icon{
+  flex:none;display:inline-grid;place-items:center;width:36px;height:36px;
+  border:0;border-radius:9px;background:none;color:var(--muted);padding:0;
+}
+.sidebar .account-signout-icon svg{width:19px;height:19px}
+.sidebar .account-signout-icon:hover{background:#fef2f2;color:var(--red)}

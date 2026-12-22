@@ -581,7 +581,7 @@ function viewDashboard() {
 /* ---------- Prospek ---------- */
 const prospekFilter = {
   q: "", wilayah: "", kota: "", kategori: "", tier: "", status: "",
-  website: "", projectId: "", sort: "skor-desc",
+  website: "", wa: "", projectId: "", sort: "rating-desc",
 };
 
 /* projectId filter: "" = semua proyek, "__tanpa" = tanpa proyek. */
@@ -621,6 +621,8 @@ function filteredProspek(skipWebsite) {
       l.wilayah + " " + l.kategori + " " + projectName(l.projectId)).toLowerCase().includes(q)) return false;
     if (!matchProjectFilter(l, f.projectId)) return false;
     if (!skipWebsite && f.website && websiteGroup(l) !== f.website) return false;
+    if (f.wa === "ada" && !isValidMobilePhone(l.telepon)) return false;
+    if (f.wa === "tidak" && isValidMobilePhone(l.telepon)) return false;
     if (f.wilayah && l.wilayah !== f.wilayah) return false;
     if (f.kota && l.kota !== f.kota) return false;
     if (f.kategori && l.kategori !== f.kategori) return false;
@@ -649,6 +651,35 @@ function filterSelect(id, label, options, value) {
     "</select></div>";
 }
 
+
+/* Sel website ala referensi: badge merah bila belum terdeteksi, tautan
+   domain bila statusWebsite memuat domain/URL, selain itu pill status. */
+function websiteCell(lead) {
+  if (websiteGroup(lead) === "belum") {
+    return '<span class="pill no-web web-badge" title="' +
+      esc(lead.statusWebsite || "Status website kosong") +
+      '"><span class="web-dot" aria-hidden="true"></span>Web belum terdeteksi</span>';
+  }
+  const raw = String(lead.statusWebsite || "");
+  const m = raw.match(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:\/[^\s]*)?/i);
+  if (m) {
+    const domain = m[1].toLowerCase();
+    return '<a class="web-link" href="https://' + esc(domain) +
+      '" target="_blank" rel="noopener" title="' + esc(raw) + '">' + esc(domain) +
+      ' <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5.5"/></svg></a>';
+  }
+  return websitePill(lead);
+}
+function ratingCell(lead) {
+  const r = ratingNum(lead.rating);
+  if (!r) return '<span class="hint">—</span>';
+  const reviews = ulasanNum(lead.ulasan);
+  return '<span class="rating-cell"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>' +
+    "<strong>" + r.toFixed(1) + "</strong>" +
+    (reviews ? ' <span class="rating-count">(' + reviews.toLocaleString("id-ID") + ")</span>" : "") +
+    "</span>";
+}
+
 function viewProspek() {
   if (!state.leads.length) {
     return emptyState("Belum ada data lead",
@@ -669,76 +700,108 @@ function viewProspek() {
   const start = (prospekPage - 1) * PAGE_SIZE;
   const pageItems = list.slice(start, start + PAGE_SIZE);
   const opts = (values, allLabel) => [["", allLabel], ...values.map((v) => [v, v])];
-
-  const rows = pageItems.map((l) => `
-    <tr>
-      <td><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
-      <td><strong>${l.skor}</strong><div class="sub">${tierPill(l.tier)}</div></td>
-      <td><strong>${esc(l.nama)}</strong><div class="sub">${esc(l.kategori)} · ${esc(l.kota)}, ${esc(l.wilayah)}</div>
-          <div class="sub">${esc(l.alamat)}</div>
-          ${l.projectId ? `<div class="sub">${projectPill(l)}</div>` : ""}
-          ${ratingNum(l.rating) ? `<div class="sub">★ ${esc(l.rating)}${l.ulasan ? " (" + esc(l.ulasan) + " ulasan)" : ""}</div>` : ""}</td>
-      <td>${esc(l.telepon)}<div class="sub">${websitePill(l)}</div></td>
-      <td>${statusPill(l)}<div class="sub">${esc(l.alasanSkor)}</div></td>
-      <td><div class="row-actions">
-        ${safeHttpUrl(l.maps) ? `<a class="btn btn-sm" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener">Buka Maps</a>` : ""}
-        ${waLink(l)}
-        <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
-        ${l.inCRM ? "" : `<button class="btn btn-sm btn-primary" data-action="to-crm" data-id="${esc(l.id)}">+ CRM</button>`}
-      </div></td>
-    </tr>`).join("");
-
+  const waCount = list.filter((l) => isValidMobilePhone(l.telepon)).length;
   const webCounts = websiteCounts(filteredProspek(true));
-  const webChips = [
-    ["", "Semua website (" + webCounts.semua + ")"],
-    ["belum", "Web belum terdeteksi (" + webCounts.belum + ")"],
-    ["punya", "Punya website (" + webCounts.punya + ")"],
+
+  const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg>';
+  const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.4-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>';
+
+  const rows = pageItems.map((l) => {
+    const meta = [l.kategori, [l.kota, l.wilayah].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+    return `
+    <tr>
+      <td class="col-check"><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
+      <td class="col-name">
+        <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="Lihat detail prospek">${esc(l.nama)}</button>
+        ${meta ? `<div class="sub">${esc(meta)}</div>` : ""}
+        ${l.alamat ? `<div class="sub">${esc(l.alamat)}</div>` : ""}
+        <div class="prospek-badges">${tierPill(l.tier)}<span class="pill skor" title="${esc(l.alasanSkor)}">Skor ${l.skor}</span>${projectPill(l)}${l.inCRM ? statusPill(l) : ""}</div>
+      </td>
+      <td class="col-phone"><span class="phone-num">${esc(l.telepon) || "—"}</span>
+        <div class="sub">${l.preferensi === "Jangan dihubungi"
+          ? '<span class="hint">Jangan dihubungi</span>'
+          : (isValidMobilePhone(l.telepon)
+            ? `<a class="wa-mini" href="https://wa.me/${waNumber(l.telepon)}" target="_blank" rel="noopener">WhatsApp</a>`
+            : '<span class="hint">Bukan nomor HP valid</span>')}</div></td>
+      <td class="col-rating">${ratingCell(l)}</td>
+      <td class="col-web">${websiteCell(l)}</td>
+      <td class="col-maps">${safeHttpUrl(l.maps)
+        ? `<a class="maps-btn" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener">${pinIcon}Buka Maps</a>`
+        : '<span class="hint">—</span>'}</td>
+      <td class="col-aksi"><div class="row-actions prospek-actions">
+        ${l.inCRM
+          ? `<span class="pill status crm-state" title="Sudah di CRM: ${esc(l.status)}">✓ CRM</span>`
+          : `<button type="button" class="crm-add-btn" data-action="to-crm" data-id="${esc(l.id)}">+ CRM</button>`}
+        <button type="button" class="trash-btn" data-action="delete-lead" data-id="${esc(l.id)}" title="Hapus prospek" aria-label="Hapus ${esc(l.nama)}">${trashIcon}</button>
+      </div></td>
+    </tr>`;
+  }).join("");
+
+  const sortOptions = [
+    ["rating-desc", "Rating tertinggi"], ["rating-asc", "Rating terendah"],
+    ["skor-desc", "Skor tertinggi"], ["skor-asc", "Skor terendah"],
+    ["ulasan-desc", "Ulasan terbanyak"], ["ulasan-asc", "Ulasan tersedikit"],
+    ["nama", "Nama (A–Z)"], ["nama-desc", "Nama (Z–A)"], ["wilayah", "Wilayah"],
   ];
+  const sortArrow = (asc, desc) => f.sort === desc ? " ↓" : f.sort === asc ? " ↑" : " ↕";
+
   return `
-  <div class="tabs" role="group" aria-label="Filter status website">${webChips.map(([v, t]) =>
-    `<button type="button" data-website-filter="${v}" aria-pressed="${f.website === v}" class="${f.website === v ? "active" : ""}">${esc(t)}</button>`).join("")}</div>
-  <div class="filters">
-    <div><label for="fQ">Cari nama, alamat, atau telepon</label>
-      <input id="fQ" type="search" value="${esc(f.q)}" placeholder="mis. interior, Depok, 0812..."></div>
-    ${filterSelect("fProyek", "Proyek", projectFilterOptions("Semua proyek"), f.projectId)}
-    ${filterSelect("fWilayah", "Wilayah", opts(uniqueSorted(state.leads.map((l) => l.wilayah)), "Semua wilayah"), f.wilayah)}
-    ${filterSelect("fKota", "Kota/Kabupaten", opts(uniqueSorted(state.leads.map((l) => l.kota)), "Semua kota"), f.kota)}
-    ${filterSelect("fKategori", "Kategori", opts(uniqueSorted(state.leads.map((l) => l.kategori)), "Semua kategori"), f.kategori)}
-    ${filterSelect("fTier", "Tier", opts(uniqueSorted(state.leads.map((l) => l.tier)), "Semua tier"), f.tier)}
-    ${filterSelect("fStatus", "Status CRM", [["", "Semua status"], ["__belum_crm", "Belum masuk CRM"], ...STATUSES.map((s) => [s, s])], f.status)}
-  </div>
-  <div class="toolbar">
-    <div class="toolbar-field"><label for="fSort">Urutkan</label>
-      <select id="fSort">
-        <option value="skor-desc" ${f.sort === "skor-desc" ? "selected" : ""}>Skor tertinggi (default)</option>
-        <option value="skor-asc" ${f.sort === "skor-asc" ? "selected" : ""}>Skor terendah</option>
-        ${hasRatingData() ? `
-        <option value="rating-desc" ${f.sort === "rating-desc" ? "selected" : ""}>Rating tertinggi</option>
-        <option value="rating-asc" ${f.sort === "rating-asc" ? "selected" : ""}>Rating terendah</option>` : ""}
-        ${hasUlasanData() ? `
-        <option value="ulasan-desc" ${f.sort === "ulasan-desc" ? "selected" : ""}>Ulasan terbanyak</option>
-        <option value="ulasan-asc" ${f.sort === "ulasan-asc" ? "selected" : ""}>Ulasan tersedikit</option>` : ""}
-        <option value="nama" ${f.sort === "nama" ? "selected" : ""}>Nama (A–Z)</option>
-        <option value="nama-desc" ${f.sort === "nama-desc" ? "selected" : ""}>Nama (Z–A)</option>
-        <option value="wilayah" ${f.sort === "wilayah" ? "selected" : ""}>Wilayah</option>
-      </select></div>
-    <button class="btn" id="exportBtn" type="button">Export CSV Hasil Filter (${list.length})</button>
-    <span class="hint">Menampilkan ${list.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, list.length)} dari ${list.length} lead</span>
-  </div>
-  ${selectedIds.size ? `<div class="bulkbar"><strong>${selectedIds.size} prospek dipilih</strong>
-    <button class="btn btn-sm btn-primary" id="bulkCrmBtn" type="button">Masukkan ke CRM</button>
-    <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></div>` : ""}
-  <div class="table-wrap"><table>
-    <thead><tr>
-      <th><input type="checkbox" id="checkAll" class="check-input" aria-label="Pilih semua di halaman ini" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
-      <th>Skor</th><th>Usaha</th><th>Telepon / Website</th><th>Status / Alasan Skor</th><th>Aksi</th>
-    </tr></thead>
-    <tbody>${rows || '<tr><td colspan="6" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
-  </table></div>
-  <div class="pagination">
-    <button class="btn btn-sm" id="prevPage" ${prospekPage <= 1 ? "disabled" : ""}>← Sebelumnya</button>
-    <span>Halaman ${prospekPage} dari ${pages}</span>
-    <button class="btn btn-sm" id="nextPage" ${prospekPage >= pages ? "disabled" : ""}>Berikutnya →</button>
+  <div class="card prospek-card">
+    <div class="prospek-head">
+      <div>
+        <h2 class="card-title-lg">Daftar prospek</h2>
+        <p class="card-sub">${list.length} dari ${state.leads.length} prospek ditampilkan · ${waCount} punya nomor WA</p>
+      </div>
+      <div class="prospek-head-actions">
+        <button class="btn" id="exportBtn" type="button">Export CSV (${list.length})</button>
+      </div>
+    </div>
+    <div class="prospek-filters">
+      <select id="fWebsite" aria-label="Filter status website">
+        <option value="" ${!f.website ? "selected" : ""}>Semua website (${webCounts.semua})</option>
+        <option value="belum" ${f.website === "belum" ? "selected" : ""}>Web belum terdeteksi (${webCounts.belum})</option>
+        <option value="punya" ${f.website === "punya" ? "selected" : ""}>Punya website (${webCounts.punya})</option>
+      </select>
+      <select id="fWa" aria-label="Filter nomor WhatsApp">
+        <option value="" ${!f.wa ? "selected" : ""}>Semua status WA</option>
+        <option value="ada" ${f.wa === "ada" ? "selected" : ""}>Punya nomor WA</option>
+        <option value="tidak" ${f.wa === "tidak" ? "selected" : ""}>Tanpa nomor WA valid</option>
+      </select>
+      <select id="fSort" aria-label="Urutkan prospek">
+        ${sortOptions.map(([v, t]) => `<option value="${v}" ${f.sort === v ? "selected" : ""}>${t}</option>`).join("")}
+      </select>
+      <div class="prospek-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="fQ" type="search" value="${esc(f.q)}" placeholder="Cari nama, alamat, no hp..." aria-label="Cari nama, alamat, atau nomor HP">
+      </div>
+    </div>
+    <div class="prospek-filters-sub">
+      ${filterSelect("fProyek", "Proyek", projectFilterOptions("Semua proyek"), f.projectId)}
+      ${filterSelect("fWilayah", "Wilayah", opts(uniqueSorted(state.leads.map((l) => l.wilayah)), "Semua wilayah"), f.wilayah)}
+      ${filterSelect("fKota", "Kota/Kabupaten", opts(uniqueSorted(state.leads.map((l) => l.kota)), "Semua kota"), f.kota)}
+      ${filterSelect("fKategori", "Kategori", opts(uniqueSorted(state.leads.map((l) => l.kategori)), "Semua kategori"), f.kategori)}
+      ${filterSelect("fTier", "Tier", opts(uniqueSorted(state.leads.map((l) => l.tier)), "Semua tier"), f.tier)}
+      ${filterSelect("fStatus", "Status CRM", [["", "Semua status"], ["__belum_crm", "Belum masuk CRM"], ...STATUSES.map((s) => [s, s])], f.status)}
+    </div>
+    ${selectedIds.size ? `<div class="bulkbar"><strong>${selectedIds.size} prospek dipilih</strong>
+      <button class="btn btn-sm btn-primary" id="bulkCrmBtn" type="button">Masukkan ke CRM</button>
+      <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></div>` : ""}
+    <div class="table-wrap prospek-table-wrap"><table class="prospek-table">
+      <thead><tr>
+        <th class="col-check"><input type="checkbox" id="checkAll" class="check-input" aria-label="Pilih semua di halaman ini" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
+        <th><button type="button" class="th-sort" data-sort-toggle="nama" title="Urutkan nama bisnis">Nama Bisnis<span aria-hidden="true">${sortArrow("nama", "nama-desc")}</span></button></th>
+        <th>No. Telepon / WA</th>
+        <th><button type="button" class="th-sort ${f.sort.startsWith("rating") ? "th-sort-active" : ""}" data-sort-toggle="rating" title="Urutkan rating">Rating<span aria-hidden="true">${sortArrow("rating-asc", "rating-desc")}</span></button></th>
+        <th>Website</th><th>Google Maps</th><th class="col-aksi">Aksi</th>
+      </tr></thead>
+      <tbody>${rows || '<tr><td colspan="7" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
+    </table></div>
+    <div class="pagination">
+      <span class="hint">Menampilkan ${list.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, list.length)} dari ${list.length} lead</span>
+      <button class="btn btn-sm" id="prevPage" ${prospekPage <= 1 ? "disabled" : ""}>← Sebelumnya</button>
+      <span>Halaman ${prospekPage} dari ${pages}</span>
+      <button class="btn btn-sm" id="nextPage" ${prospekPage >= pages ? "disabled" : ""}>Berikutnya →</button>
+    </div>
   </div>`;
 }
 
@@ -756,12 +819,18 @@ function bindProspek() {
     el.addEventListener("input", apply);
     el.addEventListener("change", apply);
   };
-  onFilter("fQ", "q"); onFilter("fProyek", "projectId"); onFilter("fWilayah", "wilayah");
+  onFilter("fQ", "q"); onFilter("fWebsite", "website"); onFilter("fWa", "wa");
+  onFilter("fProyek", "projectId"); onFilter("fWilayah", "wilayah");
   onFilter("fKota", "kota");
   onFilter("fKategori", "kategori"); onFilter("fTier", "tier"); onFilter("fStatus", "status");
   onFilter("fSort", "sort");
-  document.querySelectorAll("[data-website-filter]").forEach((b) => {
-    b.onclick = () => { prospekFilter.website = b.dataset.websiteFilter; selectedIds.clear(); prospekPage = 1; render(); };
+  document.querySelectorAll("[data-sort-toggle]").forEach((b) => {
+    b.onclick = () => {
+      const kind = b.dataset.sortToggle;
+      if (kind === "nama") prospekFilter.sort = prospekFilter.sort === "nama" ? "nama-desc" : "nama";
+      else prospekFilter.sort = prospekFilter.sort === "rating-desc" ? "rating-asc" : "rating-desc";
+      prospekPage = 1; render();
+    };
   });
   const prev = document.getElementById("prevPage");
   const next = document.getElementById("nextPage");
