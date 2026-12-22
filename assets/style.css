@@ -780,7 +780,7 @@ body.sidebar-collapsed .sidebar{display:none}
 .prospek-filters-sub label{font-size:.76rem}
 .prospek-filters-sub select{min-height:38px;padding:.4rem .55rem;font-size:.88rem}
 .prospek-table-wrap{border:0;box-shadow:none;border-radius:0;overflow-x:auto}
-.prospek-table{min-width:1020px}
+.prospek-table{min-width:900px}
 .prospek-table th{background:#fff;padding:.7rem .8rem;border-bottom:1px solid var(--line)}
 .prospek-table td{padding:1rem .8rem;vertical-align:middle}
 .prospek-table tbody tr:hover{background:#fbfefe}
@@ -796,15 +796,14 @@ body.sidebar-collapsed .sidebar{display:none}
 .phone-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;font-weight:600;white-space:nowrap}
 .wa-mini{font-size:.82rem;font-weight:650;text-decoration:none}
 .wa-mini:hover{text-decoration:underline}
-.wa-badge-row{margin-top:.35rem}
-.pill.wa-aktif{background:var(--green-bg);color:var(--green);border-color:#bbf7d0;white-space:nowrap}
-.pill.wa-tidak{background:#f1f5f9;color:#64748b;border-color:var(--line);white-space:nowrap}
-.pill.wa-belum{background:#fff;color:#94a3b8;border-color:#e2e8f0;white-space:nowrap}
+.wa-badge-row{margin-top:.4rem}
+.pill.wa-badge{display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .75rem;font-size:.86rem;font-weight:800;white-space:nowrap;border-width:1.5px}
+.pill.wa-badge svg{width:15px;height:15px;flex:none}
+.pill.wa-aktif{background:#16a34a;color:#fff;border-color:#15803d;white-space:nowrap}
+.pill.wa-tidak{background:#fef2f2;color:#b91c1c;border-color:#fecaca;white-space:nowrap}
+.pill.wa-belum{background:#fff;color:#64748b;border-color:#cbd5e1;border-style:dashed;white-space:nowrap}
 #cekWaBtn svg{width:18px;height:18px;flex:none}
 #cekWaBtn:disabled{opacity:.65;cursor:wait}
-.rating-cell{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
-.rating-cell svg{width:16px;height:16px;color:#f59e0b;flex:none}
-.rating-count{color:var(--muted);font-size:.85rem}
 .web-badge{display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .75rem;font-size:.82rem;white-space:nowrap}
 .web-dot{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none}
 .web-link{display:inline-flex;align-items:center;gap:.3rem;font-weight:650;text-decoration:none;white-space:nowrap}

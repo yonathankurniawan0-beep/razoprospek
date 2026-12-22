@@ -524,18 +524,25 @@ function waLink(lead) {
   if (lead.preferensi === "Jangan dihubungi") return '<span class="hint">Jangan dihubungi</span>';
   return '<a class="btn btn-sm" href="https://wa.me/' + waNumber(lead.telepon) + '" target="_blank" rel="noopener">WhatsApp</a>';
 }
-/* Badge status WhatsApp hasil pengecekan gateway (tombol Cek WhatsApp).
-   Hanya untuk nomor HP valid; belum dicek tampil netral. */
+/* Keterangan status WhatsApp hasil pengecekan gateway (tombol Cek
+   WhatsApp): pill besar berikon tepat di bawah nomor agar hasil cek
+   langsung terbaca. Hanya untuk nomor HP valid; belum dicek netral. */
 function waBadge(lead) {
   if (!isValidMobilePhone(lead.telepon)) return "";
   const when = lead.waCheckedAt ? "Dicek " + fmtDate(String(lead.waCheckedAt).slice(0, 10)) : "";
+  const icon = (paths) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    paths + "</svg>";
   if (lead.waStatus === "aktif") {
-    return '<span class="pill wa-aktif" title="' + esc(when) + '">WA aktif</span>';
+    return '<span class="pill wa-badge wa-aktif" title="' + esc(when) + '">' +
+      icon('<path d="m4.5 12.5 5 5 10-11"/>') + "WA aktif</span>";
   }
   if (lead.waStatus === "tidak_aktif") {
-    return '<span class="pill wa-tidak" title="' + esc(when) + '">WA tidak aktif</span>';
+    return '<span class="pill wa-badge wa-tidak" title="' + esc(when) + '">' +
+      icon('<path d="M6 6l12 12M18 6L6 18"/>') + "WA tidak aktif</span>";
   }
-  return '<span class="pill wa-belum" title="Belum pernah dicek dengan tombol Cek WhatsApp">Belum dicek</span>';
+  return '<span class="pill wa-badge wa-belum" title="Belum pernah dicek dengan tombol Cek WhatsApp">' +
+    icon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') + "Belum dicek</span>";
 }
 function statusPill(lead) {
   if (!lead.inCRM) return '<span class="hint">Belum masuk CRM</span>';
@@ -779,16 +786,6 @@ function websiteCell(lead) {
   }
   return websitePill(lead);
 }
-function ratingCell(lead) {
-  const r = ratingNum(lead.rating);
-  if (!r) return '<span class="hint">—</span>';
-  const reviews = ulasanNum(lead.ulasan);
-  return '<span class="rating-cell"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>' +
-    "<strong>" + r.toFixed(1) + "</strong>" +
-    (reviews ? ' <span class="rating-count">(' + reviews.toLocaleString("id-ID") + ")</span>" : "") +
-    "</span>";
-}
-
 function viewProspek() {
   if (!state.leads.length) {
     return emptyState("Belum ada data lead",
@@ -810,8 +807,8 @@ function viewProspek() {
   const pageItems = list.slice(start, start + PAGE_SIZE);
   const opts = (values, allLabel) => [["", allLabel], ...values.map((v) => [v, v])];
   const waCount = list.filter((l) => isValidMobilePhone(l.telepon)).length;
-  const waAktifCount = list.filter((l) => l.waStatus === "aktif").length;
-  const waCheckedCount = list.filter((l) => l.waStatus).length;
+  const waAktifCount = list.filter((l) => isValidMobilePhone(l.telepon) && l.waStatus === "aktif").length;
+  const waCheckedCount = list.filter((l) => isValidMobilePhone(l.telepon) && l.waStatus).length;
   const waSubtitle = waCheckedCount
     ? waAktifCount + " WA aktif"
     : waCount + " punya nomor WA";
@@ -832,13 +829,12 @@ function viewProspek() {
         <div class="prospek-badges">${tierPill(l.tier)}<span class="pill skor" title="${esc(l.alasanSkor)}">Skor ${l.skor}</span>${projectPill(l)}${l.inCRM ? statusPill(l) : ""}</div>
       </td>
       <td class="col-phone"><span class="phone-num">${esc(l.telepon) || "—"}</span>
+        ${waBadge(l) ? `<div class="wa-badge-row">${waBadge(l)}</div>` : ""}
         <div class="sub">${l.preferensi === "Jangan dihubungi"
           ? '<span class="hint">Jangan dihubungi</span>'
           : (isValidMobilePhone(l.telepon)
-            ? `<a class="wa-mini" href="https://wa.me/${waNumber(l.telepon)}" target="_blank" rel="noopener">WhatsApp</a>`
-            : '<span class="hint">Bukan nomor HP valid</span>')}</div>
-        ${waBadge(l) ? `<div class="wa-badge-row">${waBadge(l)}</div>` : ""}</td>
-      <td class="col-rating">${ratingCell(l)}</td>
+            ? `<a class="wa-mini" href="https://wa.me/${waNumber(l.telepon)}" target="_blank" rel="noopener">Chat WhatsApp</a>`
+            : '<span class="hint">Bukan nomor HP valid</span>')}</div></td>
       <td class="col-web">${websiteCell(l)}</td>
       <td class="col-maps">${safeHttpUrl(l.maps)
         ? `<a class="maps-btn" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener">${pinIcon}Buka Maps</a>`
@@ -914,10 +910,9 @@ function viewProspek() {
         <th class="col-check"><input type="checkbox" id="checkAll" class="check-input" aria-label="Pilih semua di halaman ini" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
         <th><button type="button" class="th-sort" data-sort-toggle="nama" title="Urutkan nama bisnis">Nama Bisnis<span aria-hidden="true">${sortArrow("nama", "nama-desc")}</span></button></th>
         <th>No. Telepon / WA</th>
-        <th><button type="button" class="th-sort ${f.sort.startsWith("rating") ? "th-sort-active" : ""}" data-sort-toggle="rating" title="Urutkan rating">Rating<span aria-hidden="true">${sortArrow("rating-asc", "rating-desc")}</span></button></th>
         <th>Website</th><th>Google Maps</th><th class="col-aksi">Aksi</th>
       </tr></thead>
-      <tbody>${rows || '<tr><td colspan="7" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
+      <tbody>${rows || '<tr><td colspan="6" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
     </table></div>
     <div class="pagination">
       <span class="hint">Menampilkan ${list.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, list.length)} dari ${list.length} lead</span>
