@@ -733,7 +733,7 @@ function deleteProject(id) {
     if (lead.projectId === id) { lead.projectId = ""; changed.push(lead); }
   }
   if (prospekFilter.projectId === id) prospekFilter.projectId = "";
-  if (crmFilter.projectId === id) crmFilter.projectId = "__list";
+  if (crmFilter.projectId === id) crmFilter.projectId = "";
   saveState();
   return { project: removed, changedLeads: changed };
 }

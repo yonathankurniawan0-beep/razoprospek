@@ -2,7 +2,6 @@ function bindDashboard() {
   document.querySelectorAll("[data-dash-goto]").forEach((b) => {
     b.onclick = () => {
       currentView = b.dataset.dashGoto;
-      if (currentView === "crm") crmFilter.projectId = "__list";
       render();
     };
   });
@@ -275,13 +274,13 @@ function openImportModal(preselectedProjectId) {
   };
 }
 
-/* ---------- CRM (tampilan ala referensi Gmap Prospek, 2026-12-22) ----------
-   Landing: daftar proyek CRM ("Semua proyek CRM"). Klik proyek ->
-   tampilan CRM proyek: header + tombol Broadcast WhatsApp, toggle
-   Daftar|Pipeline, kartu pencarian + chip status, tabel prospek.
-   projectId "__list" = landing, "" = semua proyek, "__tanpa" = tanpa
-   proyek, selain itu id proyek. */
-const crmFilter = { status: "", dueOnly: false, q: "", projectId: "__list" };
+/* ---------- CRM ----------
+   Tab CRM langsung membuka list: toolbar berisi pemilih proyek
+   (dropdown), toggle Daftar|Pipeline, dan tombol Broadcast WhatsApp;
+   mengganti proyek langsung mengubah list/pipeline/chip/broadcast.
+   projectId "" = semua proyek, "__tanpa" = tanpa proyek, selain itu
+   id proyek. Pilihan tersimpan di UI state (refresh tetap). */
+const crmFilter = { status: "", dueOnly: false, q: "", projectId: "" };
 const BROADCAST_MAX = 50;
 const BROADCAST_CHUNK = 10;
 
@@ -320,14 +319,34 @@ function crmProjectMeta(projectId) {
 }
 
 function viewCRM() {
-  if (crmFilter.projectId === "__list") return viewCRMProjects();
+  /* Nilai lama "__list" (landing versi sebelumnya) dan proyek yang
+     sudah terhapus jatuh ke "Semua proyek". */
+  if (crmFilter.projectId === "__list" ||
+      (crmFilter.projectId && crmFilter.projectId !== "__tanpa" &&
+       !projectById(crmFilter.projectId))) {
+    crmFilter.projectId = "";
+  }
   const meta = crmProjectMeta(crmFilter.projectId);
   const crm = meta.crm;
+  const crmAll = crmLeads();
+  const tanpaCount = crmAll.filter((l) => !l.projectId).length;
+  const projectOptions = [
+    ["", "Semua proyek (" + crmAll.length + ")"],
+    ...state.projects.map((p) => [p.id, projectDisplayName(p) + " (" +
+      crmAll.filter((l) => l.projectId === p.id).length + ")"]),
+  ];
+  if (tanpaCount || crmFilter.projectId === "__tanpa") {
+    projectOptions.push(["__tanpa", "Tanpa proyek (" + tanpaCount + ")"]);
+  }
   const header = `
     <div class="crm-toolbar">
-      <button type="button" class="crm-back" id="crmBackBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-        Semua proyek CRM</button>
+      <label class="crm-project-picker" for="crmProjectSelect">
+        <span>Proyek</span>
+        <select id="crmProjectSelect" aria-label="Pilih proyek CRM">
+          ${projectOptions.map(([v, t]) =>
+            `<option value="${esc(v)}" ${v === crmFilter.projectId ? "selected" : ""}>${esc(t)}</option>`).join("")}
+        </select>
+      </label>
       <div class="crm-mode-toggle" role="tablist" aria-label="Mode tampilan CRM">
         <button type="button" data-crm-mode="daftar" aria-pressed="${crmMode === "daftar"}" class="${crmMode === "daftar" ? "active" : ""}">Daftar</button>
         <button type="button" data-crm-mode="pipeline" aria-pressed="${crmMode === "pipeline"}" class="${crmMode === "pipeline" ? "active" : ""}">Pipeline</button>
@@ -337,59 +356,16 @@ function viewCRM() {
         Broadcast WhatsApp</button>
     </div>`;
   if (!crm.length) {
-    return header + emptyState("Belum ada prospek CRM di sini",
-      "Masukkan prospek ke CRM dari menu Prospek, lalu kelola tindak lanjutnya di sini.");
+    if (!crmAll.length) {
+      return header + emptyState("CRM masih kosong",
+        "Buka menu Prospek, pilih lead potensial, lalu klik Masukkan ke CRM. " +
+        "Prospeknya akan langsung tampil di list ini.");
+    }
+    return header + emptyState("Belum ada prospek CRM di " + meta.nama,
+      "Pilih proyek lain di pemilih proyek di atas, atau masukkan prospek " +
+      "ke CRM dari menu Prospek.");
   }
   return header + (crmMode === "pipeline" ? crmPipeline(crm) : crmList(crm));
-}
-
-function viewCRMProjects() {
-  const crmAll = crmLeads();
-  // "Semua proyek" bukan kartu: angka keseluruhannya jadi ringkasan di
-  // header, grid di bawah hanya proyek asli (+ Tanpa proyek bila ada).
-  const entries = state.projects.map((p) => crmProjectMeta(p.id));
-  const tanpa = crmProjectMeta("__tanpa");
-  if (tanpa.crm.length) entries.push(tanpa);
-  const totalBelum = crmAll.filter((l) => l.status === "Belum dihubungi").length;
-  const totalDeal = crmAll.filter((l) => l.status === "Deal").length;
-  const totalDue = crmAll.filter(followupDue).length;
-  const summary = `
-    <div class="crm-summary">
-      <div class="crm-summary-stats" aria-label="Ringkasan keseluruhan CRM">
-        <span class="crm-summary-item"><strong>${crmAll.length}</strong> prospek di CRM</span>
-        <span class="crm-summary-item"><strong>${totalBelum}</strong> belum dihubungi</span>
-        <span class="crm-summary-item${totalDue ? " crm-summary-due" : ""}"><strong>${totalDue}</strong> follow-up jatuh tempo</span>
-        <span class="crm-summary-item"><strong>${totalDeal}</strong> deal</span>
-      </div>
-    </div>`;
-  const folderIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h9A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>`;
-  const cards = entries.map((m) => {
-    const belum = m.crm.filter((l) => l.status === "Belum dihubungi").length;
-    const deal = m.crm.filter((l) => l.status === "Deal").length;
-    const due = m.crm.filter(followupDue).length;
-    const tanpaProyek = m.id === "__tanpa";
-    return `<article class="project-item crm-project-card${tanpaProyek ? " crm-project-tanpa" : ""}">
-      <div class="project-head">
-        <span class="project-icon" aria-hidden="true">${folderIcon}</span>
-        <div class="project-head-text">
-          <h3 title="${esc(m.nama)}">${esc(m.nama)}</h3>
-          ${m.sub ? `<p class="project-meta">${esc(m.sub)}</p>` : ""}
-        </div>
-      </div>
-      <div class="project-stats crm-project-stats">
-        <div><strong>${m.crm.length}</strong><span>Prospek di CRM</span></div>
-        <div><strong>${belum}</strong><span>Belum dihubungi</span></div>
-        <div${due ? ' class="crm-stat-due"' : ""}><strong>${due}</strong><span>Follow-up jatuh tempo</span></div>
-        <div><strong>${deal}</strong><span>Deal</span></div>
-      </div>
-      <div class="row-actions project-actions">
-        <button type="button" class="btn btn-sm btn-primary" data-crm-project="${esc(m.id)}">Buka CRM</button>
-      </div>
-    </article>`;
-  }).join("");
-  return summary + `
-    <div class="project-list crm-project-grid">${cards}</div>
-    ${crmAll.length ? "" : '<p class="hint" style="margin-top:.9rem">CRM masih kosong — buka menu Prospek, pilih lead potensial, lalu klik Masukkan ke CRM.</p>'}`;
 }
 
 function crmPipeline(crm) {
@@ -527,11 +503,11 @@ function crmList(crm) {
 }
 
 function bindCRM() {
-  document.querySelectorAll("[data-crm-project]").forEach((b) => {
-    b.onclick = () => { crmFilter.projectId = b.dataset.crmProject; render(); };
-  });
-  const back = document.getElementById("crmBackBtn");
-  if (back) back.onclick = () => { crmFilter.projectId = "__list"; render(); };
+  const projectSelect = document.getElementById("crmProjectSelect");
+  if (projectSelect) projectSelect.onchange = () => {
+    crmFilter.projectId = projectSelect.value;
+    render();
+  };
   const broadcastBtn = document.getElementById("crmBroadcastBtn");
   if (broadcastBtn) broadcastBtn.onclick = () => openBroadcast(crmFilter.projectId);
   document.querySelectorAll("[data-crm-mode]").forEach((b) => {
@@ -2947,8 +2923,8 @@ async function loadRemoteData(generation, localData) {
     if (prospekFilter.projectId && prospekFilter.projectId !== "__tanpa" &&
         !projectById(prospekFilter.projectId)) prospekFilter.projectId = "";
     if (crmFilter.projectId && crmFilter.projectId !== "__tanpa" &&
-        crmFilter.projectId !== "__list" && !projectById(crmFilter.projectId)) {
-      crmFilter.projectId = "__list";
+        !projectById(crmFilter.projectId)) {
+      crmFilter.projectId = "";
     }
     saveState();
     render();
@@ -3280,7 +3256,7 @@ function restoreUiState() {
   crmFilter.status = STATUSES.includes(cf.status) ? cf.status : "";
   crmFilter.dueOnly = !!cf.dueOnly;
   crmFilter.q = uiString(cf.q);
-  crmFilter.projectId = uiString(cf.projectId);
+  crmFilter.projectId = cf.projectId === "__list" ? "" : uiString(cf.projectId);
   crmMode = saved.crmMode === "pipeline" ? "pipeline" : "daftar";
 }
 function persistUiState() {
@@ -3421,7 +3397,6 @@ function init() {
       detailLeadId = null;
       detailDraft = null;
       detailWaDraft = null;
-      if (currentView === "crm") crmFilter.projectId = "__list";
       setSidebarOpen(false);
       render();
     };

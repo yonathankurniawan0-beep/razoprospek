@@ -193,12 +193,14 @@ terhubung; fitur lain tidak terpengaruh.
   **Lampiran prospek** (upload gambar/PDF maks 5 MB per file dan 20 file
   per prospek ke bucket privat Supabase Storage `lampiran`; mode lokal
   hanya mencatat nama file, file-nya tidak tersimpan).
-- **CRM** — daftar proyek CRM; klik proyek untuk membuka CRM-nya: tampilan
-  Daftar (tabel prospek, status dropdown, catatan inline, chip filter
+- **CRM** — langsung membuka list CRM; pemilih proyek di toolbar
+  (Semua proyek / proyek tertentu / Tanpa proyek) langsung mengubah
+  cakupan list: tampilan Daftar (tabel prospek, status dropdown,
+  catatan inline, chip filter
   status/follow-up) dan Pipeline kanban 6 tahap (Belum dihubungi,
   Dihubungi, Tertarik, Negosiasi, Deal, Tidak lanjut) dengan drag-and-drop.
   Tombol **Broadcast WhatsApp** membuka popup kirim pesan template ke
-  prospek CRM proyek tersebut (maksimal 50 penerima, bawaan hanya yang
+  prospek CRM proyek terpilih (atau semua proyek; maksimal 50 penerima, bawaan hanya yang
   WA-nya aktif, jeda antar pesan) lewat Edge Function
   `broadcast-whatsapp` dan gateway yang sama dengan Cek WhatsApp;
   panduan + peringatan risikonya di
@@ -207,7 +209,7 @@ terhubung; fitur lain tidak terpengaruh.
   singkat, Follow-up) yang bisa diedit; variabel `{{nama_bisnis}}`,
   `{{kota}}`, `{{kategori}}`, `{{nama_proyek}}` terisi otomatis. Kirim satu-satu dari detail
   prospek lewat `wa.me`; status dan riwayat tercatat otomatis. Broadcast
-  ke satu proyek tersedia di menu CRM dengan rem pengiriman (lihat di atas).
+  per proyek terpilih (atau semua proyek) tersedia di menu CRM dengan rem pengiriman (lihat di atas).
 - **Aktivitas** — daftar follow-up terjadwal, yang terlambat/hari ini
   ditandai, bisa ditandai selesai.
 - **Laporan** — funnel Masuk CRM → Dihubungi → Tertarik/Negosiasi → Deal,
