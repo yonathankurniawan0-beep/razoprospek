@@ -329,7 +329,7 @@ function openManualProspekModal() {
         <div class="manual-wide"><label for="mMaps">Link Google Maps</label>
           <input id="mMaps" placeholder="https://maps.google.com/…" inputmode="url" autocomplete="off"></div>
         <div class="manual-wide"><label for="mCatatan">Catatan singkat</label>
-          <input id="mCatatan" placeholder="Contoh: tanya harga renovasi dapur di Threads" autocomplete="off"></div>
+          <textarea id="mCatatan" rows="3" placeholder="Contoh: tanya harga renovasi dapur di Threads" autocomplete="off"></textarea></div>
       </div>
       <p class="hint manual-hint">* wajib diisi. Data boleh tidak lengkap — isi minimal satu jalur kontak: nomor telepon atau username/link profil. Kontak yang sudah terdaftar tidak akan ditambahkan lagi.</p>
       <div class="modal-actions manual-actions">
