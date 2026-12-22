@@ -2,6 +2,7 @@ function bindDashboard() {
   document.querySelectorAll("[data-dash-goto]").forEach((b) => {
     b.onclick = () => {
       currentView = b.dataset.dashGoto;
+      if (currentView === "crm") crmFilter.projectId = "__list";
       render();
     };
   });
@@ -247,8 +248,15 @@ function openImportModal(preselectedProjectId) {
   };
 }
 
-/* ---------- CRM ---------- */
-const crmFilter = { status: "", dueOnly: false, q: "", projectId: "" };
+/* ---------- CRM (tampilan ala referensi Gmap Prospek, 2026-12-22) ----------
+   Landing: daftar proyek CRM ("Semua proyek CRM"). Klik proyek ->
+   tampilan CRM proyek: header + tombol Broadcast WhatsApp, toggle
+   Daftar|Pipeline, kartu pencarian + chip status, tabel prospek.
+   projectId "__list" = landing, "" = semua proyek, "__tanpa" = tanpa
+   proyek, selain itu id proyek. */
+const crmFilter = { status: "", dueOnly: false, q: "", projectId: "__list" };
+const BROADCAST_MAX = 50;
+const BROADCAST_CHUNK = 10;
 
 function setStatus(lead, status) {
   lead.inCRM = true;
@@ -258,42 +266,99 @@ function setStatus(lead, status) {
   syncLead(lead);
 }
 
+function crmProjectMeta(projectId) {
+  const crm = crmLeads().filter((l) => matchProjectFilter(l, projectId));
+  if (projectId === "") {
+    return { id: "", nama: "Semua proyek", sub: "Seluruh prospek CRM dari semua proyek",
+      crm, subtitle: "Semua proyek · " + crm.length + " prospek di CRM" };
+  }
+  if (projectId === "__tanpa") {
+    return { id: "__tanpa", nama: "Tanpa proyek", sub: "Prospek CRM yang belum masuk proyek",
+      crm, subtitle: "Tanpa proyek · " + crm.length + " prospek di CRM" };
+  }
+  const p = projectById(projectId);
+  const meta = p ? [p.kataKunci, p.area].filter(Boolean).join(" · ") : "";
+  return { id: projectId, nama: p ? p.nama : "Proyek", sub: meta, crm,
+    subtitle: (meta ? meta + " · " : "") + crm.length + " prospek di CRM" };
+}
+
 function viewCRM() {
-  const crmAll = crmLeads();
-  if (!crmAll.length) {
-    return emptyState("CRM masih kosong",
-      "Buka menu Prospek, pilih lead yang potensial, lalu klik Masukkan ke CRM.");
-  }
-  const crm = crmAll.filter((l) => matchProjectFilter(l, crmFilter.projectId));
-  const projectBar = `<div class="toolbar">
-    <div class="toolbar-field toolbar-field-wide"><label for="crmProyek">Proyek</label>
-      <select id="crmProyek">${projectFilterOptions("Semua proyek").map(([v, t]) =>
-        `<option value="${esc(v)}" ${crmFilter.projectId === v ? "selected" : ""}>${esc(t)}</option>`).join("")}
-      </select></div>
-    <span class="hint">${crm.length} dari ${crmAll.length} prospek CRM ditampilkan</span>
-  </div>`;
-  const tabs = `<div class="tabs">
-    <button type="button" data-crm-mode="pipeline" aria-pressed="${crmMode === "pipeline"}" class="${crmMode === "pipeline" ? "active" : ""}">Pipeline</button>
-    <button type="button" data-crm-mode="daftar" aria-pressed="${crmMode === "daftar"}" class="${crmMode === "daftar" ? "active" : ""}">Daftar</button>
-  </div>`;
+  if (crmFilter.projectId === "__list") return viewCRMProjects();
+  const meta = crmProjectMeta(crmFilter.projectId);
+  const crm = meta.crm;
+  const header = `
+    <button type="button" class="crm-back" id="crmBackBtn">← Semua proyek CRM</button>
+    <div class="crm-head">
+      <div class="crm-head-text">
+        <p class="page-eyebrow">CRM Proyek</p>
+        <h2 class="crm-title">${esc(meta.nama)}</h2>
+        <p class="crm-subtitle">${esc(meta.subtitle)}</p>
+      </div>
+      <button type="button" class="btn btn-primary crm-broadcast-btn" id="crmBroadcastBtn">Broadcast WhatsApp</button>
+    </div>
+    <div class="crm-mode-toggle" role="tablist" aria-label="Mode tampilan CRM">
+      <button type="button" data-crm-mode="daftar" aria-pressed="${crmMode === "daftar"}" class="${crmMode === "daftar" ? "active" : ""}">Daftar</button>
+      <button type="button" data-crm-mode="pipeline" aria-pressed="${crmMode === "pipeline"}" class="${crmMode === "pipeline" ? "active" : ""}">Pipeline</button>
+    </div>`;
   if (!crm.length) {
-    return projectBar + tabs + emptyState("Tidak ada prospek CRM di proyek ini",
-      "Pilih proyek lain, atau masukkan prospek proyek ini ke CRM dari menu Prospek.");
+    return header + emptyState("Belum ada prospek CRM di sini",
+      "Masukkan prospek ke CRM dari menu Prospek, lalu kelola tindak lanjutnya di sini.");
   }
-  return projectBar + tabs + (crmMode === "pipeline" ? crmPipeline(crm) : crmList(crm));
+  return header + (crmMode === "pipeline" ? crmPipeline(crm) : crmList(crm));
+}
+
+function viewCRMProjects() {
+  const crmAll = crmLeads();
+  const entries = [crmProjectMeta(""),
+    ...state.projects.map((p) => crmProjectMeta(p.id))];
+  const tanpa = crmProjectMeta("__tanpa");
+  if (tanpa.crm.length) entries.push(tanpa);
+  const rows = entries.map((m) => {
+    const belum = m.crm.filter((l) => l.status === "Belum dihubungi").length;
+    const deal = m.crm.filter((l) => l.status === "Deal").length;
+    const due = m.crm.filter(followupDue).length;
+    return `<article class="crm-project-row">
+      <div class="crm-project-main">
+        <strong>${esc(m.nama)}</strong>
+        <div class="sub">${esc(m.sub || "—")}</div>
+        <div class="crm-project-stats">
+          <span><strong>${m.crm.length}</strong> prospek di CRM</span>
+          <span><strong>${belum}</strong> belum dihubungi</span>
+          <span><strong>${due}</strong> follow-up jatuh tempo</span>
+          <span><strong>${deal}</strong> deal</span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" data-crm-project="${esc(m.id)}">Buka CRM</button>
+    </article>`;
+  }).join("");
+  return `
+    <div class="crm-head">
+      <div class="crm-head-text">
+        <p class="page-eyebrow">CRM</p>
+        <h2 class="crm-title">Semua proyek CRM</h2>
+        <p class="crm-subtitle">${crmAll.length} prospek di CRM dari ${state.projects.length} proyek. Pilih proyek untuk mengelola prospek dan broadcast WhatsApp-nya.</p>
+      </div>
+    </div>
+    <div class="card crm-projects-card">${rows ||
+      '<p class="hint">Belum ada proyek. Buat proyek di menu Proyek, import lead, lalu masukkan prospek ke CRM.</p>'}
+    </div>
+    ${crmAll.length ? "" : '<p class="hint" style="margin-top:.8rem">CRM masih kosong — buka menu Prospek, pilih lead potensial, lalu klik Masukkan ke CRM.</p>'}`;
 }
 
 function crmPipeline(crm) {
+  const q = crmFilter.q.trim().toLowerCase();
+  const pool = q ? crm.filter((l) =>
+    (l.nama + " " + l.telepon + " " + l.catatan).toLowerCase().includes(q)) : crm;
   const cols = STATUSES.map((status) => {
-    const items = crm.filter((l) => l.status === status)
+    const items = pool.filter((l) => l.status === status)
       .sort((a, b) => b.skor - a.skor);
     const cards = items.map((l) => `
       <article class="kcard" draggable="true" data-drag-id="${esc(l.id)}">
         <strong>${esc(l.nama)}</strong>
-        <div class="meta">${esc(l.kota)}, ${esc(l.wilayah)} · Skor ${l.skor} · Tier ${esc(l.tier || "-")}
+        <div class="meta">${esc(l.kota)}, ${esc(l.wilayah)} · Tier ${esc(l.tier || "-")}
           ${l.followupTanggal && !l.followupSelesai ? "<br>Follow-up: " + esc(fmtDate(l.followupTanggal)) : ""}
           ${l.status === "Deal" && l.nilaiDeal ? "<br>" + esc(fmtRupiah(l.nilaiDeal)) : ""}</div>
-        <div class="meta">${websitePill(l)} ${projectPill(l)}</div>
+        <div class="meta">${websitePill(l)} ${waBadge(l)}</div>
         <label class="hint" for="st-${esc(l.id)}">Pindah tahap</label>
         <select id="st-${esc(l.id)}" data-status-select="${esc(l.id)}">
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
@@ -315,65 +380,97 @@ function crmPipeline(crm) {
 function crmList(crm) {
   const q = crmFilter.q.trim().toLowerCase();
   const list = crm.filter((l) => {
-    if (crmFilter.status && l.status !== crmFilter.status) return false;
-    if (crmFilter.dueOnly && !followupDue(l)) return false;
+    if (crmFilter.dueOnly) { if (!followupDue(l)) return false; }
+    else if (crmFilter.status && l.status !== crmFilter.status) return false;
     if (q && !(l.nama + " " + l.telepon + " " + l.catatan).toLowerCase().includes(q)) return false;
     return true;
   }).sort((a, b) => b.skor - a.skor);
-  const chips = [["", "Semua", crm.length],
+  const dueCount = crm.filter(followupDue).length;
+  const chips = [["", "Semua", crm.length], ["__due", "Follow-up hari ini", dueCount],
     ...STATUSES.map((s) => [s, s, crm.filter((l) => l.status === s).length])];
+  const activeChip = crmFilter.dueOnly ? "__due" : crmFilter.status;
   return `
-  <div class="filters filters-crm">
-    <div><label for="crmQ">Cari nama, nomor, atau catatan</label>
-      <input id="crmQ" type="search" value="${esc(crmFilter.q)}"></div>
-    <div><label for="crmDue">Follow-up</label>
-      <select id="crmDue">
-        <option value="" ${!crmFilter.dueOnly ? "selected" : ""}>Semua</option>
-        <option value="1" ${crmFilter.dueOnly ? "selected" : ""}>Jatuh tempo hari ini / terlambat (${crm.filter(followupDue).length})</option>
-      </select></div>
-  </div>
-  <div class="tabs">${chips.map(([v, t, n]) =>
-    `<button type="button" data-crm-status="${esc(v)}" aria-pressed="${crmFilter.status === v}" class="${crmFilter.status === v ? "active" : ""}">${esc(t)} (${n})</button>`).join("")}</div>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Prospek</th><th>Status</th><th>Follow-up</th><th>Catatan</th><th>Aksi</th></tr></thead>
-    <tbody>${list.map((l) => `<tr>
-      <td><strong>${esc(l.nama)}</strong><div class="sub">${esc(l.kota)}, ${esc(l.wilayah)} · Skor ${l.skor}</div>
-        <div class="sub">${websitePill(l)} ${projectPill(l)}</div></td>
-      <td><select data-status-select="${esc(l.id)}" aria-label="Status ${esc(l.nama)}">
-        ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
-      </select></td>
-      <td>${l.followupTanggal && !l.followupSelesai ? esc(fmtDate(l.followupTanggal)) + '<div class="sub">' + esc(l.followupTindakan) + "</div>" : '<span class="hint">-</span>'}</td>
-      <td>${esc(l.catatan || "-")}</td>
-      <td><div class="row-actions">
-        <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
-        ${waLink(l)}
-      </div></td></tr>`).join("") ||
-      '<tr><td colspan="5" class="empty">Tidak ada prospek yang cocok.</td></tr>'}
-    </tbody></table></div>`;
+  <div class="card crm-list-card">
+    <form class="crm-search" id="crmSearchForm">
+      <input id="crmQ" type="search" placeholder="Cari nama bisnis, nomor, atau catatan"
+        value="${esc(crmFilter.q)}" aria-label="Cari nama bisnis, nomor, atau catatan">
+      <button class="btn" type="submit">Cari</button>
+    </form>
+    <div class="crm-chips">${chips.map(([v, t, n]) =>
+      `<button type="button" data-crm-chip="${esc(v)}" aria-pressed="${activeChip === v}"
+        class="crm-chip${activeChip === v ? " active" : ""}">${esc(t)}
+        <span class="crm-chip-count${v === "__due" ? " amber" : ""}">${n}</span></button>`).join("")}
+    </div>
+    <div class="table-wrap crm-table-wrap"><table class="crm-table">
+      <thead><tr><th>Prospek</th><th>Status</th><th>Follow-up</th><th>Catatan</th><th>Aksi</th></tr></thead>
+      <tbody>${list.map((l) => `<tr>
+        <td><strong>${esc(l.nama)}</strong>
+          <div class="sub">${esc(l.telepon)} ${waBadge(l)}</div></td>
+        <td><select class="crm-status-select" data-status-select="${esc(l.id)}" aria-label="Status ${esc(l.nama)}">
+          ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
+        </select></td>
+        <td>${l.followupTanggal && !l.followupSelesai
+          ? esc(fmtDate(l.followupTanggal)) +
+            (l.followupTindakan ? '<div class="sub">' + esc(l.followupTindakan) + "</div>" : "")
+          : '<span class="hint">—</span>'}</td>
+        <td><input class="crm-note-input" data-crm-note="${esc(l.id)}" value="${esc(l.catatan || "")}"
+          placeholder="+ Tambahkan catatan" aria-label="Catatan ${esc(l.nama)}"></td>
+        <td><div class="row-actions crm-row-actions">
+          <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
+          <button class="crm-remove-btn" type="button" data-crm-remove="${esc(l.id)}"
+            title="Keluarkan ${esc(l.nama)} dari CRM">🗑 Hapus</button>
+        </div></td></tr>`).join("") ||
+        '<tr><td colspan="5" class="empty">Tidak ada prospek yang cocok.</td></tr>'}
+      </tbody></table></div>
+  </div>`;
 }
 
 function bindCRM() {
+  document.querySelectorAll("[data-crm-project]").forEach((b) => {
+    b.onclick = () => { crmFilter.projectId = b.dataset.crmProject; render(); };
+  });
+  const back = document.getElementById("crmBackBtn");
+  if (back) back.onclick = () => { crmFilter.projectId = "__list"; render(); };
+  const broadcastBtn = document.getElementById("crmBroadcastBtn");
+  if (broadcastBtn) broadcastBtn.onclick = () => openBroadcast(crmFilter.projectId);
   document.querySelectorAll("[data-crm-mode]").forEach((b) => {
     b.onclick = () => { crmMode = b.dataset.crmMode; render(); };
   });
-  document.querySelectorAll("[data-crm-status]").forEach((b) => {
-    b.onclick = () => { crmFilter.status = b.dataset.crmStatus; render(); };
+  document.querySelectorAll("[data-crm-chip]").forEach((b) => {
+    b.onclick = () => {
+      const v = b.dataset.crmChip;
+      crmFilter.dueOnly = v === "__due";
+      crmFilter.status = v === "__due" ? "" : v;
+      render();
+    };
   });
-  const proyekSel = document.getElementById("crmProyek");
-  if (proyekSel) proyekSel.onchange = () => { crmFilter.projectId = proyekSel.value; render(); };
-  const q = document.getElementById("crmQ");
-  if (q) q.addEventListener("input", () => {
-    lastSearchCursor = q.selectionStart; crmFilter.q = q.value; render(); restoreFocus("crmQ");
-  });
-  const due = document.getElementById("crmDue");
-  if (due) due.onchange = () => { crmFilter.dueOnly = due.value === "1"; render(); };
+  const searchForm = document.getElementById("crmSearchForm");
+  if (searchForm) searchForm.onsubmit = (e) => {
+    e.preventDefault();
+    crmFilter.q = document.getElementById("crmQ").value;
+    render();
+  };
   document.querySelectorAll("[data-status-select]").forEach((sel) => {
     sel.onchange = () => {
       const lead = leadById(sel.dataset.statusSelect);
       if (lead) { setStatus(lead, sel.value); render(); showNotice(lead.nama + " → " + sel.value); }
     };
   });
-  /* Drag and drop HTML5 */
+  document.querySelectorAll("[data-crm-note]").forEach((input) => {
+    const save = () => {
+      const lead = leadById(input.dataset.crmNote);
+      if (!lead || lead.catatan === input.value) return;
+      lead.catatan = input.value;
+      saveState(); syncLead(lead);
+      showNotice("Catatan " + lead.nama + " disimpan.");
+    };
+    input.addEventListener("change", save);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); input.blur(); } });
+  });
+  document.querySelectorAll("[data-crm-remove]").forEach((b) => {
+    b.onclick = () => openCRMRemoveConfirm(b.dataset.crmRemove);
+  });
+  /* Drag and drop HTML5 (mode Pipeline) */
   document.querySelectorAll("[data-drag-id]").forEach((card) => {
     card.addEventListener("dragstart", (e) => {
       e.dataTransfer.setData("text/plain", card.dataset.dragId);
@@ -394,6 +491,340 @@ function bindCRM() {
       }
     });
   });
+}
+
+/* Hapus di tabel CRM = keluarkan dari CRM (prospek tetap ada di
+   daftar Prospek beserta catatan/riwayatnya), bukan hapus permanen. */
+function openCRMRemoveConfirm(id) {
+  const lead = leadById(id);
+  if (!lead) return;
+  document.getElementById("modalTitle").textContent = "Keluarkan dari CRM?";
+  document.getElementById("modalBody").innerHTML = `
+    <p style="margin-top:0"><strong>${esc(lead.nama)}</strong> akan dikeluarkan dari CRM.
+      Prospeknya <strong>tidak dihapus</strong> — tetap ada di daftar Prospek
+      beserta catatan dan riwayatnya, dan bisa dimasukkan lagi kapan saja.</p>
+    <div class="modal-actions">
+      <button class="btn btn-danger" type="button" id="crmRemoveConfirm">Ya, keluarkan dari CRM</button>
+      <button class="btn" type="button" id="crmRemoveCancel">Batal</button>
+    </div>`;
+  openModal();
+  document.getElementById("crmRemoveCancel").onclick = closeDetail;
+  document.getElementById("crmRemoveConfirm").onclick = () => {
+    lead.inCRM = false;
+    saveState(); syncLead(lead);
+    closeDetail(); render();
+    showNotice(lead.nama + " dikeluarkan dari CRM.");
+  };
+}
+
+/* ---------- Broadcast WhatsApp (popup ala referensi) ----------
+   Langkah: 1) pilih template + sunting isi, 2) periksa penerima,
+   3) konfirmasi akhir -> kirim lewat Edge Function broadcast-whatsapp
+   (gateway Fonnte/WuzAPI, token hanya di server). Maksimal 50 penerima
+   sekali broadcast, dikirim per kelompok 10 dengan jeda antar pesan
+   di backend. Penerima bawaan hanya yang WA-nya terbukti aktif;
+   "Jangan dihubungi" dan nomor non-HP selalu dikeluarkan. */
+let broadcastState = null;
+
+function broadcastRecipientPool(projectId) {
+  const crm = crmProjectMeta(projectId).crm;
+  const excluded = { jangan: 0, nonHp: 0 };
+  const recipients = [];
+  for (const lead of crm) {
+    if (lead.preferensi === "Jangan dihubungi") { excluded.jangan++; continue; }
+    if (!isValidMobilePhone(lead.telepon)) { excluded.nonHp++; continue; }
+    recipients.push(lead);
+  }
+  recipients.sort((a, b) =>
+    (b.waStatus === "aktif") - (a.waStatus === "aktif") || b.skor - a.skor);
+  return { recipients, excluded, totalCrm: crm.length };
+}
+
+function openBroadcast(projectId) {
+  const meta = crmProjectMeta(projectId);
+  const pool = broadcastRecipientPool(projectId);
+  const checked = new Set();
+  for (const lead of pool.recipients) {
+    if (lead.waStatus === "aktif" && checked.size < BROADCAST_MAX) checked.add(lead.id);
+  }
+  broadcastState = {
+    projectId, meta, pool, checked,
+    templateId: state.templates[0] ? state.templates[0].id : "",
+    message: state.templates[0] ? state.templates[0].isi : "",
+    saveToTemplate: true, updateStatus: true,
+    step: 1, sending: false, results: null,
+  };
+  renderBroadcastModal();
+  openModal();
+}
+
+function broadcastModalHead() {
+  const s = broadcastState;
+  return `<p class="page-eyebrow" style="margin-top:0">Broadcast WhatsApp</p>
+    <p class="crm-subtitle" style="margin:.1rem 0 1rem">${esc(s.meta.subtitle)}</p>`;
+}
+
+function renderBroadcastModal() {
+  const s = broadcastState;
+  if (!s) return;
+  document.getElementById("modalTitle").textContent = "CRM " + s.meta.nama;
+  if (s.step === 1) renderBroadcastStep1();
+  else if (s.step === 2) renderBroadcastStep2();
+  else renderBroadcastStep3();
+}
+
+function renderBroadcastStep1() {
+  const s = broadcastState;
+  const tplOptions = state.templates.map((t) =>
+    `<option value="${esc(t.id)}" ${t.id === s.templateId ? "selected" : ""}>${esc(t.nama)}</option>`).join("");
+  document.getElementById("modalBody").innerHTML = `
+    ${broadcastModalHead()}
+    <label for="bcTemplate">Template pesan</label>
+    <select id="bcTemplate">${tplOptions}</select>
+    <label for="bcMessage" style="margin-top:.9rem">Isi pesan
+      <span class="hint" style="font-weight:500">periksa sekali lagi sebelum dikirim</span></label>
+    <textarea id="bcMessage" rows="9">${esc(s.message)}</textarea>
+    <p class="hint"><code>{{nama_bisnis}}</code> dan <code>{{nama_projek}}</code>
+      otomatis diganti untuk setiap penerima. Variabel lain yang tersedia:
+      <code>{{kota}}</code> <code>{{kategori}}</code>.</p>
+    <label class="bc-check"><input type="checkbox" id="bcSaveTemplate" ${s.saveToTemplate ? "checked" : ""}>
+      <span>Simpan perubahan ini ke template</span></label>
+    <label class="bc-check"><input type="checkbox" id="bcUpdateStatus" ${s.updateStatus ? "checked" : ""}>
+      <span>Ubah status prospek <strong>Belum dihubungi</strong> menjadi <strong>Dihubungi</strong>
+      setelah pesan diterima gateway</span></label>
+    <div class="modal-actions">
+      <button class="btn btn-primary" type="button" id="bcNext">Lanjut: periksa penerima</button>
+      <button class="btn" type="button" id="bcCancel">Batal</button>
+    </div>`;
+  const tplSel = document.getElementById("bcTemplate");
+  tplSel.onchange = () => {
+    s.templateId = tplSel.value;
+    const tpl = state.templates.find((t) => t.id === tplSel.value);
+    s.message = tpl ? tpl.isi : "";
+    document.getElementById("bcMessage").value = s.message;
+  };
+  document.getElementById("bcCancel").onclick = closeDetail;
+  document.getElementById("bcNext").onclick = () => {
+    s.message = document.getElementById("bcMessage").value;
+    s.saveToTemplate = document.getElementById("bcSaveTemplate").checked;
+    s.updateStatus = document.getElementById("bcUpdateStatus").checked;
+    if (!s.message.trim()) {
+      showNotice("Isi pesan masih kosong. Tulis pesannya dulu sebelum lanjut.", true);
+      document.getElementById("bcMessage").focus();
+      return;
+    }
+    if (s.saveToTemplate) {
+      const tpl = state.templates.find((t) => t.id === s.templateId);
+      if (tpl && tpl.isi !== s.message) {
+        tpl.isi = s.message;
+        saveState(); syncTemplate(tpl);
+      }
+    }
+    s.step = 2;
+    renderBroadcastModal();
+  };
+}
+
+function broadcastWaLabel(lead) {
+  if (lead.waStatus === "aktif") return '<span class="wa-status wa-aktif"><span class="wa-dot"></span>WA aktif</span>';
+  if (lead.waStatus === "tidak_aktif") return '<span class="wa-status wa-tidak"><span class="wa-dot"></span>WA tidak aktif</span>';
+  return '<span class="wa-status wa-belum"><span class="wa-dot"></span>Belum dicek</span>';
+}
+
+function renderBroadcastStep2() {
+  const s = broadcastState;
+  const { recipients, excluded, totalCrm } = s.pool;
+  const aktifCount = recipients.filter((l) => l.waStatus === "aktif").length;
+  const rows = recipients.map((l) => `
+    <label class="bc-recipient">
+      <input type="checkbox" data-bc-recipient="${esc(l.id)}" ${s.checked.has(l.id) ? "checked" : ""}>
+      <span class="bc-recipient-main"><strong>${esc(l.nama)}</strong>
+        <span class="sub">${esc(l.telepon)} · ${esc(l.status)}</span></span>
+      ${broadcastWaLabel(l)}
+    </label>`).join("");
+  document.getElementById("modalBody").innerHTML = `
+    ${broadcastModalHead()}
+    <p style="margin-top:0">Periksa penerima broadcast untuk <strong>${esc(s.meta.nama)}</strong>.
+      Secara bawaan hanya prospek yang <strong>WA-nya terbukti aktif</strong> yang terpilih
+      (${aktifCount} dari ${recipients.length} prospek bernomor HP valid).
+      Prospek <em>WA tidak aktif</em> / <em>Belum dicek</em> bisa kamu sertakan manual,
+      tapi pesan ke nomor yang tidak terdaftar WhatsApp akan gagal dan menambah risiko
+      pembatasan nomor gateway.</p>
+    ${excluded.jangan || excluded.nonHp ? `<p class="hint">Dikeluarkan otomatis:
+      ${excluded.jangan ? excluded.jangan + " prospek berpreferensi Jangan dihubungi" : ""}${excluded.jangan && excluded.nonHp ? " · " : ""}${excluded.nonHp ? excluded.nonHp + " prospek tanpa nomor HP valid" : ""}
+      (dari ${totalCrm} prospek CRM).</p>` : ""}
+    <p class="hint">Maksimal <strong>${BROADCAST_MAX} penerima</strong> sekali broadcast.
+      Pesan dikirim satu-satu dengan jeda antar pesan lewat nomor gateway Anda —
+      pengiriman massal tetap berisiko membuat nomor dibatasi/diblokir WhatsApp,
+      jadi gunakan secukupnya dan jangan berulang ke daftar yang sama.</p>
+    <div class="bc-recipient-list">${rows ||
+      '<p class="hint">Tidak ada penerima yang bisa dikirimi: semua prospek CRM di sini tanpa nomor HP valid atau berpreferensi Jangan dihubungi.</p>'}
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" type="button" id="bcSend"></button>
+      <button class="btn" type="button" id="bcBack">Kembali</button>
+      <button class="btn" type="button" id="bcCancel2">Batal</button>
+    </div>`;
+  const sendBtn = document.getElementById("bcSend");
+  const refreshSendBtn = () => {
+    sendBtn.textContent = "Kirim ke " + s.checked.size + " penerima";
+    sendBtn.disabled = s.checked.size === 0;
+  };
+  refreshSendBtn();
+  document.querySelectorAll("[data-bc-recipient]").forEach((cb) => {
+    cb.onchange = () => {
+      if (cb.checked && s.checked.size >= BROADCAST_MAX) {
+        cb.checked = false;
+        showNotice("Maksimal " + BROADCAST_MAX + " penerima sekali broadcast. " +
+          "Kurangi pilihan dulu, atau kirim sisanya pada broadcast berikutnya.", true);
+        return;
+      }
+      if (cb.checked) s.checked.add(cb.dataset.bcRecipient);
+      else s.checked.delete(cb.dataset.bcRecipient);
+      refreshSendBtn();
+    };
+  });
+  document.getElementById("bcBack").onclick = () => { s.step = 1; renderBroadcastModal(); };
+  document.getElementById("bcCancel2").onclick = closeDetail;
+  sendBtn.onclick = () => sendBroadcast();
+}
+
+function renderBroadcastStep3() {
+  const s = broadcastState;
+  const results = s.results || [];
+  const sent = results.filter((r) => r.ok).length;
+  const failed = results.filter((r) => !r.ok);
+  const rows = results.map((r) => {
+    const lead = leadById(r.client_id);
+    return `<div class="bc-result-row">
+      <span class="bc-recipient-main"><strong>${esc(lead ? lead.nama : r.client_id)}</strong>
+        <span class="sub">${esc(lead ? lead.telepon : "")}</span></span>
+      ${r.ok ? '<span class="wa-status wa-aktif"><span class="wa-dot"></span>Diterima gateway</span>'
+        : '<span class="wa-status wa-tidak"><span class="wa-dot"></span>Gagal' +
+          (r.reason ? ": " + esc(r.reason) : "") + "</span>"}
+    </div>`;
+  }).join("");
+  document.getElementById("modalBody").innerHTML = `
+    ${broadcastModalHead()}
+    ${s.sending
+      ? `<p style="margin-top:0">Mengirim broadcast… <strong>${esc(s.progressText || "")}</strong></p>
+         <p class="hint">Jangan tutup popup ini sampai selesai. Pesan dikirim satu-satu
+           dengan jeda antar pesan, jadi prosesnya memang memakan waktu.</p>`
+      : `<p style="margin-top:0">Broadcast selesai: <strong>${sent} pesan diterima gateway</strong>${failed.length ? ", <strong>" + failed.length + " gagal</strong>" : ""}.
+           "Diterima gateway" berarti pesan masuk antrean gateway untuk dikirim dari nomor Anda;
+           status prospek dan riwayat kontak sudah diperbarui untuk yang berhasil.</p>`}
+    <div class="bc-recipient-list">${rows}</div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" type="button" id="bcDone" ${s.sending ? "disabled" : ""}>Selesai</button>
+    </div>`;
+  const done = document.getElementById("bcDone");
+  if (done) done.onclick = () => { closeDetail(); render(); };
+}
+
+async function sendBroadcast() {
+  const s = broadcastState;
+  if (!s || s.sending) return;
+  const targets = [...s.checked].map(leadById).filter(Boolean)
+    .filter((l) => l.inCRM && l.preferensi !== "Jangan dihubungi" && isValidMobilePhone(l.telepon))
+    .slice(0, BROADCAST_MAX);
+  if (!targets.length) {
+    showNotice("Tidak ada penerima terpilih yang bisa dikirimi.", true);
+    return;
+  }
+  if (!sbClient || !sbUser) {
+    showNotice("Broadcast WhatsApp butuh login dan gateway WhatsApp yang terhubung " +
+      "(Fonnte hosted atau WuzAPI di VPS sendiri). Masuk ke akun Anda dulu; " +
+      "panduan pemasangannya ada di docs/BROADCAST-SETUP.md.", true);
+    return;
+  }
+  const tpl = state.templates.find((t) => t.id === s.templateId);
+  s.sending = true;
+  s.results = [];
+  s.progressText = "0 dari " + targets.length + " penerima";
+  s.step = 3;
+  renderBroadcastModal();
+  const applyResult = (r) => {
+    s.results.push(r);
+    if (!r.ok) return;
+    const lead = leadById(r.client_id);
+    if (!lead) return;
+    if (s.updateStatus && lead.status === "Belum dihubungi") lead.status = "Dihubungi";
+    lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, 1, STATUSES.indexOf(lead.status));
+    lead.riwayat = lead.riwayat || [];
+    lead.riwayat.push({
+      tanggal: new Date().toISOString(),
+      catatan: 'Pesan broadcast WhatsApp template "' + (tpl ? tpl.nama : "Broadcast") +
+        '" diterima gateway.',
+    });
+  };
+  try {
+    for (let i = 0; i < targets.length; i += BROADCAST_CHUNK) {
+      const chunk = targets.slice(i, i + BROADCAST_CHUNK);
+      const { data, error } = await sbClient.functions.invoke("broadcast-whatsapp", {
+        body: {
+          template_name: tpl ? tpl.nama : "Broadcast",
+          update_status: s.updateStatus,
+          items: chunk.map((lead) => ({
+            client_id: lead.id,
+            message: fillTemplate(s.message, lead).trim(),
+          })),
+        },
+      });
+      if (error) {
+        let payload = null;
+        try {
+          const ctx = error.context;
+          if (ctx && typeof ctx.json === "function") payload = await ctx.json();
+        } catch (e) { /* pesan umum di bawah */ }
+        const code = String(payload?.error || "");
+        const reason = code === "broadcast_not_configured"
+          ? "Gateway WhatsApp belum terhubung (secret belum diisi). Ikuti docs/BROADCAST-SETUP.md."
+          : /not found|404|failed to fetch|functions/i.test(String(error.message || error))
+            ? "Edge Function broadcast-whatsapp belum di-deploy. Ikuti docs/BROADCAST-SETUP.md."
+            : "Gateway menolak pengiriman" +
+              (payload?.reason ? ": " + String(payload.reason).slice(0, 120) : "") + ".";
+        for (const lead of targets.slice(i)) {
+          s.results.push({ client_id: lead.id, ok: false, reason });
+        }
+        break;
+      }
+      const results = Array.isArray(data?.results) ? data.results : [];
+      const seen = new Set(results.map((r) => String(r.client_id)));
+      for (const r of results) applyResult({
+        client_id: String(r.client_id || ""), ok: !!r.ok,
+        reason: r.reason ? String(r.reason).slice(0, 160) : "",
+      });
+      for (const lead of chunk) {
+        if (!seen.has(String(lead.id))) {
+          s.results.push({ client_id: lead.id, ok: false,
+            reason: "Tidak ada hasil dari gateway untuk penerima ini." });
+        }
+      }
+      s.progressText = Math.min(i + BROADCAST_CHUNK, targets.length) +
+        " dari " + targets.length + " penerima";
+      renderBroadcastModal();
+    }
+  } catch (e) {
+    for (const lead of targets) {
+      if (!s.results.some((r) => String(r.client_id) === String(lead.id))) {
+        s.results.push({ client_id: lead.id, ok: false,
+          reason: "Gagal menghubungi server: " + String((e && e.message) || e).slice(0, 120) });
+      }
+    }
+  } finally {
+    s.sending = false;
+    saveState();
+    /* Backend sudah menulis status/riwayat ke database; syncLeads di
+       sini memastikan antrean outbox lama tidak menimpanya. */
+    const changed = s.results.filter((r) => r.ok)
+      .map((r) => leadById(r.client_id)).filter(Boolean);
+    if (changed.length) await syncLeads(changed);
+    renderBroadcastModal();
+    render();
+    const sent = s.results.filter((r) => r.ok).length;
+    showNotice("Broadcast selesai: " + sent + " dari " + targets.length +
+      " pesan diterima gateway.", sent === 0);
+  }
 }
 
 /* ---------- Aktivitas ---------- */
@@ -436,7 +867,7 @@ function fillTemplate(text, lead) {
 function viewTemplate() {
   return `<p class="hint" style="margin-top:0">Variabel yang tersedia: <code>{{nama_bisnis}}</code>
     <code>{{kota}}</code> <code>{{kategori}}</code> <code>{{nama_proyek}}</code> — terisi otomatis saat mengirim dari detail prospek.
-    Pengiriman dilakukan satu-satu lewat WhatsApp, tanpa broadcast massal.</p>
+    Pengiriman satu-satu lewat detail prospek, atau broadcast ke prospek CRM satu proyek lewat tombol Broadcast WhatsApp di menu CRM (maksimal 50 penerima, hanya yang WA-nya aktif secara bawaan).</p>
   <div class="grid grid-2">${state.templates.map((t) => `
     <div class="card template-card">
       <label for="tpl-nama-${esc(t.id)}">Nama template</label>
@@ -1319,7 +1750,9 @@ async function loadRemoteData(generation, localData) {
     if (prospekFilter.projectId && prospekFilter.projectId !== "__tanpa" &&
         !projectById(prospekFilter.projectId)) prospekFilter.projectId = "";
     if (crmFilter.projectId && crmFilter.projectId !== "__tanpa" &&
-        !projectById(crmFilter.projectId)) crmFilter.projectId = "";
+        crmFilter.projectId !== "__list" && !projectById(crmFilter.projectId)) {
+      crmFilter.projectId = "__list";
+    }
     saveState();
     render();
 
@@ -1620,7 +2053,7 @@ function restoreUiState() {
   crmFilter.dueOnly = !!cf.dueOnly;
   crmFilter.q = uiString(cf.q);
   crmFilter.projectId = uiString(cf.projectId);
-  crmMode = saved.crmMode === "daftar" ? "daftar" : "pipeline";
+  crmMode = saved.crmMode === "pipeline" ? "pipeline" : "daftar";
 }
 function persistUiState() {
   if (!VALID_VIEWS.includes(currentView)) currentView = "dashboard";
@@ -1744,6 +2177,7 @@ function init() {
   document.querySelectorAll("#mainNav button").forEach((b) => {
     b.onclick = () => {
       currentView = b.dataset.view;
+      if (currentView === "crm") crmFilter.projectId = "__list";
       setSidebarOpen(false);
       render();
     };
@@ -1902,7 +2336,7 @@ if (typeof module !== "undefined" && module.exports) {
     importCSVText, createProject, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
     websiteGroup, websiteCounts, filteredProspek, viewDashboard, viewProyek, viewProspek,
-    viewCRM, viewLaporan, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
+    viewCRM, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     deleteRemoteLeadsByIds, prospekFilterSummary, openProspekBulkDeleteConfirm,
     getSelectedIds: () => selectedIds,
     syncLeads, syncTemplates, processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,

@@ -54,7 +54,7 @@ let prospekFiltersVisible = true; // toggle show/hide field filter tab Prospek
 const PAGE_SIZE = 25;
 let selectedIds = new Set();
 let selectedProjectIds = new Set();
-let crmMode = "pipeline"; // "pipeline" | "daftar"
+let crmMode = "daftar"; // "daftar" | "pipeline" (bawaan Daftar, ala referensi)
 let detailLeadId = null;
 
 function defaultState() {
@@ -453,7 +453,7 @@ function deleteProject(id) {
     if (lead.projectId === id) { lead.projectId = ""; changed.push(lead); }
   }
   if (prospekFilter.projectId === id) prospekFilter.projectId = "";
-  if (crmFilter.projectId === id) crmFilter.projectId = "";
+  if (crmFilter.projectId === id) crmFilter.projectId = "__list";
   saveState();
   return { project: removed, changedLeads: changed };
 }

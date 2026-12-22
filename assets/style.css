@@ -970,3 +970,57 @@ body.sidebar-collapsed .sidebar{display:none}
 .project-item.selected{border-color:var(--teal);background:var(--teal-bg)}
 .select-all-label{display:inline-flex;align-items:center;gap:.4rem;font-size:.86rem;font-weight:600;color:var(--muted);cursor:pointer;margin:0}
 .bulk-delete-list{margin:.4rem 0 .8rem;padding-left:1.2rem;max-height:11rem;overflow:auto}
+
+/* Tab CRM ala referensi + popup Broadcast WhatsApp (2026-12-22) */
+.crm-back{background:none;border:0;padding:.2rem 0;margin-bottom:1.1rem;color:var(--teal-dark);font-weight:650;font-size:.93rem}
+.crm-back:hover{text-decoration:underline}
+.crm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.2rem;flex-wrap:wrap;margin-bottom:1.2rem}
+.crm-head-text{min-width:0}
+.crm-title{margin:0;font-size:1.9rem;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere}
+.crm-subtitle{margin:.45rem 0 0;color:var(--muted);font-size:.95rem}
+.crm-broadcast-btn{padding:.75rem 1.4rem;border-radius:11px;font-size:.98rem;flex:none}
+.crm-mode-toggle{display:inline-flex;gap:.25rem;background:#eef2f7;border:1px solid var(--line);border-radius:12px;padding:.3rem;margin-bottom:1.1rem}
+.crm-mode-toggle button{border:0;background:none;padding:.5rem 1.3rem;border-radius:9px;font-weight:650;color:var(--muted)}
+.crm-mode-toggle button.active{background:#fff;color:var(--teal-dark);box-shadow:var(--shadow)}
+.crm-projects-card{padding:.4rem 1.2rem}
+.crm-project-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0;border-bottom:1px solid #f1f5f9;flex-wrap:wrap}
+.crm-project-row:last-child{border-bottom:0}
+.crm-project-main{min-width:0;flex:1}
+.crm-project-main strong{font-size:1.02rem}
+.crm-project-main .sub{color:var(--muted);font-size:.86rem}
+.crm-project-stats{display:flex;gap:1.1rem;flex-wrap:wrap;margin-top:.45rem;color:var(--muted);font-size:.86rem}
+.crm-project-stats strong{color:var(--ink)}
+.crm-list-card{padding:1.1rem 1.2rem 1.2rem}
+.crm-search{display:flex;gap:.6rem;margin-bottom:.9rem}
+.crm-search input{flex:1;min-width:0;padding:.65rem .9rem;border-radius:11px}
+.crm-search .btn{padding:.65rem 1.3rem;border-radius:11px;flex:none}
+.crm-chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.crm-chip{display:inline-flex;align-items:center;gap:.45rem;border:1px solid var(--line);background:#fff;border-radius:999px;padding:.45rem .95rem;font-weight:600;font-size:.9rem;color:#334155}
+.crm-chip:hover{border-color:var(--teal)}
+.crm-chip.active{border-color:var(--teal);background:var(--teal-bg);color:var(--teal-dark)}
+.crm-chip-count{background:#f1f5f9;color:var(--muted);border-radius:999px;padding:.02rem .5rem;font-size:.8rem;font-weight:750}
+.crm-chip-count.amber{background:var(--amber-bg);color:var(--amber)}
+.crm-table-wrap{border:0;box-shadow:none;border-radius:0}
+.crm-table{min-width:820px}
+.crm-table td{vertical-align:middle}
+.crm-status-select{width:auto;min-width:168px;padding:.55rem .7rem;border-radius:10px;background:#f8fafc}
+.crm-note-input{border:0;background:#f8fafc;border-radius:9px;padding:.55rem .7rem;min-width:190px}
+.crm-note-input:focus{outline:2px solid var(--teal-soft);background:#fff}
+.crm-row-actions{align-items:center;flex-wrap:nowrap}
+.crm-remove-btn{background:none;border:0;color:var(--red);font-weight:650;padding:.4rem .3rem;white-space:nowrap}
+.crm-remove-btn:hover{text-decoration:underline}
+.bc-check{display:flex;gap:.6rem;align-items:flex-start;margin-top:.85rem;font-size:.93rem;font-weight:550;color:var(--ink);cursor:pointer}
+.bc-check input{width:19px;height:19px;flex:none;margin-top:.1rem;accent-color:var(--teal)}
+.bc-recipient-list{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:.35rem .8rem;margin-top:.9rem}
+.bc-recipient,.bc-result-row{display:flex;align-items:center;gap:.7rem;padding:.6rem 0;border-bottom:1px solid #f1f5f9;cursor:pointer;margin:0;font-weight:500;color:var(--ink)}
+.bc-result-row{cursor:default}
+.bc-recipient:last-child,.bc-result-row:last-child{border-bottom:0}
+.bc-recipient input{width:19px;height:19px;flex:none;accent-color:var(--teal)}
+.bc-recipient-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.bc-recipient-main .sub{color:var(--muted);font-size:.83rem;font-weight:500}
+@media (max-width:640px){
+  .crm-title{font-size:1.55rem}
+  .crm-broadcast-btn{width:100%}
+  .crm-search{flex-direction:column}
+  .crm-search .btn{width:100%}
+}

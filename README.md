@@ -173,16 +173,21 @@ terhubung; fitur lain tidak terpengaruh.
 - **Detail prospek** — semua data lead, proyek (bisa dipindah), status CRM,
   catatan, jadwal follow-up, preferensi kontak (boleh/jangan dihubungi),
   nilai deal, riwayat kontak.
-- **CRM** — filter per proyek; pipeline kanban 6 tahap (Belum dihubungi,
-  Dihubungi, Tertarik, Negosiasi, Deal, Tidak lanjut) dengan drag-and-drop
-  atau dropdown di kartu, plus tampilan daftar dengan filter status dan
-  follow-up jatuh tempo.
+- **CRM** — daftar proyek CRM; klik proyek untuk membuka CRM-nya: tampilan
+  Daftar (tabel prospek, status dropdown, catatan inline, chip filter
+  status/follow-up) dan Pipeline kanban 6 tahap (Belum dihubungi,
+  Dihubungi, Tertarik, Negosiasi, Deal, Tidak lanjut) dengan drag-and-drop.
+  Tombol **Broadcast WhatsApp** membuka popup kirim pesan template ke
+  prospek CRM proyek tersebut (maksimal 50 penerima, bawaan hanya yang
+  WA-nya aktif, jeda antar pesan) lewat Edge Function
+  `broadcast-whatsapp` dan gateway yang sama dengan Cek WhatsApp;
+  panduan + peringatan risikonya di
+  [`docs/BROADCAST-SETUP.md`](docs/BROADCAST-SETUP.md).
 - **Template WhatsApp** — 3 template awal (Perkenalan izin-dulu, Penawaran
   singkat, Follow-up) yang bisa diedit; variabel `{{nama_bisnis}}`,
   `{{kota}}`, `{{kategori}}`, `{{nama_proyek}}` terisi otomatis. Kirim satu-satu dari detail
-  prospek lewat `wa.me`; status dan riwayat tercatat otomatis.
-  **Tidak ada broadcast massal** — lebih aman untuk nomor Anda dan lebih
-  sopan untuk prospek.
+  prospek lewat `wa.me`; status dan riwayat tercatat otomatis. Broadcast
+  ke satu proyek tersedia di menu CRM dengan rem pengiriman (lihat di atas).
 - **Aktivitas** — daftar follow-up terjadwal, yang terlambat/hari ini
   ditandai, bisa ditandai selesai.
 - **Laporan** — funnel Masuk CRM → Dihubungi → Tertarik/Negosiasi → Deal,
@@ -205,13 +210,16 @@ terhubung; fitur lain tidak terpengaruh.
 │   └── contoh-lead.csv     # 3 lead fiktif untuk mencoba
 ├── docs/
 │   ├── SPESIFIKASI.md      # ringkasan spesifikasi produk
-│   └── WA-CHECK-SETUP.md   # panduan Cek WhatsApp (WuzAPI/Fonnte)
+│   ├── WA-CHECK-SETUP.md   # panduan Cek WhatsApp (WuzAPI/Fonnte)
+│   └── BROADCAST-SETUP.md  # panduan Broadcast WhatsApp CRM
 ├── supabase/
 │   ├── schema.sql              # skema tabel leads, templates, projects + RLS
 │   ├── migration-projects.sql  # migration fitur proyek untuk database lama
 │   ├── migration-max-status-rank.sql  # migration kolom tahap CRM tertinggi
 │   ├── migration-wa-status.sql # migration kolom status WhatsApp
-│   └── functions/check-whatsapp/index.ts  # Edge Function Cek WhatsApp
+│   └── functions/
+│       ├── check-whatsapp/index.ts      # Edge Function Cek WhatsApp
+│       └── broadcast-whatsapp/index.ts  # Edge Function Broadcast WhatsApp
 ├── .gitignore              # mengabaikan data lead asli
 └── README.md
 ```
