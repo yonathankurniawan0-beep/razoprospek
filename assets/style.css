@@ -1028,3 +1028,52 @@ body.sidebar-collapsed .sidebar{display:none}
 .project-head h3.project-unnamed{color:#94a3b8;font-style:italic;font-weight:600}
 .project-name-btn{color:var(--teal-dark);border-color:var(--teal-soft,#99f6e4);background:var(--teal-bg)}
 .project-name-btn:hover{background:#ccfbf1}
+
+/* Detail prospek halaman penuh (ala referensi, 2026-12-22) */
+.detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1.2rem;flex-wrap:wrap;margin-bottom:1.4rem}
+.detail-head-text{min-width:0}
+.detail-status-pill{flex:none;padding:.45rem 1rem;font-size:.88rem;background:#f1f5f9;color:#334155;border-color:var(--line)}
+.detail-layout{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:1.4rem;align-items:start}
+.detail-profile-card{padding:1.4rem 1.5rem}
+.detail-card-title{margin:0 0 1.1rem;font-size:1.12rem;letter-spacing:-.01em}
+.detail-profile{margin:0}
+.detail-profile-row{padding:.65rem 0;border-bottom:1px solid #f1f5f9}
+.detail-profile-row:first-child{padding-top:0}
+.detail-profile-row:last-child{border-bottom:0;padding-bottom:0}
+.detail-profile dt{color:var(--muted);font-size:.86rem;margin-bottom:.2rem}
+.detail-profile dd{margin:0;font-weight:550;overflow-wrap:anywhere}
+.detail-profile-note{display:block;color:var(--red);font-size:.83rem;font-weight:650;margin-top:.2rem}
+.detail-wa-badge{display:inline-block;margin-left:.5rem;vertical-align:middle}
+.detail-main{min-width:0}
+.detail-tabs{display:flex;gap:1.6rem;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:1.2rem}
+.detail-tab{background:none;border:0;border-bottom:2px solid transparent;padding:.55rem .1rem;margin-bottom:-1px;font-weight:650;color:var(--muted)}
+.detail-tab:hover{color:var(--teal-dark)}
+.detail-tab.active{color:var(--teal-dark);border-bottom-color:var(--teal)}
+.detail-tab-card{padding:1.4rem 1.5rem}
+.detail-form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+.detail-form-row-3{grid-template-columns:repeat(3,1fr)}
+.detail-save-row{display:flex;justify-content:flex-end;margin-top:1.1rem}
+.detail-save-btn{padding:.7rem 1.5rem;border-radius:11px}
+.detail-wa-meta{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:0 0 1rem}
+.detail-inline-notice{margin:0}
+.detail-summary-row{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.2rem}
+.detail-summary-num{font-size:1.25rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.detail-purchase-form{border-top:1px solid var(--line);padding-top:1.1rem;margin-bottom:1.2rem}
+.detail-table-wrap{margin-top:.4rem}
+.detail-table{min-width:640px}
+.detail-history-kind{margin-right:.5rem}
+.detail-lampiran-hint{margin-top:0}
+.detail-attachment-form{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.1rem}
+.detail-attachment-form input[type=file]{flex:1;min-width:min(320px,100%)}
+.detail-attachment-form .btn{flex:none}
+@media (max-width:900px){
+  .detail-layout{grid-template-columns:1fr}
+  .detail-form-row-3{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .detail-form-row{grid-template-columns:1fr}
+  .detail-summary-row{grid-template-columns:1fr}
+  .detail-tabs{gap:1rem}
+  .detail-save-row .btn{width:100%;justify-content:center}
+  .detail-attachment-form .btn{width:100%;justify-content:center}
+}

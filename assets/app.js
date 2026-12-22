@@ -106,6 +106,7 @@ function openProspekBulkDeleteConfirm(ids) {
   document.getElementById("bulkDeleteProspekConfirm").onclick = async () => {
     const idSet = new Set(leads.map((l) => String(l.id)));
     state.leads = state.leads.filter((l) => !idSet.has(String(l.id)));
+    cleanupLeadChildren([...idSet]);
     selectedIds.clear();
     if (detailLeadId && idSet.has(String(detailLeadId))) detailLeadId = null;
     saveState();
@@ -349,9 +350,19 @@ const BROADCAST_MAX = 50;
 const BROADCAST_CHUNK = 10;
 
 function setStatus(lead, status) {
+  const previous = lead.inCRM ? lead.status : "";
   lead.inCRM = true;
   lead.status = status;
   lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, STATUSES.indexOf(status));
+  if (previous !== status) {
+    lead.riwayat = lead.riwayat || [];
+    lead.riwayat.push({
+      tanggal: new Date().toISOString(),
+      catatan: previous
+        ? "Status CRM berubah dari " + previous + " menjadi " + status + "."
+        : "Masuk CRM dengan status " + status + ".",
+    });
+  }
   saveState();
   syncLead(lead);
 }
@@ -1048,153 +1059,608 @@ function viewLaporan() {
     <tbody>${wilayahRows}</tbody></table></div>`;
 }
 
-/* ---------- Detail prospek (modal) ---------- */
-function openDetail(id) {
+/* ---------- Detail prospek (halaman penuh ala referensi, 2026-12-22) ----------
+   Klik Detail di CRM/Prospek/Aktivitas membuka halaman detail, bukan
+   modal: profil bisnis di kiri, tab Tindak lanjut / WhatsApp /
+   Pembelian / Riwayat / Lampiran di kanan. Hash #detail/<id>/<tab>
+   agar refresh dan tombol back browser tetap bekerja. */
+const DETAIL_TABS = [
+  ["tindak", "Tindak lanjut"],
+  ["whatsapp", "WhatsApp"],
+  ["pembelian", "Pembelian"],
+  ["riwayat", "Riwayat"],
+  ["lampiran", "Lampiran"],
+];
+let detailReturnView = "crm";
+let detailTab = "tindak";
+let detailDraft = null;      // isian form Tindak lanjut yang belum disimpan
+let detailWaDraft = null;    // template + pesan WhatsApp yang sedang disunting
+let detailBusy = false;      // upload/hapus lampiran sedang berjalan
+
+function openDetail(id, returnView) {
   const lead = leadById(id);
   if (!lead) return;
-  detailLeadId = id;
-  document.getElementById("modalTitle").textContent = lead.nama;
-  const tplOptions = state.templates.map((t) =>
-    `<option value="${esc(t.id)}">${esc(t.nama)}</option>`).join("");
-  document.getElementById("modalBody").innerHTML = `
-    <dl class="detail-grid">
-      <div><dt>Kategori</dt><dd>${esc(lead.kategori)}</dd></div>
-      <div><dt>Kota / Wilayah</dt><dd>${esc(lead.kota)}, ${esc(lead.wilayah)}</dd></div>
-      <div><dt>Alamat</dt><dd>${esc(lead.alamat)}</dd></div>
-      <div><dt>Telepon / WhatsApp</dt><dd>${esc(lead.telepon)} ${waBadge(lead)}</dd></div>
-      <div><dt>Skor / Tier</dt><dd>${lead.skor} · Tier ${esc(lead.tier || "-")}</dd></div>
-      <div><dt>Status Website</dt><dd>${websitePill(lead)}</dd></div>
-      <div><dt>Proyek</dt><dd>${esc(projectName(lead.projectId))}</dd></div>
-      ${ratingNum(lead.rating) ? `<div><dt>Rating / Ulasan</dt><dd>★ ${esc(lead.rating)}${lead.ulasan ? " · " + esc(lead.ulasan) + " ulasan" : ""}</dd></div>` : ""}
-      <div><dt>Jam Operasional Tercantum</dt><dd>${esc(lead.jamOperasional || "-")}</dd></div>
-      <div><dt>Muncul di Pencarian</dt><dd>${esc(lead.munculDiPencarian || "-")} kali</dd></div>
-      <div><dt>Alasan Skor</dt><dd>${esc(lead.alasanSkor || "-")}</dd></div>
-      <div><dt>Google Maps</dt><dd>${safeHttpUrl(lead.maps)
-        ? `<a href="${esc(safeHttpUrl(lead.maps))}" target="_blank" rel="noopener">Buka Google Maps ↗</a>` : "-"}</dd></div>
-    </dl>
+  if (detailLeadId !== String(id)) {
+    detailDraft = null;
+    detailWaDraft = null;
+    detailTab = "tindak";
+  }
+  detailLeadId = String(id);
+  detailReturnView = ["crm", "prospek", "aktivitas"].includes(returnView)
+    ? returnView : (["crm", "prospek", "aktivitas"].includes(currentView) ? currentView : "crm");
+  currentView = "detail";
+  render();
+  if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
+}
+function closeDetailPage() {
+  detailLeadId = null;
+  detailDraft = null;
+  detailWaDraft = null;
+  currentView = detailReturnView || "crm";
+  render();
+}
+function detailBackLabel() {
+  return detailReturnView === "aktivitas"
+    ? "← Kembali ke aktivitas" : "← Kembali ke daftar prospek";
+}
+function detailStatusLabel(lead) {
+  return lead.inCRM ? lead.status : "Belum masuk CRM";
+}
+function captureDetailDraft() {
+  const statusEl = document.getElementById("dStatus");
+  if (!statusEl || !detailLeadId) return;
+  detailDraft = {
+    leadId: detailLeadId,
+    status: statusEl.value,
+    nilaiDeal: document.getElementById("dNilaiDeal").value,
+    catatan: document.getElementById("dCatatan").value,
+    followupTanggal: document.getElementById("dFollowupTanggal").value,
+    followupTindakan: document.getElementById("dFollowupTindakan").value,
+    preferensi: document.getElementById("dPreferensi").value,
+    projectId: document.getElementById("dProyek").value,
+  };
+}
+function detailDraftFor(lead) {
+  if (detailDraft && detailDraft.leadId === lead.id) return detailDraft;
+  return {
+    leadId: lead.id,
+    status: lead.inCRM ? lead.status : "__belum",
+    nilaiDeal: Number(lead.nilaiDeal) || 0,
+    catatan: lead.catatan || "",
+    followupTanggal: lead.followupTanggal || "",
+    followupTindakan: lead.followupTindakan || "",
+    preferensi: lead.preferensi || "Boleh dihubungi",
+    projectId: lead.projectId || "",
+  };
+}
+function applyDetailDraft(lead, draft) {
+  const previousStatus = lead.inCRM ? lead.status : "";
+  if (draft.status === "__belum") {
+    lead.inCRM = false;
+  } else {
+    lead.inCRM = true;
+    lead.status = draft.status;
+    lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0,
+      STATUSES.indexOf(draft.status));
+  }
+  const nextStatus = lead.inCRM ? lead.status : "";
+  if (previousStatus !== nextStatus) {
+    lead.riwayat = lead.riwayat || [];
+    lead.riwayat.push({
+      tanggal: new Date().toISOString(),
+      catatan: !nextStatus
+        ? "Dikeluarkan dari CRM (sebelumnya " + previousStatus + ")."
+        : previousStatus
+          ? "Status CRM berubah dari " + previousStatus + " menjadi " + nextStatus + "."
+          : "Masuk CRM dengan status " + nextStatus + ".",
+    });
+  }
+  lead.projectId = draft.projectId || "";
+  lead.preferensi = draft.preferensi === "Jangan dihubungi"
+    ? "Jangan dihubungi" : "Boleh dihubungi";
+  lead.followupTanggal = draft.followupTanggal || "";
+  lead.followupTindakan = String(draft.followupTindakan || "").trim();
+  /* Menyimpan dari detail mengaktifkan kembali follow-up terjadwal. */
+  if (lead.followupTanggal) lead.followupSelesai = false;
+  lead.nilaiDeal = Math.max(0, Number(draft.nilaiDeal) || 0);
+  lead.catatan = String(draft.catatan || "");
+  detailDraft = null;
+  saveState();
+  syncLead(lead);
+}
 
-    <h3 class="section-title">CRM &amp; Tindak Lanjut</h3>
-    <div class="form-grid">
-      <div><label for="dStatus">Status CRM</label>
-        <select id="dStatus">
-          <option value="__belum" ${!lead.inCRM ? "selected" : ""}>Belum masuk CRM</option>
-          ${STATUSES.map((s) => `<option value="${esc(s)}" ${lead.inCRM && lead.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
-        </select></div>
-      <div><label for="dProyek">Proyek</label>
-        <select id="dProyek">
-          <option value="" ${!lead.projectId ? "selected" : ""}>Tanpa proyek</option>
-          ${state.projects.map((p) =>
-            `<option value="${esc(p.id)}" ${lead.projectId === p.id ? "selected" : ""}>${esc(projectDisplayName(p))}</option>`).join("")}
-        </select></div>
-      <div><label for="dPreferensi">Preferensi kontak</label>
-        <select id="dPreferensi">
-          <option ${lead.preferensi === "Boleh dihubungi" ? "selected" : ""}>Boleh dihubungi</option>
-          <option ${lead.preferensi === "Jangan dihubungi" ? "selected" : ""}>Jangan dihubungi</option>
-        </select></div>
-      <div><label for="dFollowupTanggal">Tanggal follow-up</label>
-        <input id="dFollowupTanggal" type="date" value="${esc(lead.followupTanggal)}"></div>
-      <div><label for="dFollowupTindakan">Tindakan berikutnya</label>
-        <input id="dFollowupTindakan" value="${esc(lead.followupTindakan)}" placeholder="mis. Kirim contoh website"></div>
-      <div><label for="dNilaiDeal">Nilai deal (Rp)</label>
-        <input id="dNilaiDeal" type="number" min="0" step="1000" value="${Number(lead.nilaiDeal) || 0}"></div>
-    </div>
-    <label for="dCatatan">Catatan</label>
-    <textarea id="dCatatan" rows="3" placeholder="Catatan hasil komunikasi, nama PIC, kebutuhan, dll.">${esc(lead.catatan)}</textarea>
-    <div class="modal-actions">
-      <button class="btn btn-primary" id="dSave" type="button">Simpan Perubahan</button>
-    </div>
+function detailProfileRows(lead) {
+  const rating = ratingNum(lead.rating);
+  const website = websiteGroup(lead) === "belum"
+    ? "Belum terdeteksi"
+    : String(lead.statusWebsite || "Punya website");
+  const rows = [
+    ["Alamat lengkap", lead.alamat || "—"],
+    ["Kategori bisnis", lead.kategori || "—"],
+    ["Telepon / WhatsApp", null], // khusus: nomor + keterangan WA
+    ["Rating Google Maps", rating ? String(lead.rating).replace(".", ",") + " / 5" : "—"],
+    ["Jumlah ulasan", lead.ulasan ? ulasanNum(lead.ulasan).toLocaleString("id-ID") + " ulasan" : "—"],
+    ["Website", website],
+    ["Kota / Wilayah", [lead.kota, lead.wilayah].filter(Boolean).join(", ") || "—"],
+    ["Proyek", projectName(lead.projectId)],
+    ["Tier", lead.tier ? "Tier " + lead.tier : "—"],
+    ["Jam operasional tercantum", lead.jamOperasional || "—"],
+    ["Google Maps", null], // khusus: tautan
+  ];
+  return rows.map(([label, value]) => {
+    let body;
+    if (label === "Telepon / WhatsApp") {
+      body = esc(lead.telepon || "—") +
+        (waBadge(lead) ? '<span class="detail-wa-badge">' + waBadge(lead) + "</span>" : "") +
+        (lead.preferensi === "Jangan dihubungi"
+          ? '<span class="detail-profile-note">Preferensi: jangan dihubungi</span>' : "");
+    } else if (label === "Google Maps") {
+      body = safeHttpUrl(lead.maps)
+        ? '<a href="' + esc(safeHttpUrl(lead.maps)) + '" target="_blank" rel="noopener">Buka Google Maps ↗</a>'
+        : "—";
+    } else {
+      body = esc(value);
+    }
+    return '<div class="detail-profile-row"><dt>' + esc(label) + "</dt><dd>" + body + "</dd></div>";
+  }).join("");
+}
 
-    <h3 class="section-title">Kirim WhatsApp</h3>
-    ${lead.preferensi === "Jangan dihubungi"
-      ? '<p class="notice error" style="margin:0">Prospek ini menandai preferensi: jangan dihubungi. Hormati permintaan tersebut.</p>'
+function viewDetailTindak(lead) {
+  const d = detailDraftFor(lead);
+  return `<div class="card detail-tab-card">
+    <h3 class="detail-card-title">Status &amp; catatan</h3>
+    <form id="detailTindakForm">
+      <div class="detail-form-row">
+        <div><label for="dStatus">Status prospek</label>
+          <select id="dStatus">
+            <option value="__belum" ${d.status === "__belum" ? "selected" : ""}>Belum masuk CRM</option>
+            ${STATUSES.map((s) => `<option value="${esc(s)}" ${d.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
+          </select></div>
+        <div><label for="dNilaiDeal">Nilai deal (Rupiah, opsional)</label>
+          <input id="dNilaiDeal" type="number" min="0" step="1000" value="${esc(d.nilaiDeal)}"></div>
+      </div>
+      <label for="dCatatan">Catatan</label>
+      <textarea id="dCatatan" rows="5" placeholder="Catat percakapan dan rencana tindak lanjut.">${esc(d.catatan)}</textarea>
+      <div class="detail-form-row detail-form-row-3">
+        <div><label for="dFollowupTanggal">Tanggal follow-up</label>
+          <input id="dFollowupTanggal" type="date" value="${esc(d.followupTanggal)}"></div>
+        <div><label for="dFollowupTindakan">Tindakan berikutnya</label>
+          <input id="dFollowupTindakan" value="${esc(d.followupTindakan)}" placeholder="mis. Kirim contoh website"></div>
+        <div><label for="dPreferensi">Preferensi kontak</label>
+          <select id="dPreferensi">
+            <option ${d.preferensi === "Boleh dihubungi" ? "selected" : ""}>Boleh dihubungi</option>
+            <option ${d.preferensi === "Jangan dihubungi" ? "selected" : ""}>Jangan dihubungi</option>
+          </select></div>
+      </div>
+      <div class="detail-form-row">
+        <div><label for="dProyek">Proyek</label>
+          <select id="dProyek">
+            <option value="" ${!d.projectId ? "selected" : ""}>Tanpa proyek</option>
+            ${state.projects.map((p) =>
+              `<option value="${esc(p.id)}" ${d.projectId === p.id ? "selected" : ""}>${esc(projectDisplayName(p))}</option>`).join("")}
+          </select></div>
+      </div>
+      <div class="detail-save-row">
+        <button class="btn btn-primary detail-save-btn" id="dSave" type="submit">Simpan perubahan</button>
+      </div>
+    </form>
+  </div>`;
+}
+
+function detailWaState(lead) {
+  if (detailWaDraft && detailWaDraft.leadId === lead.id) return detailWaDraft;
+  const tpl = state.templates[0] || null;
+  detailWaDraft = {
+    leadId: lead.id,
+    templateId: tpl ? tpl.id : "",
+    message: tpl ? fillTemplate(tpl.isi, lead) : "",
+  };
+  return detailWaDraft;
+}
+function viewDetailWhatsApp(lead) {
+  const wa = detailWaState(lead);
+  const jangan = lead.preferensi === "Jangan dihubungi";
+  const broadcastCount = (lead.riwayat || [])
+    .filter((r) => /broadcast/i.test(r.catatan || "")).length;
+  return `<div class="card detail-tab-card">
+    <h3 class="detail-card-title">Kirim WhatsApp</h3>
+    <p class="detail-wa-meta"><span class="phone-num">${esc(lead.telepon || "—")}</span>
+      ${waBadge(lead)}
+      ${broadcastCount ? `<span class="hint">· pernah menerima ${broadcastCount} broadcast</span>` : ""}</p>
+    ${jangan
+      ? '<p class="notice error detail-inline-notice">Prospek ini menandai preferensi: jangan dihubungi. Hormati permintaan tersebut.</p>'
       : `<label for="dTemplate">Template pesan</label>
-    <select id="dTemplate">${tplOptions}</select>
-    <div class="wa-preview" id="dWaPreview"></div>
+    <select id="dTemplate">${state.templates.map((t) =>
+      `<option value="${esc(t.id)}" ${t.id === wa.templateId ? "selected" : ""}>${esc(t.nama)}</option>`).join("")}</select>
+    <label for="dWaMessage" style="margin-top:.8rem">Isi pesan</label>
+    <textarea id="dWaMessage" rows="8">${esc(wa.message)}</textarea>
     <div class="modal-actions">
       <button class="btn btn-primary" id="dSendWa" type="button">Kirim via WhatsApp</button>
-      <span class="hint">Membuka WhatsApp dengan pesan terisi; riwayat langsung tercatat dan status menjadi Dihubungi, jadi pastikan pesan benar-benar kamu kirim di WhatsApp.</span>
+      <button class="btn" id="dMarkContacted" type="button"
+        ${lead.inCRM && lead.status !== "Belum dihubungi" ? "disabled" : ""}>Tandai dihubungi</button>
+      <span class="hint">Kirim membuka WhatsApp dengan pesan terisi; riwayat langsung tercatat dan status menjadi Dihubungi, jadi pastikan pesan benar-benar kamu kirim di WhatsApp.</span>
     </div>`}
+  </div>`;
+}
 
-    <h3 class="section-title">Riwayat Kontak</h3>
-    ${lead.riwayat && lead.riwayat.length
-      ? `<ul class="history">${[...lead.riwayat].reverse().map((r) =>
-          `<li><span class="when">${esc(new Date(r.tanggal).toLocaleString("id-ID"))}</span><br>${esc(r.catatan)}</li>`).join("")}</ul>`
-      : '<p class="hint">Belum ada riwayat kontak.</p>'}
-  `;
-  openModal();
+function viewDetailPembelian(lead) {
+  const purchases = purchasesForLead(lead.id);
+  const total = totalPembelian(lead.id);
+  return `<div class="card detail-tab-card">
+    <h3 class="detail-card-title">Pembelian</h3>
+    <div class="detail-summary-row">
+      <div><span class="stat-label">Total pembelian</span>
+        <div class="detail-summary-num">${esc(fmtRupiah(total))}</div></div>
+      <div><span class="stat-label">Transaksi</span>
+        <div class="detail-summary-num">${purchases.length}</div></div>
+      <div><span class="stat-label">Pembelian terakhir</span>
+        <div class="detail-summary-num">${purchases.length ? esc(fmtDate(purchases[0].tanggal)) : "—"}</div></div>
+    </div>
+    <form id="purchaseForm" class="detail-purchase-form">
+      <div class="detail-form-row detail-form-row-3">
+        <div><label for="pTanggal">Tanggal</label>
+          <input id="pTanggal" type="date" value="${esc(todayStr())}" required></div>
+        <div><label for="pProduk">Produk / layanan</label>
+          <input id="pProduk" placeholder="mis. Website company profile" required></div>
+        <div><label for="pNilai">Nilai (Rupiah)</label>
+          <input id="pNilai" type="number" min="0" step="1000" value="0" required></div>
+      </div>
+      <label for="pCatatan">Catatan (opsional)</label>
+      <input id="pCatatan" placeholder="mis. DP 50%, pelunasan setelah tayang">
+      <div class="detail-save-row">
+        <button class="btn btn-primary" type="submit">Tambah pembelian</button>
+      </div>
+    </form>
+    ${purchases.length ? `<div class="table-wrap detail-table-wrap"><table class="detail-table">
+      <thead><tr><th>Tanggal</th><th>Produk / layanan</th><th>Nilai</th><th>Catatan</th><th>Aksi</th></tr></thead>
+      <tbody>${purchases.map((p) => `<tr>
+        <td>${esc(fmtDate(p.tanggal))}</td>
+        <td><strong>${esc(p.produk)}</strong></td>
+        <td>${esc(fmtRupiah(p.nilai))}</td>
+        <td>${esc(p.catatan || "—")}</td>
+        <td><button class="crm-remove-btn" type="button" data-delete-purchase="${esc(p.id)}"
+          title="Hapus catatan pembelian ${esc(p.produk)}">🗑 Hapus</button></td>
+      </tr>`).join("")}</tbody></table></div>`
+      : '<p class="hint">Belum ada catatan pembelian untuk prospek ini.</p>'}
+  </div>`;
+}
 
-  const preview = () => {
-    const sel = document.getElementById("dTemplate");
-    const box = document.getElementById("dWaPreview");
-    if (!sel || !box) return;
-    const tpl = state.templates.find((t) => t.id === sel.value) || state.templates[0];
-    box.textContent = fillTemplate(tpl.isi, lead);
-  };
-  preview();
-  const tplSel = document.getElementById("dTemplate");
-  if (tplSel) tplSel.onchange = preview;
+function detailTimeline(lead) {
+  const items = [];
+  for (const r of lead.riwayat || []) {
+    items.push({ tanggal: r.tanggal || "", teks: r.catatan || "", jenis: "Riwayat" });
+  }
+  for (const p of purchasesForLead(lead.id)) {
+    items.push({
+      tanggal: p.tanggal ? p.tanggal + "T00:00:00" : p.dibuatPada,
+      teks: "Pembelian " + p.produk + " senilai " + fmtRupiah(p.nilai) +
+        (p.catatan ? " — " + p.catatan : ""),
+      jenis: "Pembelian",
+    });
+  }
+  for (const a of attachmentsForLead(lead.id)) {
+    items.push({
+      tanggal: a.dibuatPada || "",
+      teks: (a.localOnly ? "Lampiran dicatat (file belum terunggah): " : "Lampiran diunggah: ") + a.nama,
+      jenis: "Lampiran",
+    });
+  }
+  if (lead.followupTanggal && !lead.followupSelesai) {
+    items.push({
+      tanggal: lead.followupTanggal + "T00:00:00",
+      teks: "Follow-up terjadwal: " + (lead.followupTindakan || "Follow-up"),
+      jenis: "Follow-up",
+    });
+  }
+  return items.filter((i) => i.teks)
+    .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+}
+function viewDetailRiwayat(lead) {
+  const items = detailTimeline(lead);
+  return `<div class="card detail-tab-card">
+    <h3 class="detail-card-title">Riwayat</h3>
+    ${items.length ? `<ul class="history detail-history">${items.map((i) => {
+      const when = i.tanggal
+        ? new Date(i.tanggal).toLocaleString("id-ID", {
+            day: "numeric", month: "short", year: "numeric",
+            hour: "2-digit", minute: "2-digit",
+          })
+        : "";
+      return `<li><span class="pill detail-history-kind">${esc(i.jenis)}</span>
+        <span class="when">${esc(when)}</span><br>${esc(i.teks)}</li>`;
+    }).join("")}</ul>`
+      : '<p class="hint">Belum ada riwayat untuk prospek ini. Perubahan status, pesan WhatsApp, pembelian, dan lampiran akan tercatat di sini.</p>'}
+  </div>`;
+}
 
-  const applyDetailForm = () => {
-    const statusVal = document.getElementById("dStatus").value;
-    if (statusVal === "__belum") lead.inCRM = false;
-    else {
-      lead.inCRM = true; lead.status = statusVal;
-      lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, STATUSES.indexOf(statusVal));
-    }
-    lead.projectId = document.getElementById("dProyek").value;
-    lead.preferensi = document.getElementById("dPreferensi").value;
-    lead.followupTanggal = document.getElementById("dFollowupTanggal").value;
-    lead.followupTindakan = document.getElementById("dFollowupTindakan").value.trim();
-    /* Menyimpan dari detail mengaktifkan kembali follow-up terjadwal. */
-    if (lead.followupTanggal) lead.followupSelesai = false;
-    lead.nilaiDeal = Math.max(0, Number(document.getElementById("dNilaiDeal").value) || 0);
-    lead.catatan = document.getElementById("dCatatan").value;
-    saveState(); syncLead(lead);
-  };
-  document.getElementById("dSave").onclick = () => {
-    applyDetailForm();
-    closeDetail();
+function viewDetailLampiran(lead) {
+  const attachments = attachmentsForLead(lead.id);
+  const loggedIn = !!(sbClient && sbUser);
+  return `<div class="card detail-tab-card">
+    <h3 class="detail-card-title">Lampiran</h3>
+    <p class="hint detail-lampiran-hint">Gambar (PNG/JPG/WebP/GIF) atau PDF, maksimal 5 MB per file.
+      ${loggedIn
+        ? "File tersimpan privat di Supabase Storage dan hanya bisa diakses akun Anda."
+        : "Mode lokal: hanya nama file yang dicatat di browser ini — file-nya sendiri tidak tersimpan. Masuk akun agar file benar-benar terunggah."}</p>
+    <form id="attachmentForm" class="detail-attachment-form">
+      <input id="aFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+        aria-label="Pilih file lampiran">
+      <button class="btn btn-primary" id="aUpload" type="submit" ${detailBusy ? "disabled" : ""}>
+        ${detailBusy ? "Mengunggah…" : loggedIn ? "Upload lampiran" : "Catat lampiran"}</button>
+    </form>
+    ${attachments.length ? `<div class="table-wrap detail-table-wrap"><table class="detail-table">
+      <thead><tr><th>Nama file</th><th>Ukuran</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+      <tbody>${attachments.map((a) => `<tr>
+        <td><strong>${esc(a.nama)}</strong>
+          ${a.localOnly ? '<div class="sub">File belum terunggah (mode lokal)</div>' : ""}</td>
+        <td>${esc(fmtFileSize(a.ukuran))}</td>
+        <td>${a.dibuatPada ? esc(fmtDate(String(a.dibuatPada).slice(0, 10))) : "—"}</td>
+        <td><div class="row-actions">
+          ${a.storagePath
+            ? `<button class="btn btn-sm" type="button" data-download-attachment="${esc(a.id)}">Unduh</button>`
+            : '<span class="hint">Tidak ada file</span>'}
+          <button class="crm-remove-btn" type="button" data-delete-attachment="${esc(a.id)}"
+            title="Hapus lampiran ${esc(a.nama)}" ${detailBusy ? "disabled" : ""}>🗑 Hapus</button>
+        </div></td>
+      </tr>`).join("")}</tbody></table></div>`
+      : '<p class="hint">Belum ada lampiran untuk prospek ini.</p>'}
+  </div>`;
+}
+
+function viewDetail() {
+  const lead = detailLeadId ? leadById(detailLeadId) : null;
+  if (!lead) {
+    return `<button type="button" class="crm-back" id="detailBackBtn">${esc(detailBackLabel())}</button>` +
+      emptyState("Prospek tidak ditemukan",
+        "Prospek ini mungkin sudah dihapus. Kembali ke daftar untuk memilih prospek lain.");
+  }
+  const subtitle = [lead.projectId ? projectName(lead.projectId) : "Tanpa proyek",
+    lead.kategori].filter(Boolean).join(" · ");
+  const tabBody = detailTab === "whatsapp" ? viewDetailWhatsApp(lead)
+    : detailTab === "pembelian" ? viewDetailPembelian(lead)
+    : detailTab === "riwayat" ? viewDetailRiwayat(lead)
+    : detailTab === "lampiran" ? viewDetailLampiran(lead)
+    : viewDetailTindak(lead);
+  return `
+  <button type="button" class="crm-back" id="detailBackBtn">${esc(detailBackLabel())}</button>
+  <div class="detail-head">
+    <div class="detail-head-text">
+      <p class="page-eyebrow">Detail Prospek</p>
+      <h2 class="crm-title">${esc(lead.nama)}</h2>
+      <p class="crm-subtitle">${esc(subtitle)}</p>
+    </div>
+    <span class="pill status detail-status-pill">${esc(detailStatusLabel(lead))}</span>
+  </div>
+  <div class="detail-layout">
+    <section class="card detail-profile-card">
+      <h3 class="detail-card-title">Profil bisnis</h3>
+      <dl class="detail-profile">${detailProfileRows(lead)}</dl>
+    </section>
+    <section class="detail-main">
+      <div class="detail-tabs" role="tablist" aria-label="Detail prospek">
+        ${DETAIL_TABS.map(([value, label]) =>
+          `<button type="button" role="tab" data-detail-tab="${value}"
+            aria-selected="${detailTab === value}"
+            class="detail-tab${detailTab === value ? " active" : ""}">${esc(label)}</button>`).join("")}
+      </div>
+      ${tabBody}
+    </section>
+  </div>`;
+}
+
+function markLeadContacted(lead, catatan) {
+  lead.inCRM = true;
+  if (lead.status === "Belum dihubungi") lead.status = "Dihubungi";
+  lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, 1,
+    STATUSES.indexOf(lead.status));
+  lead.riwayat = lead.riwayat || [];
+  lead.riwayat.push({ tanggal: new Date().toISOString(), catatan });
+  saveState();
+  syncLead(lead);
+}
+
+function bindDetail() {
+  const lead = detailLeadId ? leadById(detailLeadId) : null;
+  const back = document.getElementById("detailBackBtn");
+  if (back) back.onclick = () => { captureDetailDraft(); closeDetailPage(); };
+  if (!lead) return;
+  document.querySelectorAll("[data-detail-tab]").forEach((b) => {
+    b.onclick = () => {
+      if (detailTab === "tindak") captureDetailDraft();
+      detailTab = b.dataset.detailTab;
+      render();
+    };
+  });
+
+  const tindakForm = document.getElementById("detailTindakForm");
+  if (tindakForm) tindakForm.onsubmit = (e) => {
+    e.preventDefault();
+    captureDetailDraft();
+    applyDetailDraft(lead, detailDraftFor(lead));
     render();
     showNotice("Perubahan " + lead.nama + " disimpan.");
   };
 
+  const tplSel = document.getElementById("dTemplate");
+  const waMessage = document.getElementById("dWaMessage");
+  if (tplSel && waMessage) {
+    tplSel.onchange = () => {
+      const tpl = state.templates.find((t) => t.id === tplSel.value) || state.templates[0];
+      detailWaDraft = {
+        leadId: lead.id,
+        templateId: tpl ? tpl.id : "",
+        message: tpl ? fillTemplate(tpl.isi, lead) : "",
+      };
+      waMessage.value = detailWaDraft.message;
+    };
+    waMessage.addEventListener("input", () => {
+      detailWaDraft = {
+        leadId: lead.id, templateId: tplSel.value, message: waMessage.value,
+      };
+    });
+  }
   const sendBtn = document.getElementById("dSendWa");
   if (sendBtn) sendBtn.onclick = () => {
-    const tpl = state.templates.find((t) => t.id === tplSel.value) || state.templates[0];
-    if (!tpl || !String(tpl.isi || "").trim()) {
-      showNotice("Template pesan kosong. Isi template dulu di menu Template.", true);
-      return;
-    }
-    applyDetailForm();
-    if (lead.preferensi === "Jangan dihubungi") {
-      closeDetail(); render();
-      showNotice("Preferensi kontak: Jangan dihubungi. Perubahan disimpan; pesan tidak dikirim.", true);
-      return;
-    }
-    const message = fillTemplate(tpl.isi, lead).trim();
+    const tpl = state.templates.find((t) => t.id === (tplSel && tplSel.value)) || state.templates[0];
+    const message = String(waMessage ? waMessage.value : "").trim();
     if (!message) {
-      showNotice("Pesan hasil template kosong, tidak dikirim.", true);
+      showNotice("Isi pesan kosong, tidak dikirim.", true);
       return;
     }
-    const opened = window.open("https://wa.me/" + waNumber(lead.telepon) + "?text=" + encodeURIComponent(message),
-      "_blank", "noopener");
+    if (!isValidMobilePhone(lead.telepon)) {
+      showNotice("Nomor prospek bukan nomor HP valid, WhatsApp tidak dibuka.", true);
+      return;
+    }
+    const opened = window.open("https://wa.me/" + waNumber(lead.telepon) +
+      "?text=" + encodeURIComponent(message), "_blank", "noopener");
     if (!opened) {
       showNotice("Popup WhatsApp diblokir browser. Izinkan popup untuk situs ini, lalu coba lagi.", true);
       return;
     }
-    lead.inCRM = true;
-    if (lead.status === "Belum dihubungi") lead.status = "Dihubungi";
-    lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, 1, STATUSES.indexOf(lead.status));
-    lead.riwayat = lead.riwayat || [];
-    lead.riwayat.push({
-      tanggal: new Date().toISOString(),
-      catatan: 'Pesan WhatsApp template "' + tpl.nama + '" dibuka untuk dikirim.',
-    });
-    saveState(); syncLead(lead);
-    openDetail(lead.id);
+    markLeadContacted(lead,
+      'Pesan WhatsApp template "' + (tpl ? tpl.nama : "WhatsApp") + '" dibuka untuk dikirim.');
     render();
     showNotice("WhatsApp dibuka untuk " + lead.nama + "; riwayat tercatat, status: " + lead.status + ".");
   };
+  const markBtn = document.getElementById("dMarkContacted");
+  if (markBtn) markBtn.onclick = () => {
+    markLeadContacted(lead, "Ditandai sudah dihubungi dari detail prospek.");
+    render();
+    showNotice(lead.nama + " ditandai dihubungi.");
+  };
+
+  const purchaseForm = document.getElementById("purchaseForm");
+  if (purchaseForm) purchaseForm.onsubmit = (e) => {
+    e.preventDefault();
+    const tanggal = document.getElementById("pTanggal").value;
+    const produk = document.getElementById("pProduk").value.trim();
+    const nilai = Number(document.getElementById("pNilai").value);
+    const catatan = document.getElementById("pCatatan").value.trim();
+    if (!tanggal || !produk || !(nilai >= 0)) {
+      showNotice("Isi tanggal, produk/layanan, dan nilai pembelian yang valid.", true);
+      return;
+    }
+    const purchase = addPurchaseRecord(lead.id, { tanggal, produk, nilai, catatan });
+    syncPurchase(purchase);
+    render();
+    showNotice("Pembelian " + produk + " dicatat untuk " + lead.nama + ".");
+  };
+  document.querySelectorAll("[data-delete-purchase]").forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.confirm !== "1") {
+        b.dataset.confirm = "1";
+        b.textContent = "Yakin hapus?";
+        setTimeout(() => { if (b.isConnected) { b.dataset.confirm = ""; b.textContent = "🗑 Hapus"; } }, 4000);
+        return;
+      }
+      const removed = deletePurchaseRecord(b.dataset.deletePurchase);
+      if (removed) deleteRemotePurchase(removed.id);
+      render();
+      showNotice("Catatan pembelian dihapus.");
+    };
+  });
+
+  const attachmentForm = document.getElementById("attachmentForm");
+  if (attachmentForm) attachmentForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("aFile");
+    const file = input && input.files && input.files[0];
+    const problem = validateAttachmentFile(file);
+    if (problem) { showNotice(problem, true); return; }
+    if (!sbClient || !sbUser) {
+      addAttachmentRecord(lead.id, {
+        nama: file.name, ukuran: file.size, tipe: file.type, localOnly: true,
+      });
+      render();
+      showNotice("Lampiran dicatat sebagai metadata lokal saja — file tidak tersimpan. " +
+        "Masuk akun lalu upload ulang agar file benar-benar tersimpan.", true);
+      return;
+    }
+    detailBusy = true;
+    render();
+    try {
+      const attachment = await uploadAttachment(lead, file);
+      showNotice("Lampiran " + attachment.nama + " terunggah untuk " + lead.nama + ".");
+    } catch (err) {
+      showNotice("Gagal mengunggah lampiran: " + ((err && err.message) || err) +
+        ". File tidak tersimpan; coba lagi.", true);
+    } finally {
+      detailBusy = false;
+      render();
+    }
+  };
+  document.querySelectorAll("[data-download-attachment]").forEach((b) => {
+    b.onclick = async () => {
+      const attachment = state.attachments.find((a) => a.id === b.dataset.downloadAttachment);
+      if (!attachment || !attachment.storagePath) return;
+      if (!sbClient || !sbUser) {
+        showNotice("Masuk akun dulu untuk mengunduh lampiran.", true);
+        return;
+      }
+      b.disabled = true;
+      try {
+        const { data, error } = await sbClient.storage.from("lampiran")
+          .createSignedUrl(attachment.storagePath, 3600);
+        if (error) throw error;
+        window.open(data.signedUrl, "_blank", "noopener");
+      } catch (err) {
+        showNotice("Gagal membuat tautan unduhan: " + ((err && err.message) || err), true);
+      } finally {
+        if (b.isConnected) b.disabled = false;
+      }
+    };
+  });
+  document.querySelectorAll("[data-delete-attachment]").forEach((b) => {
+    b.onclick = async () => {
+      if (b.dataset.confirm !== "1") {
+        b.dataset.confirm = "1";
+        b.textContent = "Yakin hapus?";
+        setTimeout(() => { if (b.isConnected) { b.dataset.confirm = ""; b.textContent = "🗑 Hapus"; } }, 4000);
+        return;
+      }
+      const attachment = state.attachments.find((a) => a.id === b.dataset.deleteAttachment);
+      if (!attachment) return;
+      detailBusy = true;
+      render();
+      try {
+        if (attachment.storagePath) {
+          if (!sbClient || !sbUser) throw new Error("masuk akun dulu untuk menghapus file di storage");
+          const { error } = await sbClient.storage.from("lampiran")
+            .remove([attachment.storagePath]);
+          if (error) throw error;
+        }
+        deleteAttachmentRecord(attachment.id);
+        if (!attachment.localOnly) deleteRemoteAttachment(attachment.id);
+        showNotice("Lampiran " + attachment.nama + " dihapus.");
+      } catch (err) {
+        showNotice("Gagal menghapus lampiran: " + ((err && err.message) || err) +
+          ". Lampiran tidak dihapus.", true);
+      } finally {
+        detailBusy = false;
+        render();
+      }
+    };
+  });
+}
+
+/* Upload lampiran ke bucket privat "lampiran" dengan path
+   <owner_id>/<lead_id>/<attachment_id>-<nama file aman>, lalu catat
+   metadatanya (tersinkron lewat outbox). Melempar error bila storage
+   menolak — tidak ada catatan metadata untuk upload yang gagal. */
+async function uploadAttachment(lead, file) {
+  const id = "A" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const safeName = String(file.name || "lampiran")
+    .normalize("NFKD").replace(/[^\w.\-]+/g, "-").replace(/^-+|-+$/g, "") || "lampiran";
+  const storagePath = sbUser.id + "/" + lead.id + "/" + id + "-" + safeName;
+  const { error } = await sbClient.storage.from("lampiran").upload(storagePath, file, {
+    contentType: file.type, upsert: false,
+  });
+  if (error) throw error;
+  const attachment = addAttachmentRecord(lead.id, {
+    id, nama: file.name, ukuran: file.size, tipe: file.type, storagePath,
+  });
+  await syncAttachment(attachment);
+  return attachment;
 }
 
 let modalReturnFocus = null;
@@ -1237,6 +1703,7 @@ let syncStatusText = "";
 let syncStatusError = false;
 let projectsTableMissing = false;   // database belum dimigrasi (migration-projects.sql)
 let leadsColumnsMissing = false;    // kolom project_client_id/rating/ulasan belum ada
+let purchasesTableMissing = false;  // tabel purchases/attachments belum dimigrasi
 let migrationNoticeShown = false;
 let sessionGeneration = 0;
 
@@ -1249,7 +1716,15 @@ function migrationNotice() {
 }
 function isMissingSchemaError(error) {
   const msg = String((error && (error.message || error.code)) || error || "");
-  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
+  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|purchases|attachments|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
+}
+let purchasesMigrationNoticeShown = false;
+function purchasesMigrationNotice() {
+  if (purchasesMigrationNoticeShown) return;
+  purchasesMigrationNoticeShown = true;
+  showNotice("Tabel pembelian/lampiran belum termigrasi di database Supabase, jadi " +
+    "catatan pembelian dan metadata lampiran hanya tersimpan lokal di browser ini. " +
+    "Terapkan supabase/migration-purchases-attachments.sql agar ikut tersinkron.", true);
 }
 
 function leadToDb(lead, ownerId) {
@@ -1374,6 +1849,54 @@ function dbToTemplate(row) {
   return { id: row.slug, nama: row.nama || "", isi: row.isi || "" };
 }
 
+function purchaseToDb(purchase, ownerId) {
+  return {
+    owner_id: ownerId,
+    client_id: String(purchase.id),
+    lead_client_id: String(purchase.leadId),
+    tanggal: purchase.tanggal || todayStr(),
+    produk: purchase.produk || "",
+    nilai: Math.max(0, Number(purchase.nilai) || 0),
+    catatan: purchase.catatan || "",
+    updated_at: new Date().toISOString(),
+  };
+}
+function dbToPurchase(row) {
+  return {
+    id: row.client_id,
+    leadId: row.lead_client_id || "",
+    tanggal: row.tanggal || "",
+    produk: row.produk || "",
+    nilai: Math.max(0, Number(row.nilai) || 0),
+    catatan: row.catatan || "",
+    dibuatPada: row.created_at || "",
+  };
+}
+function attachmentToDb(attachment, ownerId) {
+  return {
+    owner_id: ownerId,
+    client_id: String(attachment.id),
+    lead_client_id: String(attachment.leadId),
+    nama: attachment.nama || "Lampiran",
+    ukuran: Math.max(0, Number(attachment.ukuran) || 0),
+    tipe: attachment.tipe || "",
+    storage_path: attachment.storagePath || "",
+    updated_at: new Date().toISOString(),
+  };
+}
+function dbToAttachment(row) {
+  return {
+    id: row.client_id,
+    leadId: row.lead_client_id || "",
+    nama: row.nama || "Lampiran",
+    ukuran: Math.max(0, Number(row.ukuran) || 0),
+    tipe: row.tipe || "",
+    storagePath: row.storage_path || "",
+    localOnly: !row.storage_path,
+    dibuatPada: row.created_at || "",
+  };
+}
+
 /* Buang duplikat berdasarkan nomor ternormalisasi (yang pertama menang),
    agar unggahan awal tidak menabrak unique index telepon per pemilik. */
 function dedupeLeadsByPhone(leads) {
@@ -1472,9 +1995,10 @@ function enqueueSync(op) {
   const ownerId = sbUser.id;
   op.id = op.id || ("op" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   const ops = readOutbox(ownerId);
-  if (op.type === "deleteProject" || op.type === "deleteLead") {
+  if (["deleteProject", "deleteLead", "deletePurchase", "deleteAttachment"].includes(op.type)) {
     /* Upsert yang belum terkirim untuk entitas ini tidak relevan lagi. */
-    const upsertType = op.type === "deleteProject" ? "projects" : "leads";
+    const upsertType = { deleteProject: "projects", deleteLead: "leads",
+      deletePurchase: "purchases", deleteAttachment: "attachments" }[op.type];
     const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
     for (const o of ops) {
       if (o.type === upsertType) o.items = o.items.filter((x) => !deletedIds.has(String(x.id)));
@@ -1489,7 +2013,8 @@ function enqueueSync(op) {
       op.id = existing.id;
     } else ops.push(op);
   }
-  writeOutbox(ownerId, ops.filter((o) => o.type === "deleteProject" || o.type === "deleteLead" || (o.items && o.items.length)));
+  writeOutbox(ownerId, ops.filter((o) =>
+    o.type.startsWith("delete") || (o.items && o.items.length)));
   return processOutbox(ownerId).then(() =>
     !readOutbox(ownerId).some((o) => o.id === op.id));
 }
@@ -1532,6 +2057,28 @@ async function sendSyncOp(op, ownerId) {
     if (error) throw error;
     return;
   }
+  if (op.type === "purchases" || op.type === "attachments") {
+    if (purchasesTableMissing) { purchasesMigrationNotice(); return; }
+    const rows = op.items
+      .filter((x) => op.type === "purchases" || x.storagePath)
+      .map((x) => op.type === "purchases" ? purchaseToDb(x, ownerId) : attachmentToDb(x, ownerId));
+    if (!rows.length) return;
+    const { error } = await sbClient.from(op.type)
+      .upsert(rows, { onConflict: "owner_id,client_id" });
+    if (error) throw error;
+    return;
+  }
+  if (op.type === "deletePurchase" || op.type === "deleteAttachment") {
+    if (purchasesTableMissing) { purchasesMigrationNotice(); return; }
+    const table = op.type === "deletePurchase" ? "purchases" : "attachments";
+    const ids = (op.clientIds || [op.clientId]).map(String);
+    for (let i = 0; i < ids.length; i += 500) {
+      const { error } = await sbClient.from(table).delete()
+        .eq("owner_id", ownerId).in("client_id", ids.slice(i, i + 500));
+      if (error) throw error;
+    }
+    return;
+  }
   if (op.type === "deleteProject") {
     if (projectsTableMissing) { migrationNotice(); return; }
     const { error } = await sbClient.from("projects").delete()
@@ -1565,6 +2112,13 @@ function processOutbox(ownerId) {
         if ((op.type === "projects" || op.type === "deleteProject") && isMissingSchemaError(e)) {
           projectsTableMissing = true;
           migrationNotice();
+          writeOutbox(ownerId, readOutbox(ownerId).filter((o) => o.id !== op.id));
+          continue;
+        }
+        if (["purchases", "attachments", "deletePurchase", "deleteAttachment"]
+            .includes(op.type) && isMissingSchemaError(e)) {
+          purchasesTableMissing = true;
+          purchasesMigrationNotice();
           writeOutbox(ownerId, readOutbox(ownerId).filter((o) => o.id !== op.id));
           continue;
         }
@@ -1608,6 +2162,55 @@ function deleteRemoteProject(clientId) {
   if (!sbClient || !sbUser) return Promise.resolve(true);
   if (projectsTableMissing) { migrationNotice(); return Promise.resolve(false); }
   return enqueueSync({ type: "deleteProject", clientId: String(clientId) });
+}
+function syncPurchases(purchases) {
+  if (!purchases || !purchases.length) return Promise.resolve(true);
+  if (purchasesTableMissing) { purchasesMigrationNotice(); return Promise.resolve(false); }
+  return enqueueSync({ type: "purchases", items: JSON.parse(JSON.stringify(purchases)) });
+}
+function syncPurchase(purchase) { return syncPurchases(purchase ? [purchase] : []); }
+function syncAttachments(attachments) {
+  const uploaded = (attachments || []).filter((a) => a.storagePath);
+  if (!uploaded.length) return Promise.resolve(true);
+  if (purchasesTableMissing) { purchasesMigrationNotice(); return Promise.resolve(false); }
+  return enqueueSync({ type: "attachments", items: JSON.parse(JSON.stringify(uploaded)) });
+}
+function syncAttachment(attachment) { return syncAttachments(attachment ? [attachment] : []); }
+function deleteRemotePurchase(clientId) {
+  if (!sbClient || !sbUser) return Promise.resolve(true);
+  if (purchasesTableMissing) { purchasesMigrationNotice(); return Promise.resolve(false); }
+  return enqueueSync({ type: "deletePurchase", clientId: String(clientId) });
+}
+function deleteRemoteAttachment(clientId) {
+  if (!sbClient || !sbUser) return Promise.resolve(true);
+  if (purchasesTableMissing) { purchasesMigrationNotice(); return Promise.resolve(false); }
+  return enqueueSync({ type: "deleteAttachment", clientId: String(clientId) });
+}
+/* Lead dihapus: catatan pembelian + metadata lampirannya ikut dibersihkan
+   (lokal + database), file storage-nya dihapus best-effort. */
+function cleanupLeadChildren(leadIds) {
+  const idSet = new Set(leadIds.map(String));
+  const purchases = state.purchases.filter((p) => idSet.has(p.leadId));
+  const attachments = state.attachments.filter((a) => idSet.has(a.leadId));
+  if (!purchases.length && !attachments.length) return;
+  state.purchases = state.purchases.filter((p) => !idSet.has(p.leadId));
+  state.attachments = state.attachments.filter((a) => !idSet.has(a.leadId));
+  const paths = attachments.map((a) => a.storagePath).filter(Boolean);
+  if (paths.length && sbClient && sbUser) {
+    try {
+      sbClient.storage.from("lampiran").remove(paths).then(({ error }) => {
+        if (error) showNotice("Lead terhapus, tetapi file lampirannya gagal dihapus dari storage: " +
+          error.message, true);
+      }).catch(() => {});
+    } catch (e) { /* file yatim di storage tidak memblokir hapus lead */ }
+  }
+  if (purchases.length && sbClient && sbUser && !purchasesTableMissing) {
+    enqueueSync({ type: "deletePurchase", clientIds: purchases.map((p) => p.id) });
+  }
+  const remoteAttachments = attachments.filter((a) => a.storagePath);
+  if (remoteAttachments.length && sbClient && sbUser && !purchasesTableMissing) {
+    enqueueSync({ type: "deleteAttachment", clientIds: remoteAttachments.map((a) => a.id) });
+  }
 }
 
 
@@ -1752,6 +2355,15 @@ function applyOutboxToState(ownerId) {
       const byId = new Map(state.templates.map((t) => [String(t.id), t]));
       for (const item of op.items) byId.set(String(item.id), item);
       state.templates = [...byId.values()];
+    } else if (op.type === "purchases" || op.type === "attachments") {
+      const key = op.type;
+      const byId = new Map((state[key] || []).map((x) => [String(x.id), x]));
+      for (const item of op.items) byId.set(String(item.id), item);
+      state[key] = [...byId.values()];
+    } else if (op.type === "deletePurchase" || op.type === "deleteAttachment") {
+      const key = op.type === "deletePurchase" ? "purchases" : "attachments";
+      const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
+      state[key] = (state[key] || []).filter((x) => !deletedIds.has(String(x.id)));
     } else if (op.type === "deleteLead") {
       const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
       state.leads = state.leads.filter((l) => !deletedIds.has(String(l.id)));
@@ -1798,13 +2410,34 @@ async function loadRemoteData(generation, localData) {
       } else throw e;
     }
     if (!stillCurrent()) return false;
+    let purchaseRows = null, attachmentRows = null;
+    try {
+      [purchaseRows, attachmentRows] = await Promise.all([
+        fetchAllRows("purchases"), fetchAllRows("attachments"),
+      ]);
+    } catch (e) {
+      if (isMissingSchemaError(e)) {
+        purchasesTableMissing = true;
+        purchasesMigrationNotice();
+      } else throw e;
+    }
+    if (!stillCurrent()) return false;
 
     const migrate = !isMigrated(ownerId) && localData && !localData.ownerId;
     const remoteLeads = leadRows.map(dbToLead);
     const remoteProjects = projectRows ? projectRows.map(dbToProject) : null;
     const remoteTemplates = tplRows.map(dbToTemplate);
+    const remotePurchases = purchaseRows ? purchaseRows.map(dbToPurchase) : null;
+    const remoteAttachments = attachmentRows ? attachmentRows.map(dbToAttachment) : null;
+    /* Lampiran metadata-saja (mode lokal, file belum terunggah) tidak ada
+       di database; pertahankan catatannya di cache akun agar tidak hilang
+       diam-diam saat login. */
+    const preservedLocalAttachments = [
+      ...((localData && localData.attachments) || []),
+      ...(state.attachments || []),
+    ].filter((a) => a && a.localOnly && !a.storagePath);
 
-    let uploadLeads = [], uploadProjects = [], uploadTemplates = [];
+    let uploadLeads = [], uploadProjects = [], uploadTemplates = [], uploadPurchases = [];
     if (migrate) {
       const remoteLeadIds = new Set(remoteLeads.map((l) => l.id));
       const remotePhones = new Set(remoteLeads.map((l) => normalizePhone(l.telepon)).filter(Boolean));
@@ -1816,6 +2449,12 @@ async function loadRemoteData(generation, localData) {
       }
       const remoteSlugs = new Set(remoteTemplates.map((t) => t.id));
       uploadTemplates = (localData.templates || []).filter((t) => !remoteSlugs.has(t.id));
+      if (remotePurchases) {
+        const remotePurchaseIds = new Set(remotePurchases.map((x) => x.id));
+        const knownLeadIds = new Set([...remoteLeads, ...uploadLeads].map((l) => l.id));
+        uploadPurchases = (localData.purchases || []).filter((x) =>
+          !remotePurchaseIds.has(x.id) && knownLeadIds.has(String(x.leadId || "")));
+      }
     }
 
     /* Database menggantikan cache sepenuhnya; hanya unggahan migrasi
@@ -1825,6 +2464,19 @@ async function loadRemoteData(generation, localData) {
     state.templates = remoteTemplates.length
       ? [...remoteTemplates, ...uploadTemplates]
       : (state.templates.length ? state.templates : normalizeState({}).templates);
+    if (remotePurchases) {
+      state.purchases = [...remotePurchases, ...uploadPurchases];
+    } else if (migrate && localData.purchases) {
+      /* Tabel belum termigrasi: catatan lokal dipertahankan di cache. */
+      state.purchases = [...localData.purchases];
+    }
+    if (remoteAttachments) {
+      const seenAtt = new Set(remoteAttachments.map((a) => a.id));
+      state.attachments = [...remoteAttachments,
+        ...preservedLocalAttachments.filter((a) => !seenAtt.has(String(a.id)))];
+    } else if (migrate && localData.attachments) {
+      state.attachments = [...localData.attachments];
+    }
     applyOutboxToState(ownerId);
     state = normalizeState(state);
     state.ownerId = ownerId;
@@ -1843,6 +2495,7 @@ async function loadRemoteData(generation, localData) {
         syncProjects(uploadProjects),
         syncLeads(uploadLeads),
         syncTemplates(uploadTemplates),
+        remotePurchases ? syncPurchases(uploadPurchases) : Promise.resolve(true),
       ]);
       if (!stillCurrent()) return false;
       if (results.every(Boolean)) {
@@ -1852,7 +2505,7 @@ async function loadRemoteData(generation, localData) {
         const emptyLocal = defaultState();
         saveState(emptyLocal);
         if (localSnapshot && !localSnapshot.ownerId) localSnapshot = emptyLocal;
-        const total = uploadLeads.length + uploadProjects.length;
+        const total = uploadLeads.length + uploadProjects.length + uploadPurchases.length;
         if (total) {
           showNotice(total + " data lokal diunggah ke database akun Anda. " +
             "Mulai sekarang semua data tersimpan di database.");
@@ -2079,6 +2732,7 @@ function initSupabase() {
 const VIEW_TITLES = {
   dashboard: "Dashboard", proyek: "Proyek", prospek: "Prospek", crm: "CRM",
   aktivitas: "Aktivitas", template: "Template", laporan: "Laporan",
+  detail: "CRM",
 };
 
 /* Tab terakhir dipertahankan saat refresh: hash URL (#prospek) adalah
@@ -2088,13 +2742,29 @@ const VIEW_TITLES = {
 const UI_STATE_KEY = "toolsProspekWebsite.ui.v1";
 const VALID_VIEWS = Object.keys(VIEW_TITLES);
 
-function viewFromHash() {
-  if (typeof window === "undefined") return "";
+function routeFromHash() {
+  if (typeof window === "undefined") return null;
   let raw = "";
   try { raw = decodeURIComponent(String(window.location.hash || "").replace(/^#/, "")); }
   catch (e) { raw = ""; }
-  raw = raw.trim().toLowerCase();
-  return VALID_VIEWS.includes(raw) ? raw : "";
+  raw = raw.trim();
+  const detailMatch = raw.match(/^detail\/([^/]+)(?:\/(tindak|whatsapp|pembelian|riwayat|lampiran))?$/i);
+  if (detailMatch) {
+    return { view: "detail", leadId: detailMatch[1],
+      tab: (detailMatch[2] || "tindak").toLowerCase() };
+  }
+  const view = raw.toLowerCase();
+  return VALID_VIEWS.includes(view) && view !== "detail" ? { view } : null;
+}
+function viewFromHash() {
+  const route = routeFromHash();
+  return route ? route.view : "";
+}
+function hashForCurrentView() {
+  if (currentView === "detail" && detailLeadId) {
+    return "#detail/" + encodeURIComponent(detailLeadId) + "/" + detailTab;
+  }
+  return "#" + currentView;
 }
 function readUiState() {
   try {
@@ -2111,8 +2781,23 @@ function restoreUiState() {
   const hasHash = typeof window !== "undefined" && !!window.location.hash;
   /* Hash yang ada tapi tidak dikenal -> Dashboard (bukan tab lama),
      agar tautan rusak tidak menampilkan tab yang tidak diminta. */
-  currentView = hasHash ? (viewFromHash() || "dashboard")
+  const route = hasHash ? routeFromHash() : null;
+  currentView = hasHash ? (route ? route.view : "dashboard")
     : (VALID_VIEWS.includes(saved.view) ? saved.view : "dashboard");
+  const savedDetail = saved.detail && typeof saved.detail === "object" ? saved.detail : {};
+  if (route && route.view === "detail") {
+    detailLeadId = route.leadId;
+    detailTab = route.tab;
+    detailReturnView = ["crm", "prospek", "aktivitas"].includes(savedDetail.returnView)
+      ? savedDetail.returnView : "crm";
+  } else if (!hasHash && currentView === "detail" && uiString(savedDetail.leadId)) {
+    detailLeadId = uiString(savedDetail.leadId);
+    detailTab = DETAIL_TABS.some(([v]) => v === savedDetail.tab) ? savedDetail.tab : "tindak";
+    detailReturnView = ["crm", "prospek", "aktivitas"].includes(savedDetail.returnView)
+      ? savedDetail.returnView : "crm";
+  } else if (currentView === "detail") {
+    currentView = "dashboard";
+  }
 
   const pf = saved.prospekFilter && typeof saved.prospekFilter === "object"
     ? saved.prospekFilter : {};
@@ -2148,15 +2833,18 @@ function persistUiState() {
         prospekFiltersVisible, 
         crmFilter: { ...crmFilter },
         crmMode,
+        detail: currentView === "detail" && detailLeadId
+          ? { leadId: detailLeadId, tab: detailTab, returnView: detailReturnView }
+          : null,
       }));
     }
   } catch (e) { /* penyimpanan penuh/diblokir: hash tetap bekerja */ }
   try {
     if (typeof window !== "undefined" && window.history &&
         typeof window.history.replaceState === "function" &&
-        window.location.hash !== "#" + currentView) {
+        window.location.hash !== hashForCurrentView()) {
       window.history.replaceState(null, "",
-        window.location.pathname + window.location.search + "#" + currentView);
+        window.location.pathname + window.location.search + hashForCurrentView());
     }
   } catch (e) { /* file:// di sebagian browser menolak replaceState */ }
 }
@@ -2184,9 +2872,12 @@ function render() {
       focusSelector = '.row-check[data-id="' + CSS.escape(active.dataset.id) + '"]';
     }
   }
-  document.getElementById("pageTitle").textContent = VIEW_TITLES[currentView] || "Dashboard";
+  document.getElementById("pageTitle").textContent = currentView === "detail"
+    ? (VIEW_TITLES[detailReturnView] || "CRM")
+    : (VIEW_TITLES[currentView] || "Dashboard");
   document.querySelectorAll("#mainNav button").forEach((b) =>
-    b.classList.toggle("active", b.dataset.view === currentView));
+    b.classList.toggle("active",
+      b.dataset.view === (currentView === "detail" ? detailReturnView : currentView)));
   const due = dueFollowups().length;
   const badge = document.getElementById("badgeAktivitas");
   badge.hidden = due === 0;
@@ -2206,6 +2897,7 @@ function render() {
   else if (currentView === "aktivitas") app.innerHTML = viewAktivitas();
   else if (currentView === "template") { app.innerHTML = viewTemplate(); bindTemplate(); }
   else if (currentView === "laporan") app.innerHTML = viewLaporan();
+  else if (currentView === "detail") { app.innerHTML = viewDetail(); bindDetail(); }
   if (focusSelector) {
     const next = app.querySelector(focusSelector);
     if (next) next.focus({ preventScroll: true });
@@ -2249,8 +2941,16 @@ function loadSampleData() {
 function init() {
   restoreUiState();
   window.addEventListener("hashchange", () => {
-    const view = viewFromHash() || "dashboard";
-    if (view !== currentView) {
+    const route = routeFromHash();
+    const view = route ? route.view : "dashboard";
+    if (view === "detail" && route) {
+      if (detailLeadId !== route.leadId) { detailDraft = null; detailWaDraft = null; }
+      detailLeadId = route.leadId;
+      detailTab = route.tab;
+      currentView = "detail";
+      setSidebarOpen(false);
+      render();
+    } else if (view !== currentView) {
       currentView = view;
       setSidebarOpen(false);
       render();
@@ -2259,6 +2959,9 @@ function init() {
   document.querySelectorAll("#mainNav button").forEach((b) => {
     b.onclick = () => {
       currentView = b.dataset.view;
+      detailLeadId = null;
+      detailDraft = null;
+      detailWaDraft = null;
       if (currentView === "crm") crmFilter.projectId = "__list";
       setSidebarOpen(false);
       render();
@@ -2375,6 +3078,7 @@ function init() {
         return;
       }
       state.leads = state.leads.filter((l) => String(l.id) !== String(lead.id));
+      cleanupLeadChildren([lead.id]);
       selectedIds.delete(lead.id);
       saveState(); deleteRemoteLead(lead.id); render();
       showNotice(lead.nama + " dihapus.");
@@ -2388,6 +3092,8 @@ function init() {
   window.addEventListener("storage", (e) => {
     if (e.key !== storageKeyFor(state.ownerId || "")) return;
     if (!document.getElementById("modalBackdrop").hidden) return;
+    /* Jangan timpa isian form detail yang belum disimpan. */
+    if (currentView === "detail") return;
     const fresh = readStoredState(state.ownerId || "");
     if (!fresh) return;
     state = fresh;
@@ -2414,6 +3120,18 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     parseCSV, toCSV, csvEscape, normalizePhone, waNumber, fillTemplate,
     leadToDb, dbToLead, templateToDb, dbToTemplate, projectToDb, dbToProject,
+    purchaseToDb, dbToPurchase, attachmentToDb, dbToAttachment,
+    purchasesForLead, totalPembelian, addPurchaseRecord, deletePurchaseRecord,
+    attachmentsForLead, addAttachmentRecord, deleteAttachmentRecord,
+    validateAttachmentFile, viewDetail, detailTimeline, applyDetailDraft,
+    syncPurchases, syncPurchase, syncAttachments, syncAttachment,
+    deleteRemotePurchase, deleteRemoteAttachment, cleanupLeadChildren,
+    uploadAttachment, routeFromHash, hashForCurrentView,
+    getDetailState: () => ({ leadId: detailLeadId, tab: detailTab, returnView: detailReturnView }),
+    setDetailState: (leadId, tab, returnView) => {
+      detailLeadId = leadId; detailTab = tab || "tindak";
+      detailReturnView = returnView || "crm"; detailDraft = null; detailWaDraft = null;
+    },
     dedupeLeadsByPhone, SAMPLE_CSV, CSV_HEADERS,
     /* Untuk pengujian Node: logika proyek/filter/laporan + client palsu. */
     importCSVText, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
@@ -2423,6 +3141,8 @@ if (typeof module !== "undefined" && module.exports) {
     deleteRemoteLeadsByIds, prospekFilterSummary, openProspekBulkDeleteConfirm,
     getSelectedIds: () => selectedIds,
     syncLeads, syncTemplates, processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
+    getSessionGeneration: () => sessionGeneration,
+    setSessionGeneration: (n) => { sessionGeneration = n; },
     restoreUiState, persistUiState, viewFromHash,
     getCurrentView: () => currentView,
     setCurrentView: (v) => { currentView = v; },
@@ -2436,7 +3156,8 @@ if (typeof module !== "undefined" && module.exports) {
     setSupabaseForTest: (client, user) => {
       sbClient = client; sbUser = user;
       projectsTableMissing = false; leadsColumnsMissing = false;
-      migrationNoticeShown = false;
+      purchasesTableMissing = false;
+      migrationNoticeShown = false; purchasesMigrationNoticeShown = false;
     },
   };
 }

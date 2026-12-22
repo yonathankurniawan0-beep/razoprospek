@@ -58,7 +58,10 @@ let crmMode = "daftar"; // "daftar" | "pipeline" (bawaan Daftar, ala referensi)
 let detailLeadId = null;
 
 function defaultState() {
-  return { ownerId: "", leads: [], projects: [], templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)) };
+  return {
+    ownerId: "", leads: [], projects: [], purchases: [], attachments: [],
+    templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)),
+  };
 }
 
 /* Pastikan state lama / data tersimpan yang tidak sempurna tetap valid.
@@ -109,6 +112,34 @@ function normalizeState(s) {
         : [];
       return out;
     });
+  const leadIds = new Set(src.leads.map((l) => l.id));
+  const seenPurchases = new Set();
+  src.purchases = (Array.isArray(src.purchases) ? src.purchases : [])
+    .filter((p) => p && p.id && leadIds.has(String(p.leadId || "")) &&
+      !seenPurchases.has(String(p.id)) && seenPurchases.add(String(p.id)))
+    .map((p) => ({
+      id: String(p.id),
+      leadId: String(p.leadId),
+      tanggal: /^\d{4}-\d{2}-\d{2}$/.test(String(p.tanggal || "")) ? String(p.tanggal) : "",
+      produk: String(p.produk || ""),
+      nilai: Math.max(0, Number(p.nilai) || 0),
+      catatan: String(p.catatan || ""),
+      dibuatPada: String(p.dibuatPada || ""),
+    }));
+  const seenAttachments = new Set();
+  src.attachments = (Array.isArray(src.attachments) ? src.attachments : [])
+    .filter((a) => a && a.id && leadIds.has(String(a.leadId || "")) &&
+      !seenAttachments.has(String(a.id)) && seenAttachments.add(String(a.id)))
+    .map((a) => ({
+      id: String(a.id),
+      leadId: String(a.leadId),
+      nama: String(a.nama || "Lampiran"),
+      ukuran: Math.max(0, Number(a.ukuran) || 0),
+      tipe: String(a.tipe || ""),
+      storagePath: String(a.storagePath || ""),
+      localOnly: !!a.localOnly || !a.storagePath,
+      dibuatPada: String(a.dibuatPada || ""),
+    }));
   const seenTemplates = new Set();
   src.templates = (Array.isArray(src.templates) ? src.templates : [])
     .filter((t) => t && t.id && !seenTemplates.has(String(t.id)) && seenTemplates.add(String(t.id)))
@@ -400,6 +431,82 @@ function downloadCSV(filename, text) {
 /* ---------- Query lead ---------- */
 function crmLeads() { return state.leads.filter((l) => l.inCRM); }
 function leadById(id) { return state.leads.find((l) => l.id === id); }
+
+/* ---------- Pembelian & lampiran per prospek ---------- */
+const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+const ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"];
+function purchasesForLead(leadId) {
+  return state.purchases.filter((p) => p.leadId === String(leadId))
+    .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) ||
+      String(b.dibuatPada).localeCompare(String(a.dibuatPada)));
+}
+function totalPembelian(leadId) {
+  return purchasesForLead(leadId).reduce((s, p) => s + (Number(p.nilai) || 0), 0);
+}
+function addPurchaseRecord(leadId, data) {
+  const purchase = {
+    id: "B" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    leadId: String(leadId),
+    tanggal: String((data && data.tanggal) || todayStr()),
+    produk: String((data && data.produk) || "").trim(),
+    nilai: Math.max(0, Number(data && data.nilai) || 0),
+    catatan: String((data && data.catatan) || "").trim(),
+    dibuatPada: new Date().toISOString(),
+  };
+  state.purchases.push(purchase);
+  saveState();
+  return purchase;
+}
+function deletePurchaseRecord(id) {
+  const idx = state.purchases.findIndex((p) => p.id === String(id));
+  if (idx < 0) return null;
+  const [removed] = state.purchases.splice(idx, 1);
+  saveState();
+  return removed;
+}
+function attachmentsForLead(leadId) {
+  return state.attachments.filter((a) => a.leadId === String(leadId))
+    .sort((a, b) => String(b.dibuatPada).localeCompare(String(a.dibuatPada)));
+}
+function addAttachmentRecord(leadId, data) {
+  const attachment = {
+    id: (data && data.id) || ("A" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)),
+    leadId: String(leadId),
+    nama: String((data && data.nama) || "Lampiran"),
+    ukuran: Math.max(0, Number(data && data.ukuran) || 0),
+    tipe: String((data && data.tipe) || ""),
+    storagePath: String((data && data.storagePath) || ""),
+    localOnly: !!(data && data.localOnly) || !(data && data.storagePath),
+    dibuatPada: String((data && data.dibuatPada) || new Date().toISOString()),
+  };
+  state.attachments.push(attachment);
+  saveState();
+  return attachment;
+}
+function deleteAttachmentRecord(id) {
+  const idx = state.attachments.findIndex((a) => a.id === String(id));
+  if (idx < 0) return null;
+  const [removed] = state.attachments.splice(idx, 1);
+  saveState();
+  return removed;
+}
+function validateAttachmentFile(file) {
+  if (!file) return "Pilih file lampiran dulu.";
+  if (!ATTACHMENT_TYPES.includes(String(file.type || ""))) {
+    return "Lampiran hanya boleh gambar (PNG/JPG/WebP/GIF) atau PDF.";
+  }
+  if (Number(file.size) > ATTACHMENT_MAX_BYTES) {
+    return "Ukuran lampiran maksimal 5 MB.";
+  }
+  if (!Number(file.size)) return "File lampiran kosong.";
+  return "";
+}
+function fmtFileSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1).replace(".", ",") + " KB";
+  return (n / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+}
 
 /* ---------- Proyek prospek ---------- */
 function projectById(id) { return state.projects.find((p) => p.id === id); }

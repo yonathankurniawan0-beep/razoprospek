@@ -89,7 +89,10 @@ frontend karena akses data dibatasi Row Level Security).
    tersinkron seperti biasa. Database lama juga perlu
    `supabase/migration-max-status-rank.sql` agar tahap CRM tertinggi lead
    ikut tersimpan di database (tanpanya aplikasi tetap berjalan, kolom itu
-   saja yang dilewati).
+   saja yang dilewati), dan `supabase/migration-purchases-attachments.sql`
+   agar catatan pembelian, metadata lampiran, dan bucket privat `lampiran`
+   tersedia (tanpanya pembelian/lampiran hanya tersimpan lokal dan muncul
+   pemberitahuan).
 3. Data mode lokal di browser ini diunggah ke database **sekali saja**,
    saat pertama kali masuk akun (duplikat nomor telepon dilewati), lalu
    penyimpanan lokal dibersihkan agar semua data menyatu di database.
@@ -170,9 +173,16 @@ terhubung; fitur lain tidak terpengaruh.
   per halaman; pilih banyak lalu **Masukkan ke CRM**; badge status website
   dan proyek di tiap baris; tombol Buka Maps, WhatsApp, Detail; export CSV
   hasil filter.
-- **Detail prospek** — semua data lead, proyek (bisa dipindah), status CRM,
-  catatan, jadwal follow-up, preferensi kontak (boleh/jangan dihubungi),
-  nilai deal, riwayat kontak.
+- **Detail prospek** — halaman penuh (klik **Detail** di CRM/Prospek):
+  profil bisnis di kiri (alamat, kategori, telepon/WA + status WA, rating,
+  jumlah ulasan, website, proyek, tautan Google Maps), tab di kanan:
+  **Tindak lanjut** (status prospek, nilai deal, catatan, follow-up,
+  preferensi kontak, proyek), **WhatsApp** (template + isi pesan bisa
+  disunting, kirim via `wa.me`, tandai dihubungi), **Pembelian** (catatan
+  transaksi per prospek + total), **Riwayat** (perubahan status, pesan,
+  broadcast, pembelian, lampiran), dan **Lampiran** (upload gambar/PDF
+  maks 5 MB ke bucket privat Supabase Storage `lampiran`; mode lokal hanya
+  mencatat nama file, file-nya tidak tersimpan).
 - **CRM** — daftar proyek CRM; klik proyek untuk membuka CRM-nya: tampilan
   Daftar (tabel prospek, status dropdown, catatan inline, chip filter
   status/follow-up) dan Pipeline kanban 6 tahap (Belum dihubungi,
@@ -213,10 +223,11 @@ terhubung; fitur lain tidak terpengaruh.
 │   ├── WA-CHECK-SETUP.md   # panduan Cek WhatsApp (WuzAPI/Fonnte)
 │   └── BROADCAST-SETUP.md  # panduan Broadcast WhatsApp CRM
 ├── supabase/
-│   ├── schema.sql              # skema tabel leads, templates, projects + RLS
+│   ├── schema.sql              # skema tabel leads, templates, projects, purchases, attachments + RLS + bucket lampiran
 │   ├── migration-projects.sql  # migration fitur proyek untuk database lama
 │   ├── migration-max-status-rank.sql  # migration kolom tahap CRM tertinggi
 │   ├── migration-wa-status.sql # migration kolom status WhatsApp
+│   ├── migration-purchases-attachments.sql # tabel pembelian/lampiran + bucket
 │   └── functions/
 │       ├── check-whatsapp/index.ts      # Edge Function Cek WhatsApp
 │       └── broadcast-whatsapp/index.ts  # Edge Function Broadcast WhatsApp
