@@ -350,9 +350,9 @@ function importCSVText(text, projectId) {
     if (key && !existingByPhone.has(key)) existingByPhone.set(key, l);
   }
   const added = [];
-  let ditambah = 0, duplikat = 0, dilewati = 0, diperbarui = 0, dibatasi = 0;
-  const targetProject = targetProjectId ? projectById(targetProjectId) : null;
-  let projectCount = targetProject ? projectLeads(targetProjectId).length : 0;
+  let ditambah = 0, duplikat = 0, dilewati = 0, diperbarui = 0;
+  /* Tanpa batas maksimal hasil: field-nya sudah dihapus dari form proyek
+     (2026-12-22), jadi import tidak boleh terpotong diam-diam. */
   for (const cells of rows.slice(1)) {
     const lead = rowToLead(headers, cells);
     const phoneKey = normalizePhone(lead.telepon);
@@ -361,16 +361,12 @@ function importCSVText(text, projectId) {
       duplikat++;
       const existingLead = existingByPhone.get(phoneKey);
       if (targetProjectId && existingLead.projectId !== targetProjectId) {
-        if (targetProject && projectCount >= targetProject.maksHasil) { dibatasi++; continue; }
         existingLead.projectId = targetProjectId;
-        projectCount++;
         added.push(existingLead);
         diperbarui++;
       }
       continue;
     }
-    if (targetProject && projectCount >= targetProject.maksHasil) { dibatasi++; continue; }
-    projectCount++;
     lead.projectId = targetProjectId;
     existingByPhone.set(phoneKey, lead);
     state.leads.push(lead);
@@ -378,7 +374,7 @@ function importCSVText(text, projectId) {
     ditambah++;
   }
   saveState();
-  return { ditambah, duplikat, dilewati, diperbarui, dibatasi, leads: added };
+  return { ditambah, duplikat, dilewati, diperbarui, leads: added };
 }
 
 function validateCSVText(text) {
@@ -444,10 +440,13 @@ function updateProject(id, data) {
   if (!project) return null;
   project.nama = String(data.nama || "").trim() ||
     [data.kataKunci, data.area].filter(Boolean).join(" ").trim() || project.nama;
-  project.kataKunci = String(data.kataKunci || "").trim();
-  project.area = String(data.area || "").trim();
-  project.maksHasil = MAKS_HASIL_OPTIONS.includes(Number(data.maksHasil))
-    ? Number(data.maksHasil) : project.maksHasil;
+  /* Form proyek kini nama saja; nilai lama kataKunci/area/maksHasil
+     dipertahankan, hanya diubah bila pemanggil memang mengirimnya. */
+  if ("kataKunci" in data) project.kataKunci = String(data.kataKunci || "").trim();
+  if ("area" in data) project.area = String(data.area || "").trim();
+  if ("maksHasil" in data && MAKS_HASIL_OPTIONS.includes(Number(data.maksHasil))) {
+    project.maksHasil = Number(data.maksHasil);
+  }
   saveState();
   return project;
 }
@@ -1091,11 +1090,6 @@ function restoreFocus(id) {
 }
 
 /* ---------- Proyek prospek ---------- */
-function maksHasilSelect(id, value) {
-  return `<select id="${id}">${MAKS_HASIL_OPTIONS.map((n) =>
-    `<option value="${n}" ${Number(value) === n ? "selected" : ""}>${n} Lead Potensial</option>`).join("")}</select>`;
-}
-
 function viewProyek() {
   for (const id of [...selectedProjectIds]) {
     if (!state.projects.some((p) => p.id === id)) selectedProjectIds.delete(id);
@@ -1110,8 +1104,9 @@ function viewProyek() {
           ${selectedProjectIds.has(p.id) ? "checked" : ""} aria-label="Pilih proyek ${esc(displayName)}">
         <h3${unnamed ? ' class="project-unnamed"' : ""}>${esc(displayName)}</h3>
       </div>
-      <p class="project-meta">${esc(p.kataKunci || "-")} · ${esc(p.area || "-")} ·
-        maks ${p.maksHasil} hasil${p.dibuatPada ? " · dibuat " + esc(fmtDate(String(p.dibuatPada).slice(0, 10))) : ""}</p>
+      ${(() => { const meta = [p.kataKunci, p.area].map((x) => String(x || "").trim()).filter(Boolean);
+        if (p.dibuatPada) meta.push("dibuat " + fmtDate(String(p.dibuatPada).slice(0, 10)));
+        return meta.length ? `<p class="project-meta">${esc(meta.join(" · "))}</p>` : ""; })()}
       <div class="project-stats">
         <div><strong>${s.prospek}</strong><span>Prospek</span></div>
         <div><strong>${s.webBelumTerdeteksi}</strong><span>Web belum terdeteksi</span></div>
@@ -1172,13 +1167,7 @@ function openProjectCreate() {
     <form id="projectCreateForm">
       <div class="form-grid">
         <div><label for="cNama">Nama Proyek</label>
-          <input id="cNama" placeholder="Opsional: Renovasi Depok"></div>
-        <div><label for="cKataKunci">Kata Kunci Bisnis</label>
-          <input id="cKataKunci" placeholder="Contoh: Renovasi, Interior..."></div>
-        <div><label for="cArea">Area Lokasi</label>
-          <input id="cArea" placeholder="Contoh: Depok"></div>
-        <div><label for="cMaksHasil">Maksimal Hasil</label>
-          ${maksHasilSelect("cMaksHasil", 50)}</div>
+          <input id="cNama" placeholder="Contoh: Renovasi Depok" required></div>
       </div>
       <div class="modal-actions">
         <button class="btn btn-primary" type="submit">Buat Proyek</button>
@@ -1186,20 +1175,17 @@ function openProjectCreate() {
       </div>
     </form>`;
   openModal();
+  document.getElementById("cNama").focus();
   document.getElementById("projectCreateCancel").onclick = closeDetail;
   document.getElementById("projectCreateForm").onsubmit = (e) => {
     e.preventDefault();
     const nama = document.getElementById("cNama").value.trim();
-    const kataKunci = document.getElementById("cKataKunci").value.trim();
-    const area = document.getElementById("cArea").value.trim();
-    if (!nama && !kataKunci && !area) {
-      showNotice("Isi nama proyek, kata kunci, atau area terlebih dahulu.", true);
+    if (!nama) {
+      showNotice("Nama proyek wajib diisi.", true);
+      document.getElementById("cNama").focus();
       return;
     }
-    const project = createProject({
-      nama, kataKunci, area,
-      maksHasil: document.getElementById("cMaksHasil").value,
-    });
+    const project = createProject({ nama });
     syncProject(project);
     closeDetail();
     render();
@@ -1217,12 +1203,6 @@ function openProjectEdit(id) {
       <div class="form-grid">
         <div><label for="eNama">Nama Proyek</label>
           <input id="eNama" value="${unnamed ? "" : esc(p.nama)}" placeholder="Contoh: Renovasi Depok" required></div>
-        <div><label for="eKataKunci">Kata Kunci Bisnis</label>
-          <input id="eKataKunci" value="${esc(p.kataKunci)}"></div>
-        <div><label for="eArea">Area Lokasi</label>
-          <input id="eArea" value="${esc(p.area)}"></div>
-        <div><label for="eMaksHasil">Maksimal Hasil</label>
-          ${maksHasilSelect("eMaksHasil", p.maksHasil)}</div>
       </div>
       <div class="modal-actions">
         <button class="btn btn-primary" type="submit">Simpan Proyek</button>
@@ -1230,7 +1210,7 @@ function openProjectEdit(id) {
       </div>
     </form>`;
   openModal();
-  if (unnamed) document.getElementById("eNama").focus();
+  document.getElementById("eNama").focus();
   document.getElementById("projectEditCancel").onclick = closeDetail;
   document.getElementById("projectEditForm").onsubmit = (e) => {
     e.preventDefault();
@@ -1247,12 +1227,7 @@ function openProjectEdit(id) {
       document.getElementById("eNama").focus();
       return;
     }
-    const updated = updateProject(id, {
-      nama: document.getElementById("eNama").value,
-      kataKunci: document.getElementById("eKataKunci").value,
-      area: document.getElementById("eArea").value,
-      maksHasil: document.getElementById("eMaksHasil").value,
-    });
+    const updated = updateProject(id, { nama: namaBaru });
     if (!updated) { closeDetail(); render(); showNotice("Proyek sudah tidak ada.", true); return; }
     syncProject(updated);
     closeDetail();

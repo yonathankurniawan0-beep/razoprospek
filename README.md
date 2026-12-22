@@ -158,8 +158,8 @@ terhubung; fitur lain tidak terpengaruh.
 
 - **Dashboard** — total lead, per wilayah, per Tier, per status CRM,
   follow-up jatuh tempo hari ini/terlambat.
-- **Proyek** — proyek prospek (nama, kata kunci bisnis, area, maksimal
-  hasil 10/20/50/100) dengan ringkasan jumlah prospek, web belum terdeteksi,
+- **Proyek** — proyek prospek (cukup nama proyek) dengan ringkasan jumlah
+  prospek, web belum terdeteksi,
   dan masuk CRM per proyek; buat/edit/hapus proyek (menghapus proyek tidak
   menghapus lead, lead menjadi tanpa proyek). Proyek diisi lewat Import CSV.
 - **Prospek** — pencarian nama/alamat/telepon; chip filter website

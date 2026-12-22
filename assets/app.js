@@ -129,12 +129,6 @@ function openTanpaProjectName() {
       <div class="form-grid">
         <div><label for="tNama">Nama Proyek</label>
           <input id="tNama" placeholder="Contoh: Renovasi Depok" required></div>
-        <div><label for="tKataKunci">Kata Kunci Bisnis</label>
-          <input id="tKataKunci" placeholder="Opsional: Renovasi, Interior..."></div>
-        <div><label for="tArea">Area Lokasi</label>
-          <input id="tArea" placeholder="Opsional: Depok"></div>
-        <div><label for="tMaksHasil">Maksimal Hasil</label>
-          ${maksHasilSelect("tMaksHasil", 50)}</div>
       </div>
       <div class="modal-actions">
         <button class="btn btn-primary" type="submit">Buat Proyek &amp; Pindahkan ${n} Lead</button>
@@ -158,12 +152,7 @@ function openTanpaProjectName() {
       document.getElementById("tNama").focus();
       return;
     }
-    const result = createProjectFromTanpa({
-      nama,
-      kataKunci: document.getElementById("tKataKunci").value,
-      area: document.getElementById("tArea").value,
-      maksHasil: document.getElementById("tMaksHasil").value,
-    });
+    const result = createProjectFromTanpa({ nama });
     if (!result) {
       closeDetail();
       render();
@@ -296,10 +285,6 @@ function openImportModal(preselectedProjectId) {
       <div class="form-grid" style="margin-bottom:.4rem">
         <div><label for="iNama">Nama proyek baru</label>
           <input id="iNama" placeholder="Contoh: Renovasi Depok" autocomplete="off"></div>
-        <div><label for="iKataKunci">Kata Kunci Bisnis <span class="hint">(opsional)</span></label>
-          <input id="iKataKunci" placeholder="Contoh: Renovasi, Interior..."></div>
-        <div><label for="iArea">Area Lokasi <span class="hint">(opsional)</span></label>
-          <input id="iArea" placeholder="Contoh: Depok"></div>
       </div>
       <p class="hint" id="importDupHint" hidden></p>
     </div>
@@ -341,12 +326,7 @@ function openImportModal(preselectedProjectId) {
       if (dup) {
         pendingImport = { projectId: dup.id, reusedProjectName: dup.nama };
       } else {
-        pendingImport = { newProject: {
-          nama,
-          kataKunci: document.getElementById("iKataKunci").value.trim(),
-          area: document.getElementById("iArea").value.trim(),
-          maksHasil: 50,
-        } };
+        pendingImport = { newProject: { nama } };
       }
     } else if (mode() === "existing") {
       pendingImport = { projectId: document.getElementById("importProject").value };
@@ -2338,8 +2318,7 @@ function init() {
           (projectId ? ' ke proyek "' + projectName(projectId) + '"' : "") + ", " +
           r.duplikat + " duplikat dilewati" +
           (r.diperbarui ? " (" + r.diperbarui + " di antaranya dimasukkan ke proyek tujuan)" : "") +
-          ", " + r.dilewati + " baris tidak valid dilewati" +
-          (r.dibatasi ? ", " + r.dibatasi + " melebihi maksimal hasil proyek" : "") + ".");
+          ", " + r.dilewati + " baris tidak valid dilewati.");
       } catch (err) {
         showNotice("Import gagal: " + err.message, true);
       }
