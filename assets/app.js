@@ -1253,7 +1253,6 @@ async function loadRemoteData(generation, localData) {
     state = normalizeState(state);
     state.ownerId = ownerId;
     selectedIds.clear();
-    prospekPage = 1;
     if (prospekFilter.projectId && prospekFilter.projectId !== "__tanpa" &&
         !projectById(prospekFilter.projectId)) prospekFilter.projectId = "";
     if (crmFilter.projectId && crmFilter.projectId !== "__tanpa" &&
@@ -1439,7 +1438,6 @@ async function handleSession(user) {
     state = localSnapshot && !localSnapshot.ownerId ? localSnapshot : loadState();
     localSnapshot = null;
     selectedIds.clear();
-    prospekPage = 1;
     saveState();
     render();
     setSyncStatus("");
@@ -1454,7 +1452,6 @@ async function handleSession(user) {
   if (state.ownerId !== sbUser.id) {
     state = readStoredState(sbUser.id) || { ...defaultState(), ownerId: sbUser.id };
     selectedIds.clear();
-    prospekPage = 1;
     render();
   }
   renderAccountPanel();
@@ -1506,7 +1503,86 @@ const VIEW_TITLES = {
   aktivitas: "Aktivitas", template: "Template", laporan: "Laporan",
 };
 
+/* Tab terakhir dipertahankan saat refresh: hash URL (#prospek) adalah
+   penanda utama, localStorage jadi cadangan bila URL dibuka tanpa hash
+   (mis. setelah redirect login). State ringan tab Prospek/CRM ikut
+   disimpan agar refresh tidak mengosongkan filter & halaman. */
+const UI_STATE_KEY = "toolsProspekWebsite.ui.v1";
+const VALID_VIEWS = Object.keys(VIEW_TITLES);
+
+function viewFromHash() {
+  if (typeof window === "undefined") return "";
+  let raw = "";
+  try { raw = decodeURIComponent(String(window.location.hash || "").replace(/^#/, "")); }
+  catch (e) { raw = ""; }
+  raw = raw.trim().toLowerCase();
+  return VALID_VIEWS.includes(raw) ? raw : "";
+}
+function readUiState() {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const parsed = JSON.parse(localStorage.getItem(UI_STATE_KEY) || "null");
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (e) { return null; }
+}
+function uiString(value) {
+  return typeof value === "string" ? value.slice(0, 200) : "";
+}
+function restoreUiState() {
+  const saved = readUiState() || {};
+  const hasHash = typeof window !== "undefined" && !!window.location.hash;
+  /* Hash yang ada tapi tidak dikenal -> Dashboard (bukan tab lama),
+     agar tautan rusak tidak menampilkan tab yang tidak diminta. */
+  currentView = hasHash ? (viewFromHash() || "dashboard")
+    : (VALID_VIEWS.includes(saved.view) ? saved.view : "dashboard");
+
+  const pf = saved.prospekFilter && typeof saved.prospekFilter === "object"
+    ? saved.prospekFilter : {};
+  for (const key of ["q", "wilayah", "kota", "kategori", "tier", "projectId"]) {
+    prospekFilter[key] = uiString(pf[key]);
+  }
+  prospekFilter.website = ["", "belum", "punya"].includes(pf.website) ? pf.website : "";
+  prospekFilter.wa = ["", "aktif", "tidak_aktif", "belum", "ada", "tidak"].includes(pf.wa)
+    ? pf.wa : "";
+  prospekFilter.status = pf.status === "__belum_crm" || STATUSES.includes(pf.status)
+    ? pf.status : "";
+  prospekFilter.sort = ["skor-desc", "skor-asc", "ulasan-desc", "ulasan-asc",
+    "nama", "nama-desc", "wilayah"].includes(pf.sort) ? pf.sort : "skor-desc";
+  const page = Math.floor(Number(saved.prospekPage));
+  prospekPage = page >= 1 && page <= 10000 ? page : 1;
+
+  const cf = saved.crmFilter && typeof saved.crmFilter === "object" ? saved.crmFilter : {};
+  crmFilter.status = STATUSES.includes(cf.status) ? cf.status : "";
+  crmFilter.dueOnly = !!cf.dueOnly;
+  crmFilter.q = uiString(cf.q);
+  crmFilter.projectId = uiString(cf.projectId);
+  crmMode = saved.crmMode === "daftar" ? "daftar" : "pipeline";
+}
+function persistUiState() {
+  if (!VALID_VIEWS.includes(currentView)) currentView = "dashboard";
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(UI_STATE_KEY, JSON.stringify({
+        view: currentView,
+        prospekFilter: { ...prospekFilter },
+        prospekPage,
+        crmFilter: { ...crmFilter },
+        crmMode,
+      }));
+    }
+  } catch (e) { /* penyimpanan penuh/diblokir: hash tetap bekerja */ }
+  try {
+    if (typeof window !== "undefined" && window.history &&
+        typeof window.history.replaceState === "function" &&
+        window.location.hash !== "#" + currentView) {
+      window.history.replaceState(null, "",
+        window.location.pathname + window.location.search + "#" + currentView);
+    }
+  } catch (e) { /* file:// di sebagian browser menolak replaceState */ }
+}
+
 function render() {
+  persistUiState();
   const app = document.getElementById("app");
   const active = document.activeElement;
   let focusSelector = "";
@@ -1565,6 +1641,15 @@ function setSidebarOpen(open) {
 }
 
 function init() {
+  restoreUiState();
+  window.addEventListener("hashchange", () => {
+    const view = viewFromHash() || "dashboard";
+    if (view !== currentView) {
+      currentView = view;
+      setSidebarOpen(false);
+      render();
+    } else persistUiState(); // hash tidak valid -> rapikan ke tab aktif
+  });
   document.querySelectorAll("#mainNav button").forEach((b) => {
     b.onclick = () => {
       currentView = b.dataset.view;
@@ -1785,6 +1870,12 @@ if (typeof module !== "undefined" && module.exports) {
     websiteGroup, websiteCounts, filteredProspek, viewDashboard, viewProyek, viewProspek,
     viewCRM, viewLaporan, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     syncLeads, syncTemplates, processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
+    restoreUiState, persistUiState, viewFromHash,
+    getCurrentView: () => currentView,
+    setCurrentView: (v) => { currentView = v; },
+    getProspekPage: () => prospekPage,
+    setProspekPage: (n) => { prospekPage = n; },
+    getCrmMode: () => crmMode,
     getState: () => state,
     setState: (s) => { state = normalizeState(s); },
     setSupabaseForTest: (client, user) => {

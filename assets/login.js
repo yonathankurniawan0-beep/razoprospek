@@ -27,6 +27,20 @@
     switchText: document.getElementById("loginSwitch"),
   };
 
+  /* Tab terakhir di aplikasi (disimpan app.js) agar setelah login
+     pengguna kembali ke halaman yang terakhir ditempati. */
+  function appUrl() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("toolsProspekWebsite.ui.v1") || "null");
+      var views = ["dashboard", "proyek", "prospek", "crm", "aktivitas", "template", "laporan"];
+      if (saved && views.indexOf(saved.view) !== -1) return "app.html#" + saved.view;
+    } catch (e) {}
+    return "app.html";
+  }
+  document.querySelectorAll('a[href="app.html"]').forEach(function (a) {
+    a.setAttribute("href", appUrl());
+  });
+
   function showNotice(message, isError) {
     els.notice.textContent = message;
     els.notice.className = "notice login-notice" + (isError ? " error" : "");
@@ -219,7 +233,7 @@
         return;
       }
       showNotice("Berhasil " + (requestMode === "daftar" ? "daftar" : "masuk") + " sebagai " + email + ". Mengarahkan ke aplikasi…", false);
-      window.location.href = "app.html";
+      window.location.href = appUrl();
     }).catch(function (err) {
       setBusy(false);
       showNotice("Gagal terhubung: " + translateError(err), true);
