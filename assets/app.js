@@ -1246,8 +1246,7 @@ function viewAktivitas() {
         data-id="${esc(f.id)}" data-lead-id="${esc(l.id)}">Tandai selesai</button>
     </div>`;
   }).join("") : emptyState(...emptyMessages[aktivitasFilter]);
-  return header + body +
-    `<p class="aktivitas-note">Pengingat muncul di ikon lonceng dan dashboard saat aplikasi dibuka. Aplikasi tidak mengirim pesan otomatis.</p>`;
+  return header + body;
 }
 function bindAktivitas() {
   document.querySelectorAll("[data-aktivitas-filter]").forEach((b) => {
