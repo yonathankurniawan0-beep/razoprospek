@@ -78,20 +78,20 @@ const CSV_HEADERS = [
 ];
 
 /* Template CSV untuk pengguna: hanya kolom yang ditampilkan di tab
-   Prospek (nama+kategori/kota/alamat/tier, proyek, telepon, maps),
+   Prospek (nama+kategori/kota/alamat, proyek, telepon, maps),
    header ramah (parser menerima alias ini) + 2 baris contoh fiktif.
    Diunduh dari modal Import CSV / empty state. CSV lama dengan kolom
-   lain (Rating/Jumlah Ulasan/Skor/dll.) tetap diterima parser. */
+   lain (Tier/Rating/Jumlah Ulasan/Skor/dll.) tetap diterima parser. */
 const TEMPLATE_CSV_HEADERS = [
-  "Nama Bisnis", "Kategori", "Kota", "Alamat", "Tier", "Proyek",
+  "Nama Bisnis", "Kategori", "Kota", "Alamat", "Proyek",
   "Nomor Telepon", "Google Maps",
 ];
 const TEMPLATE_CSV_ROWS = [
   ["CV Contoh Interior", "interior designer", "Depok",
-    "Jl. Contoh Raya No. 1", "A", "Contoh Proyek", "0812-3456-7890",
+    "Jl. Contoh Raya No. 1", "Contoh Proyek", "0812-3456-7890",
     "https://www.google.com/maps/search/?api=1&query=CV+Contoh+Interior+Depok"],
   ["Studio Contoh Renovasi", "jasa renovasi", "Bekasi",
-    "Jl. Contoh Indah No. 2", "A", "Contoh Proyek", "62813-9876-5432",
+    "Jl. Contoh Indah No. 2", "Contoh Proyek", "62813-9876-5432",
     "https://www.google.com/maps/search/?api=1&query=Studio+Contoh+Renovasi+Bekasi"],
 ];
 

@@ -209,7 +209,7 @@ function openImportModal(preselectedProjectId) {
         <button class="btn btn-primary" type="button" id="importDownloadTemplate">⬇ Unduh template CSV</button>
       </div>
       <p class="import-format-guide"><strong>Wajib:</strong> Nama Bisnis, Nomor Telepon.
-        <strong>Opsional:</strong> Kategori, Kota, Alamat, Tier, Proyek, Google Maps.
+        <strong>Opsional:</strong> Kategori, Kota, Alamat, Proyek, Google Maps.
         Nomor 08…/62… bisa; pemisah dan nama kolom fleksibel ("Nama Usaha"/"No HP" dikenali).</p>
       <div class="import-preview-wrap"><table class="import-preview">
         <thead><tr>${previewHead}</tr></thead><tbody>${previewRows}</tbody>
