@@ -23,8 +23,6 @@ function prospekFilterSummary() {
   if (f.kota) parts.push("kota/kabupaten " + f.kota);
   if (f.kategori) parts.push("kategori " + f.kategori);
   if (f.tier) parts.push("tier " + f.tier);
-  if (f.status === "__belum_crm") parts.push("belum masuk CRM");
-  else if (f.status) parts.push("status CRM " + f.status);
   return parts.join(", ");
 }
 
@@ -37,7 +35,6 @@ function openProspekBulkDeleteConfirm(ids) {
   const filtered = filteredProspek();
   const allFiltered = filtered.length > 0 &&
     filtered.every((l) => selectedIds.has(l.id)) && leads.length >= filtered.length;
-  const crmCount = leads.filter((l) => l.inCRM).length;
   const names = leads.slice(0, 8).map((l) => `<li>${esc(l.nama)}</li>`).join("");
   const more = leads.length > 8
     ? `<li>…dan ${leads.length - 8} prospek lainnya</li>` : "";
@@ -49,12 +46,10 @@ function openProspekBulkDeleteConfirm(ids) {
       ${filtered.length} prospek hasil filter</strong>${filterSummary
         ? " (" + esc(filterSummary) + ")" : ""}.</p>` : ""}
     <p${allFiltered ? "" : ' style="margin-top:0"'}><strong>${leads.length} prospek</strong>
-      berikut akan dihapus <strong>permanen</strong> dari daftar prospek dan CRM,
-      termasuk status CRM, catatan, riwayat, dan jadwal follow-up-nya.
+      berikut akan dihapus <strong>permanen</strong> dari daftar prospek,
+      termasuk catatan, riwayat, dan jadwal follow-up-nya.
       Tindakan ini tidak bisa dibatalkan.</p>
     <ul class="bulk-delete-list">${names}${more}</ul>
-    ${crmCount ? `<p>Di antaranya <strong>${crmCount} prospek</strong> sudah masuk CRM
-      dan akan hilang dari pipeline juga.</p>` : ""}
     <div class="modal-actions">
       <button class="btn btn-danger" type="button" id="bulkDeleteProspekConfirm">Ya, hapus ${leads.length} prospek</button>
       <button class="btn" type="button" id="bulkDeleteProspekCancel">Batal</button>
@@ -584,8 +579,8 @@ function openCRMRemoveConfirm(id) {
   document.getElementById("modalTitle").textContent = "Keluarkan dari CRM?";
   document.getElementById("modalBody").innerHTML = `
     <p style="margin-top:0"><strong>${esc(lead.nama)}</strong> akan dikeluarkan dari CRM.
-      Prospeknya <strong>tidak dihapus</strong> — tetap ada di daftar Prospek
-      beserta catatan dan riwayatnya, dan bisa dimasukkan lagi kapan saja.</p>
+      Prospeknya <strong>tidak dihapus</strong> — akan kembali tampil di tab Prospek
+      beserta catatan dan riwayatnya, dan bisa dipindahkan lagi ke CRM kapan saja.</p>
     <div class="modal-actions">
       <button class="btn btn-danger" type="button" id="crmRemoveConfirm">Ya, keluarkan dari CRM</button>
       <button class="btn" type="button" id="crmRemoveCancel">Batal</button>
@@ -596,7 +591,7 @@ function openCRMRemoveConfirm(id) {
     lead.inCRM = false;
     saveState(); syncLead(lead);
     closeDetail(); render();
-    showNotice(lead.nama + " dikeluarkan dari CRM.");
+    showNotice(lead.nama + " dikeluarkan dari CRM dan kembali ke tab Prospek.");
   };
 }
 
@@ -2671,7 +2666,7 @@ async function checkWhatsApp(button) {
       "panduan pemasangannya ada di docs/WA-CHECK-SETUP.md.", true);
     return;
   }
-  const selected = [...selectedIds].map(leadById).filter(Boolean);
+  const selected = [...selectedIds].map(leadById).filter((l) => l && !l.inCRM);
   const pool = selected.length
     ? selected
     : filteredProspek().filter((l) => !l.waStatus);
@@ -3246,7 +3241,7 @@ function restoreUiState() {
      localStorage (prospekFilter/prospekPage dari versi sebelumnya)
      sengaja diabaikan dan akan terhapus saat persistUiState berikutnya. */
   Object.assign(prospekFilter, {
-    q: "", wilayah: "", kota: "", kategori: "", tier: "", status: "",
+    q: "", wilayah: "", kota: "", kategori: "", tier: "",
     website: "", wa: "", projectId: "", sort: "skor-desc",
   });
   prospekPage = 1;
@@ -3493,8 +3488,9 @@ function init() {
     else if (btn.dataset.action === "to-crm") {
       lead.inCRM = true;
       lead.status = "Belum dihubungi";
+      selectedIds.delete(lead.id);
       saveState(); syncLead(lead); render();
-      showNotice(lead.nama + " dimasukkan ke CRM.");
+      showNotice(lead.nama + " dipindahkan ke CRM.");
     } else if (btn.dataset.action === "delete-lead") {
       if (btn.dataset.confirm !== "1") {
         btn.dataset.confirm = "1";
@@ -3581,7 +3577,7 @@ if (typeof module !== "undefined" && module.exports) {
     /* Untuk pengujian Node: logika proyek/filter/laporan + client palsu. */
     importCSVText, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
-    websiteGroup, websiteCounts, filteredProspek, viewDashboard, viewProyek, viewProspek,
+    websiteGroup, websiteCounts, prospekPool, filteredProspek, viewDashboard, viewProyek, viewProspek,
     viewCRM, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     deleteRemoteLeadsByIds, prospekFilterSummary, openProspekBulkDeleteConfirm,
     getSelectedIds: () => selectedIds,

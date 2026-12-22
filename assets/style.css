@@ -818,7 +818,6 @@ body.sidebar-collapsed .sidebar{display:none}
 .col-aksi{text-align:right}
 .crm-add-btn{border:1.5px solid var(--teal);background:#fff;color:var(--teal-dark);border-radius:999px;padding:.38rem .95rem;font-weight:700;font-size:.86rem;white-space:nowrap}
 .crm-add-btn:hover{background:var(--teal);color:#fff}
-.crm-state{padding:.28rem .7rem;white-space:nowrap}
 .trash-btn{display:inline-grid;place-items:center;width:36px;height:36px;border:0;border-radius:9px;background:none;color:#94a3b8;flex:none}
 .trash-btn svg{width:19px;height:19px}
 .trash-btn:hover{background:var(--red-bg);color:var(--red)}

@@ -165,14 +165,13 @@ terhubung; fitur lain tidak terpengaruh.
   prospek, web belum terdeteksi,
   dan masuk CRM per proyek; buat/edit/hapus proyek (menghapus proyek tidak
   menghapus lead, lead menjadi tanpa proyek). Proyek diisi lewat Import CSV.
-- **Prospek** — pencarian nama/alamat/telepon; chip filter website
-  berhitungan (Semua website / Web belum terdeteksi / Punya website; website
-  lemah/subdomain gratis terhitung punya website dengan badge kuning);
-  filter proyek, wilayah, kota, kategori, Tier, status CRM; urut skor,
-  nama A–Z/Z–A, wilayah, dan rating/ulasan bila datanya ada; pagination 25
-  per halaman; pilih banyak lalu **Masukkan ke CRM**; badge status website
-  dan proyek di tiap baris; tombol Buka Maps, WhatsApp, Detail; export CSV
-  hasil filter.
+- **Prospek** — hanya lead yang **belum masuk CRM**; klik **+ CRM** atau
+  pilih banyak lalu **Masukkan ke CRM** memindahkan barisnya ke tab CRM
+  (hilang dari Prospek; dikeluarkan dari CRM membuatnya kembali tampil di
+  sini). Pencarian nama/alamat/telepon; chip filter website berhitungan
+  (Semua website / Belum punya / Punya website); filter proyek, wilayah,
+  kota, kategori, Tier; urut skor, nama A–Z/Z–A, wilayah, ulasan;
+  pagination 25 per halaman; export CSV hasil filter.
 - **Detail prospek** — halaman penuh (klik **Detail** di CRM/Prospek):
   profil bisnis di kiri (alamat, kategori, telepon/WA + status WA, rating,
   jumlah ulasan, website, tombol Buka Google Maps) dan kartu lipat

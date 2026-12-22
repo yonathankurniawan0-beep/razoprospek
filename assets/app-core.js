@@ -992,9 +992,16 @@ function viewDashboard() {
 
 /* ---------- Prospek ---------- */
 const prospekFilter = {
-  q: "", wilayah: "", kota: "", kategori: "", tier: "", status: "",
+  q: "", wilayah: "", kota: "", kategori: "", tier: "",
   website: "", wa: "", projectId: "", sort: "skor-desc",
 };
+
+/* Pool tab Prospek: hanya lead yang BELUM masuk CRM. Klik "+ CRM" /
+   "Masukkan ke CRM" memindahkan barisnya ke tab CRM (hilang dari sini);
+   dikeluarkan dari CRM membuatnya kembali tampil di sini. */
+function prospekPool() {
+  return state.leads.filter((l) => !l.inCRM);
+}
 
 /* projectId filter: "" = semua proyek, "__tanpa" = tanpa proyek. */
 function matchProjectFilter(lead, projectFilter) {
@@ -1005,9 +1012,11 @@ function matchProjectFilter(lead, projectFilter) {
 function projectFilterOptions(allLabel) {
   const opts = [["", allLabel]];
   for (const p of state.projects) {
-    opts.push([p.id, projectDisplayName(p) + " (" + projectLeads(p.id).length + ")"]);
+    opts.push([p.id, projectDisplayName(p) + " (" +
+      projectLeads(p.id).filter((l) => !l.inCRM).length + ")"]);
   }
-  opts.push(["__tanpa", "Tanpa proyek (" + projectLeads("").length + ")"]);
+  opts.push(["__tanpa", "Tanpa proyek (" +
+    projectLeads("").filter((l) => !l.inCRM).length + ")"]);
   return opts;
 }
 function ratingNum(value) {
@@ -1028,7 +1037,7 @@ function hasUlasanData() {
 function filteredProspek(skipWebsite) {
   const f = prospekFilter;
   const q = f.q.trim().toLowerCase();
-  let list = state.leads.filter((l) => {
+  let list = prospekPool().filter((l) => {
     if (q && !(l.nama + " " + l.alamat + " " + l.telepon + " " + l.kota + " " +
       l.wilayah + " " + l.kategori + " " + projectName(l.projectId)).toLowerCase().includes(q)) return false;
     if (!matchProjectFilter(l, f.projectId)) return false;
@@ -1042,8 +1051,6 @@ function filteredProspek(skipWebsite) {
     if (f.kota && l.kota !== f.kota) return false;
     if (f.kategori && l.kategori !== f.kategori) return false;
     if (f.tier && l.tier !== f.tier) return false;
-    if (f.status === "__belum_crm" && l.inCRM) return false;
-    if (f.status && f.status !== "__belum_crm" && !(l.inCRM && l.status === f.status)) return false;
     return true;
   });
   const by = {
@@ -1089,14 +1096,21 @@ function viewProspek() {
       "Klik Import CSV untuk memuat file lead Anda, atau Muat Data Contoh untuk mencoba aplikasinya.",
       emptyImportActions());
   }
+  const pool = prospekPool();
+  if (!pool.length) {
+    return emptyState("Semua prospek sudah di CRM",
+      "Tidak ada prospek tersisa di tab ini — semuanya sudah dipindahkan ke CRM. " +
+      "Keluarkan prospek dari CRM untuk menampilkannya lagi di sini, atau tambah prospek baru lewat Import CSV.",
+      '<div class="empty-actions"><button class="btn" id="tambahProspekBtn" type="button">+ Tambah prospek</button></div>');
+  }
   const f = prospekFilter;
-  for (const [key, values] of [["wilayah", state.leads.map((l) => l.wilayah)],
-      ["kota", state.leads.map((l) => l.kota)], ["kategori", state.leads.map((l) => l.kategori)],
-      ["tier", state.leads.map((l) => l.tier)]]) {
+  for (const [key, values] of [["wilayah", pool.map((l) => l.wilayah)],
+      ["kota", pool.map((l) => l.kota)], ["kategori", pool.map((l) => l.kategori)],
+      ["tier", pool.map((l) => l.tier)]]) {
     if (f[key] && !values.includes(f[key])) f[key] = "";
   }
   if (f.projectId && f.projectId !== "__tanpa" && !projectById(f.projectId)) f.projectId = "";
-  for (const id of [...selectedIds]) if (!leadById(id)) selectedIds.delete(id);
+  for (const id of [...selectedIds]) { const l = leadById(id); if (!l || l.inCRM) selectedIds.delete(id); }
   const list = filteredProspek();
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   if (prospekPage > pages) prospekPage = pages;
@@ -1113,7 +1127,7 @@ function viewProspek() {
   /* Filter aktif (di luar sortir): untuk badge pada tombol toggle saat
      field filter disembunyikan, agar jelas daftar sedang terfilter. */
   const activeFilterCount = ["q", "website", "wa", "projectId", "wilayah",
-    "kota", "kategori", "tier", "status"].filter((k) => f[k]).length;
+    "kota", "kategori", "tier"].filter((k) => f[k]).length;
 
   const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg>';
   const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.4-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>';
@@ -1134,7 +1148,7 @@ function viewProspek() {
         <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="${esc(l.nama)} — lihat detail prospek">${esc(l.nama)}</button>
         ${meta ? `<div class="sub sub-meta" title="${esc(meta)}">${esc(meta)}</div>` : ""}
         ${l.alamat ? `<div class="sub sub-addr" title="${esc(l.alamat)}">${esc(l.alamat)}</div>` : ""}
-        <div class="prospek-badges">${tierPill(l.tier)}${l.inCRM && l.status !== "Belum dihubungi" ? statusPill(l) : ""}</div>
+        <div class="prospek-badges">${tierPill(l.tier)}</div>
       </td>
       <td class="col-project">${proyek
         ? `<span class="project-name" title="${esc(proyek)}">${esc(proyek)}</span>`
@@ -1150,9 +1164,7 @@ function viewProspek() {
         ? `<a class="maps-btn maps-icon-btn" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener" title="Buka Google Maps" aria-label="Buka Google Maps ${esc(l.nama)}">${pinIcon}</a>`
         : '<span class="hint">—</span>'}</td>
       <td class="col-aksi"><div class="row-actions prospek-actions">
-        ${l.inCRM
-          ? `<span class="pill status crm-state" title="Sudah di CRM: ${esc(l.status)}">✓ CRM</span>`
-          : `<button type="button" class="crm-add-btn" data-action="to-crm" data-id="${esc(l.id)}">+ CRM</button>`}
+        <button type="button" class="crm-add-btn" data-action="to-crm" data-id="${esc(l.id)}" title="Pindahkan ${esc(l.nama)} ke CRM">+ CRM</button>
         <button type="button" class="trash-btn" data-action="delete-lead" data-id="${esc(l.id)}" title="Hapus prospek" aria-label="Hapus ${esc(l.nama)}">${trashIcon}</button>
       </div></td>
     </tr>`;
@@ -1181,7 +1193,7 @@ function viewProspek() {
     <div class="prospek-head">
       <div>
         <h2 class="card-title-lg">Daftar prospek</h2>
-        <p class="card-sub">${list.length} dari ${state.leads.length} prospek ditampilkan · ${waSubtitle}</p>
+        <p class="card-sub">${list.length} dari ${pool.length} prospek belum masuk CRM ditampilkan · ${waSubtitle}</p>
       </div>
       <div class="prospek-head-actions">
         <button class="btn filter-toggle-btn" id="toggleFiltersBtn" type="button"
@@ -1225,11 +1237,10 @@ function viewProspek() {
     </div>
     <div class="prospek-filters-sub">
       ${filterSelect("fProyek", "Proyek", projectFilterOptions("Semua proyek"), f.projectId)}
-      ${filterSelect("fWilayah", "Wilayah", opts(uniqueSorted(state.leads.map((l) => l.wilayah)), "Semua wilayah"), f.wilayah)}
-      ${filterSelect("fKota", "Kota/Kabupaten", opts(uniqueSorted(state.leads.map((l) => l.kota)), "Semua kota"), f.kota)}
-      ${filterSelect("fKategori", "Kategori", opts(uniqueSorted(state.leads.map((l) => l.kategori)), "Semua kategori"), f.kategori)}
-      ${filterSelect("fTier", "Tier", opts(uniqueSorted(state.leads.map((l) => l.tier)), "Semua tier"), f.tier)}
-      ${filterSelect("fStatus", "Status CRM", [["", "Semua status"], ["__belum_crm", "Belum masuk CRM"], ...STATUSES.map((s) => [s, s])], f.status)}
+      ${filterSelect("fWilayah", "Wilayah", opts(uniqueSorted(pool.map((l) => l.wilayah)), "Semua wilayah"), f.wilayah)}
+      ${filterSelect("fKota", "Kota/Kabupaten", opts(uniqueSorted(pool.map((l) => l.kota)), "Semua kota"), f.kota)}
+      ${filterSelect("fKategori", "Kategori", opts(uniqueSorted(pool.map((l) => l.kategori)), "Semua kategori"), f.kategori)}
+      ${filterSelect("fTier", "Tier", opts(uniqueSorted(pool.map((l) => l.tier)), "Semua tier"), f.tier)}
     </div>
      </div>
     </div>
@@ -1278,7 +1289,7 @@ function bindProspek() {
   onFilter("fQ", "q"); onFilter("fWebsite", "website"); onFilter("fWa", "wa");
   onFilter("fProyek", "projectId"); onFilter("fWilayah", "wilayah");
   onFilter("fKota", "kota");
-  onFilter("fKategori", "kategori"); onFilter("fTier", "tier"); onFilter("fStatus", "status");
+  onFilter("fKategori", "kategori"); onFilter("fTier", "tier");
   onFilter("fSort", "sort");
   document.querySelectorAll("[data-sort-toggle]").forEach((b) => {
     b.onclick = () => {
@@ -1319,7 +1330,7 @@ function bindProspek() {
     const n = changed.length;
     selectedIds.clear();
     saveState(); await syncLeads(changed); render();
-    showNotice(n ? n + " prospek dimasukkan ke CRM." : "Prospek terpilih sudah berada di CRM.");
+    showNotice(n ? n + " prospek dipindahkan ke CRM." : "Tidak ada prospek yang dipindahkan.");
   };
   const bulkClear = document.getElementById("bulkClearBtn");
   if (bulkClear) bulkClear.onclick = () => { selectedIds.clear(); render(); };
@@ -1355,7 +1366,7 @@ function bindProspek() {
     if (prospekFiltersVisible && badge) badge.remove();
     if (!prospekFiltersVisible && !badge) {
       const n = ["q", "website", "wa", "projectId", "wilayah", "kota",
-        "kategori", "tier", "status"].filter((k) => prospekFilter[k]).length;
+        "kategori", "tier"].filter((k) => prospekFilter[k]).length;
       if (n) {
         const el = document.createElement("span");
         el.className = "filter-active-badge";
