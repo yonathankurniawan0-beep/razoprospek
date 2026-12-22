@@ -552,22 +552,28 @@ body.modal-open{overflow:hidden}
 /* Kartu akun sidebar — redesain (2026-12-22): avatar + identitas satu
    baris (ellipsis), status database dengan titik indikator, tombol
    Keluar rapi. Ter-scope .sidebar agar kartu login tidak berubah. */
+/* Blok akun menyatu di dasar sidebar (2026-12-22): grup bawah
+   didorong margin-top:auto, panel full-bleed tanpa kartu melayang,
+   hanya dipisah garis atas dari menu. */
+.sidebar-bottom{
+  margin-top:auto;display:flex;flex-direction:column;gap:.9rem;
+}
 .sidebar .account-panel{
-  padding:1rem;border:1px solid #cdeee7;border-radius:16px;
-  background:linear-gradient(165deg,var(--teal-bg) 0,#fff 78%);
-  box-shadow:0 6px 18px -12px rgba(15,118,110,.35);
+  margin:0 -.9rem -1.1rem;padding:.95rem .9rem 1.1rem;
+  border:0;border-top:1px solid var(--line);border-radius:0;
+  background:#fff;box-shadow:none;
 }
 .sidebar .account-eyebrow{
-  font-size:.7rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
-  color:var(--teal-dark);margin:0 0 .8rem;
+  font-size:.68rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 .65rem;
 }
 .sidebar .account-user{display:flex;align-items:center;gap:.65rem;min-width:0}
 .sidebar .account-avatar{
-  position:relative;flex:none;width:40px;height:40px;border-radius:50%;
+  position:relative;flex:none;width:36px;height:36px;border-radius:50%;
   display:grid;place-items:center;overflow:hidden;
   background:linear-gradient(145deg,#14b8a6,var(--teal-dark));
   color:#fff;font-weight:800;font-size:1.05rem;line-height:1;
-  box-shadow:0 6px 14px -6px rgba(15,118,110,.6);
+  box-shadow:none;
 }
 .sidebar .account-avatar img{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
@@ -586,7 +592,7 @@ body.modal-open{overflow:hidden}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;
 }
 .sidebar .sync-status{
-  display:flex;align-items:center;gap:.45rem;margin:.8rem 0 0;
+  display:flex;align-items:center;gap:.45rem;margin:.65rem 0 0;
   font-size:.8rem;font-weight:700;color:var(--green);
 }
 .sidebar .sync-dot{
@@ -606,26 +612,28 @@ body.modal-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){
   .sidebar .sync-status.pending .sync-dot{animation:none}
 }
-.sidebar .account-actions{margin-top:.85rem}
+.sidebar .account-actions{margin-top:.6rem}
 .sidebar .account-signout{
-  width:100%;min-height:38px;border-radius:10px;background:#fff;
-  transition:border-color .15s,color .15s,background .15s;
+  width:100%;min-height:40px;padding:.55rem .75rem;border:0;border-radius:10px;
+  background:none;color:var(--ink);font-weight:600;text-align:left;
+  justify-content:flex-start;
+  transition:color .15s,background .15s;
 }
 .sidebar .account-signout:hover{
-  border-color:#fca5a5;color:var(--red);background:#fef2f2;
+  border-color:transparent;color:var(--red);background:#fef2f2;
 }
-.sidebar .account-form{margin-top:.9rem}
+.sidebar .account-form{margin-top:.75rem}
 .sidebar .account-panel label{font-size:.78rem;margin:0 0 .3rem}
 .sidebar .account-panel input{
-  margin:0 0 .65rem;padding:.55rem .7rem;border-radius:10px;border-color:#cbd5e1;
+  margin:0 0 .55rem;padding:.45rem .65rem;min-height:38px;border-radius:10px;border-color:#cbd5e1;
   background:#fff;transition:border-color .15s,box-shadow .15s;
 }
 .sidebar .account-panel input:focus{
   border-color:var(--teal);box-shadow:0 0 0 3px rgba(20,184,166,.18);
 }
-.sidebar .account-note{margin:.75rem 0 0;line-height:1.55}
+.sidebar .account-note{margin:.65rem 0 0;line-height:1.5;font-size:.78rem}
 .sidebar .account-note a{font-weight:700}
-.sidebar-foot{border-top:1px solid var(--line);padding-top:.9rem}
+.sidebar-foot{margin-top:0;padding:0 .35rem}
 .sidebar-foot p{margin:0 0 .45rem;line-height:1.55}
 .sidebar-foot p:last-child{margin-bottom:0}
 .sidebar-foot p:has(+ #storageNote[hidden]){margin-bottom:0}
