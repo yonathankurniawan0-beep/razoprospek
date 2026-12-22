@@ -868,11 +868,8 @@ function viewProspek() {
         <p class="card-sub">${list.length} dari ${state.leads.length} prospek ditampilkan · ${waSubtitle}</p>
       </div>
       <div class="prospek-head-actions">
-        <button class="btn btn-danger" id="bulkDeleteBtn" type="button"
-          ${selectedIds.size ? "" : "disabled"}
-          title="${selectedIds.size
-            ? "Hapus " + selectedIds.size + " prospek terpilih"
-            : "Pilih prospek dulu untuk menghapus"}">Hapus terpilih${selectedIds.size ? " (" + selectedIds.size + ")" : ""}</button>
+        ${selectedIds.size >= 2 ? `<button class="btn btn-danger" id="bulkDeleteBtn" type="button"
+          title="Hapus ${selectedIds.size} prospek terpilih">Hapus terpilih (${selectedIds.size})</button>` : ""}
         <button class="btn" id="exportBtn" type="button">Export CSV (${list.length})</button>
         <button class="btn" id="tambahProspekBtn" type="button">+ Tambah prospek</button>
         <button class="btn btn-primary" id="cekWaBtn" type="button"
