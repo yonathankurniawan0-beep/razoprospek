@@ -378,23 +378,28 @@ function viewCRM() {
   return crmMode === "pipeline" ? crmPipeline(crm) : crmList(crm);
 }
 
-function crmPipeline(crm) {
-  const q = crmFilter.q.trim().toLowerCase();
-  const pool = q ? crm.filter((l) =>
-    (l.nama + " " + l.telepon + " " + l.catatan).toLowerCase().includes(q)) : crm;
+/* Aksen warna tahap funnel, dipakai Pipeline dan Daftar agar konsisten:
+   palet lembut bergilir, Closing selalu hijau, Gagal selalu rose. */
+function stageAccent(status) {
   const stagePalette = [
     ["#64748b", "#f1f5f9"], ["#0f766e", "#ccfbf1"], ["#b45309", "#fef3c7"],
     ["#7c3aed", "#ede9fe"], ["#15803d", "#dcfce7"], ["#be123c", "#ffe4e6"],
     ["#0369a1", "#e0f2fe"], ["#c026d3", "#fae8ff"],
   ];
-  const cols = STATUSES.map((status, stageIdx) => {
+  if (isDealStage(status)) return ["#15803d", "#dcfce7"];
+  if (isLostStage(status)) return ["#be123c", "#ffe4e6"];
+  const idx = Math.max(0, STATUSES.indexOf(status));
+  return stagePalette[idx % stagePalette.length];
+}
+
+function crmPipeline(crm) {
+  const q = crmFilter.q.trim().toLowerCase();
+  const pool = q ? crm.filter((l) =>
+    (l.nama + " " + l.telepon + " " + l.catatan).toLowerCase().includes(q)) : crm;
+  const cols = STATUSES.map((status) => {
     const items = pool.filter((l) => l.status === status)
       .sort((a, b) => b.skor - a.skor);
-    const [stageColor, stageSoft] = isDealStage(status)
-      ? ["#15803d", "#dcfce7"]
-      : isLostStage(status)
-        ? ["#be123c", "#ffe4e6"]
-        : stagePalette[stageIdx % stagePalette.length];
+    const [stageColor, stageSoft] = stageAccent(status);
     const cards = items.map((l) => `
       <article class="kcard" draggable="true" data-drag-id="${esc(l.id)}">
         <strong title="${esc(l.nama)}">${esc(l.nama)}</strong>
@@ -705,35 +710,49 @@ function crmList(crm) {
   return `
   <div class="card crm-list-card">
     <form class="crm-search" id="crmSearchForm">
-      <input id="crmQ" type="search" placeholder="Cari nama bisnis, nomor, atau catatan"
-        value="${esc(crmFilter.q)}" aria-label="Cari nama bisnis, nomor, atau catatan">
+      <span class="crm-search-field">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="crmQ" type="search" placeholder="Cari nama bisnis, nomor, atau catatan"
+          value="${esc(crmFilter.q)}" aria-label="Cari nama bisnis, nomor, atau catatan">
+      </span>
       <button class="btn" type="submit">Cari</button>
     </form>
-    <div class="crm-chips">${chips.map(([v, t, n]) =>
-      `<button type="button" data-crm-chip="${esc(v)}" aria-pressed="${activeChip === v}"
-        class="crm-chip${activeChip === v ? " active" : ""}">${esc(t)}
-        <span class="crm-chip-count${v === "__due" ? " amber" : ""}">${n}</span></button>`).join("")}
+    <div class="crm-chips">${chips.map(([v, t, n]) => {
+      const dot = v === "__due" ? "#d97706" : v ? stageAccent(v)[0] : "";
+      return `<button type="button" data-crm-chip="${esc(v)}" aria-pressed="${activeChip === v}"
+        class="crm-chip${activeChip === v ? " active" : ""}">${dot
+          ? `<span class="crm-chip-dot" style="background:${dot}" aria-hidden="true"></span>` : ""}${esc(t)}
+        <span class="crm-chip-count${v === "__due" ? " amber" : ""}">${n}</span></button>`;
+    }).join("")}
     </div>
     <div class="table-wrap crm-table-wrap"><table class="crm-table">
-      <thead><tr><th class="col-no">No.</th><th>Prospek</th><th>Status</th><th>Follow-up</th><th>Aksi</th></tr></thead>
-      <tbody>${list.map((l, i) => `<tr>
+      <thead><tr><th class="col-no">No.</th><th>Prospek</th><th>Status</th><th>Follow-up</th><th class="crm-th-aksi">Aksi</th></tr></thead>
+      <tbody>${list.map((l, i) => {
+        const [stageColor, stageSoft] = stageAccent(l.status);
+        const fu = nearestFollowup(l);
+        return `<tr>
         <td class="col-no">${i + 1}</td>
-        <td><strong>${esc(l.nama)}</strong>
+        <td class="crm-lead-cell"><span class="crm-lead-name" title="${esc(l.nama)}">${esc(l.nama)}</span>
           <div class="sub">${esc(l.telepon)}</div></td>
-        <td><select class="crm-status-select" data-status-select="${esc(l.id)}" aria-label="Status ${esc(l.nama)}">
+        <td><span class="crm-status-wrap" style="--stage:${stageColor};--stage-soft:${stageSoft}">
+          <span class="crm-status-dot" aria-hidden="true"></span>
+          <select class="crm-status-select" data-status-select="${esc(l.id)}" aria-label="Status ${esc(l.nama)}">
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
-        </select></td>
-        <td>${nearestFollowup(l)
-          ? esc(fmtFollowupWhen(nearestFollowup(l))) +
-            (nearestFollowup(l).tindakan
-              ? '<div class="sub">' + esc(nearestFollowup(l).tindakan) + "</div>" : "")
-          : '<span class="hint">—</span>'}</td>
+        </select></span></td>
+        <td>${fu
+          ? `<span class="crm-followup${followupDue(l) ? " is-due" : ""}">${esc(fmtFollowupWhen(fu))}</span>` +
+            (fu.tindakan
+              ? '<div class="sub crm-followup-note">' + esc(fu.tindakan) + "</div>" : "")
+          : '<span class="crm-followup-none">—</span>'}</td>
         <td><div class="row-actions crm-row-actions">
-          <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
+          <button class="btn btn-sm crm-detail-btn" data-action="detail" data-id="${esc(l.id)}">Detail</button>
           ${crmWaButton(l)}
           <button class="crm-remove-btn" type="button" data-crm-remove="${esc(l.id)}"
-            title="Keluarkan ${esc(l.nama)} dari CRM">🗑 Hapus</button>
-        </div></td></tr>`).join("") ||
+            title="Keluarkan ${esc(l.nama)} dari CRM" aria-label="Keluarkan ${esc(l.nama)} dari CRM">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            Hapus</button>
+        </div></td></tr>`;
+      }).join("") ||
         '<tr><td colspan="5" class="empty">Tidak ada prospek yang cocok.</td></tr>'}
       </tbody></table></div>
   </div>`;

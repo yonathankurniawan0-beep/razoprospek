@@ -1441,3 +1441,52 @@ body.sidebar-collapsed .sidebar{display:none}
 .kcard-actions .hint{align-self:center;font-size:.78rem}
 .kempty{border:none;background:transparent;color:#94a3b8;font-size:.8rem;text-align:center;padding:1.1rem .4rem;margin:0}
 @media (prefers-reduced-motion:reduce){.kcard{transition:none}.kcard:hover{transform:none}}
+
+/* CRM Daftar polish */
+.crm-list-card{border:1px solid #e8eef4;border-radius:16px;padding:1rem 1.1rem 1.1rem;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.crm-search{gap:.5rem;margin-bottom:.75rem}
+.crm-search-field{flex:1;min-width:0;position:relative;display:flex}
+.crm-search-field svg{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);width:16px;height:16px;color:#94a3b8;pointer-events:none}
+.crm-search input{height:40px;padding:.45rem .9rem .45rem 2.35rem;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;font-size:.9rem}
+.crm-search input:focus{outline:none;background:#fff;border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+.crm-search .btn{min-height:40px;padding:.45rem 1.15rem;border-radius:10px;font-size:.88rem}
+.crm-chips{gap:.4rem;margin-bottom:.85rem}
+.crm-chip{gap:.4rem;padding:.34rem .8rem;font-weight:600;font-size:.84rem;color:#475569;border-color:#e2e8f0;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.crm-chip:hover{border-color:#99f6e4;background:#f0fdfa;color:var(--teal-dark)}
+.crm-chip.active{border-color:#5eead4;background:var(--teal-bg);color:var(--teal-dark);box-shadow:inset 0 0 0 1px #99f6e4}
+.crm-chip-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%}
+.crm-chip-count{min-width:1.35rem;padding:.02rem .42rem;font-size:.74rem;font-weight:700;text-align:center;line-height:1.5}
+.crm-chip.active .crm-chip-count{background:#ccfbf1;color:var(--teal-dark)}
+.crm-chip-count.amber{background:var(--amber-bg);color:var(--amber)}
+.crm-table th{padding:.5rem .7rem;background:#fbfcfe;border-bottom:1px solid #e8eef4;font-size:.71rem;font-weight:700;letter-spacing:.06em;color:#94a3b8}
+.crm-table td{padding:.55rem .7rem;border-bottom:1px solid #f1f5f9;font-size:.9rem}
+.crm-table tbody tr{transition:background .12s ease}
+.crm-table tbody tr:hover{background:#f8fcfb}
+.crm-table .col-no{font-size:.84rem;color:#94a3b8}
+.crm-lead-cell{max-width:340px}
+.crm-lead-name{display:block;font-weight:650;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crm-lead-cell .sub{margin-top:.08rem;font-size:.8rem;color:#94a3b8;font-variant-numeric:tabular-nums}
+.crm-status-wrap{--stage:#64748b;--stage-soft:#f1f5f9;display:inline-flex;align-items:center;gap:.45rem;background:var(--stage-soft);border:1px solid transparent;border-radius:999px;padding:.18rem .35rem .18rem .7rem;transition:border-color .15s ease,box-shadow .15s ease}
+.crm-status-wrap:focus-within{border-color:var(--stage);box-shadow:0 0 0 3px rgba(15,118,110,.10)}
+.crm-status-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--stage)}
+.crm-status-select{width:auto;min-width:0;height:28px;padding:.1rem .2rem;border:0;border-radius:999px;background:transparent;font-size:.85rem;font-weight:600;color:#334155;cursor:pointer}
+.crm-status-select:focus{outline:none}
+.crm-followup{font-size:.88rem;color:#334155;font-variant-numeric:tabular-nums;white-space:nowrap}
+.crm-followup.is-due{display:inline-block;padding:.12rem .55rem;border-radius:999px;background:var(--amber-bg);color:var(--amber);font-weight:700;font-size:.82rem}
+.crm-followup-note{margin-top:.15rem;font-size:.8rem;color:#94a3b8}
+.crm-followup-none{color:#cbd5e1}
+.crm-th-aksi{text-align:right}
+.crm-row-actions{justify-content:flex-end;gap:.4rem}
+.crm-row-actions .btn{min-height:32px;padding:.28rem .7rem;font-size:.82rem;border-radius:8px}
+.crm-detail-btn{color:#334155;border-color:#e2e8f0;background:#fff}
+.crm-detail-btn:hover{border-color:#99f6e4;background:#f0fdfa;color:var(--teal-dark)}
+.crm-wa-btn{background:#ecfdf5;border-color:#bbf7d0;color:#15803d;font-weight:700}
+.crm-remove-btn{display:inline-flex;align-items:center;gap:.32rem;padding:.3rem .45rem;border-radius:8px;color:#dc2626;font-size:.82rem;font-weight:600;transition:background .15s ease}
+.crm-remove-btn svg{width:14px;height:14px;flex:none}
+.crm-remove-btn:hover{background:#fef2f2;text-decoration:none}
+@media (max-width:640px){
+  .crm-list-card{padding:.85rem .9rem .95rem}
+  .crm-search{flex-direction:row}
+  .crm-search .btn{width:auto}
+}
+@media (prefers-reduced-motion:reduce){.crm-chip,.crm-table tbody tr,.crm-status-wrap,.crm-remove-btn{transition:none}}
