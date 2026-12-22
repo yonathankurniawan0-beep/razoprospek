@@ -448,8 +448,7 @@ function crmPipeline(crm) {
           l.followupTanggal && !l.followupSelesai ? "Follow-up: " + esc(fmtDate(l.followupTanggal)) : "",
           l.status === "Deal" && l.nilaiDeal ? esc(fmtRupiah(l.nilaiDeal)) : "",
         ].filter(Boolean); return meta.length ? `<div class="meta">${meta.join("<br>")}</div>` : ""; })()}
-        <label class="hint" for="st-${esc(l.id)}">Pindah tahap</label>
-        <select id="st-${esc(l.id)}" data-status-select="${esc(l.id)}">
+        <select id="st-${esc(l.id)}" data-status-select="${esc(l.id)}" aria-label="Pindah tahap ${esc(l.nama)}">
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
         </select>
         <div class="kcard-actions">
