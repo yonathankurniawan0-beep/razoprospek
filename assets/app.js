@@ -190,58 +190,102 @@ function bindProyek() {
   });
 }
 
-/* Modal pilihan proyek tujuan sebelum memilih file CSV. */
+/* Modal import CSV: pilih proyek tujuan secara eksplisit —
+   proyek yang sudah ada, proyek baru (input nama), atau tanpa proyek. */
 let pendingImport = null; // {projectId} atau {newProject:{...}}
+function findProjectByName(nama) {
+  const key = String(nama || "").trim().toLowerCase();
+  if (!key) return null;
+  return state.projects.find((p) => p.nama.trim().toLowerCase() === key) || null;
+}
 function openImportModal(preselectedProjectId) {
   document.getElementById("modalTitle").textContent = "Import CSV Lead";
-  const options = [
-    `<option value="" ${!preselectedProjectId ? "selected" : ""}>Tanpa proyek</option>`,
-    ...state.projects.map((p) =>
-      `<option value="${esc(p.id)}" ${preselectedProjectId === p.id ? "selected" : ""}>Proyek: ${esc(p.nama)}</option>`),
-    `<option value="__baru">+ Buat proyek baru...</option>`,
-  ].join("");
+  const hasProjects = state.projects.length > 0;
+  const defaultMode = preselectedProjectId ? "existing"
+    : hasProjects ? "existing" : "new";
+  const options = state.projects.map((p) =>
+    `<option value="${esc(p.id)}" ${preselectedProjectId === p.id ? "selected" : ""}>${esc(p.nama)}</option>`).join("");
+  const radio = (value, label, desc) => `
+    <label class="import-choice${defaultMode === value ? " active" : ""}">
+      <input type="radio" name="importMode" value="${value}" ${defaultMode === value ? "checked" : ""}>
+      <span><strong>${label}</strong><span class="sub">${desc}</span></span>
+    </label>`;
   document.getElementById("modalBody").innerHTML = `
-    <p class="hint" style="margin-top:0">Lead hasil import akan tergabung ke proyek tujuan.
-      Lead duplikat (nomor sama) yang belum berproyek ikut dimasukkan ke proyek tujuan.
-      Proyek diisi lewat file CSV ini.</p>
-    <label for="importProject">Proyek tujuan</label>
-    <select id="importProject">${options}</select>
-    <div id="importNewProject" hidden>
-      <div class="form-grid" style="margin-top:.9rem">
-        <div><label for="iNama">Nama Proyek</label>
-          <input id="iNama" placeholder="Opsional: Renovasi Depok"></div>
-        <div><label for="iKataKunci">Kata Kunci Bisnis</label>
+    <p class="hint" style="margin-top:0">Lead hasil import akan masuk ke proyek tujuan yang dipilih.
+      Lead duplikat (nomor sama) yang belum berproyek ikut dimasukkan ke proyek tujuan.</p>
+    <p class="import-choice-title">Proyek tujuan</p>
+    <div class="import-choices" role="radiogroup" aria-label="Proyek tujuan">
+      ${hasProjects ? radio("existing", "Pilih proyek yang ada",
+        "Lead masuk ke proyek yang sudah dibuat sebelumnya.") : ""}
+      ${radio("new", "Buat proyek baru",
+        "Ketik nama proyeknya, proyek dibuat saat import.")}
+      ${radio("none", "Tanpa proyek",
+        "Lead masuk daftar prospek tanpa proyek.")}
+    </div>
+    <div id="importExistingBox" ${defaultMode !== "existing" ? "hidden" : ""}>
+      <label for="importProject">Nama proyek</label>
+      <select id="importProject">${options}</select>
+    </div>
+    <div id="importNewBox" ${defaultMode !== "new" ? "hidden" : ""}>
+      <div class="form-grid" style="margin-bottom:.4rem">
+        <div><label for="iNama">Nama proyek baru</label>
+          <input id="iNama" placeholder="Contoh: Renovasi Depok" autocomplete="off"></div>
+        <div><label for="iKataKunci">Kata Kunci Bisnis <span class="hint">(opsional)</span></label>
           <input id="iKataKunci" placeholder="Contoh: Renovasi, Interior..."></div>
-        <div><label for="iArea">Area Lokasi</label>
+        <div><label for="iArea">Area Lokasi <span class="hint">(opsional)</span></label>
           <input id="iArea" placeholder="Contoh: Depok"></div>
-        <div><label for="iMaksHasil">Maksimal Hasil</label>
-          ${maksHasilSelect("iMaksHasil", 50)}</div>
       </div>
+      <p class="hint" id="importDupHint" hidden></p>
     </div>
     <div class="modal-actions">
       <button class="btn btn-primary" type="button" id="importChooseFile">Pilih File CSV</button>
       <button class="btn" type="button" id="importCancel">Batal</button>
     </div>`;
   openModal();
-  const sel = document.getElementById("importProject");
-  const newBox = document.getElementById("importNewProject");
-  sel.onchange = () => { newBox.hidden = sel.value !== "__baru"; };
+  const radios = [...document.querySelectorAll('input[name="importMode"]')];
+  const existingBox = document.getElementById("importExistingBox");
+  const newBox = document.getElementById("importNewBox");
+  const namaInput = document.getElementById("iNama");
+  const dupHint = document.getElementById("importDupHint");
+  const mode = () => (radios.find((r) => r.checked) || {}).value || "none";
+  const refresh = () => {
+    existingBox.hidden = mode() !== "existing";
+    newBox.hidden = mode() !== "new";
+    radios.forEach((r) => r.closest(".import-choice")
+      .classList.toggle("active", r.checked));
+    if (mode() === "new") namaInput.focus();
+  };
+  radios.forEach((r) => { r.onchange = refresh; });
+  namaInput.oninput = () => {
+    const dup = findProjectByName(namaInput.value);
+    dupHint.hidden = !dup;
+    if (dup) dupHint.textContent = 'Nama "' + dup.nama +
+      '" sudah ada — lead akan masuk ke proyek itu, bukan membuat proyek baru.';
+  };
   document.getElementById("importCancel").onclick = closeDetail;
   document.getElementById("importChooseFile").onclick = () => {
-    if (sel.value === "__baru") {
-      const data = {
-        nama: document.getElementById("iNama").value.trim(),
-        kataKunci: document.getElementById("iKataKunci").value.trim(),
-        area: document.getElementById("iArea").value.trim(),
-        maksHasil: document.getElementById("iMaksHasil").value,
-      };
-      if (!data.nama && !data.kataKunci && !data.area) {
-        showNotice("Isi nama proyek, kata kunci, atau area untuk proyek baru.", true);
+    if (mode() === "new") {
+      const nama = namaInput.value.trim();
+      if (!nama) {
+        showNotice("Isi nama proyek baru dulu, atau pilih proyek yang ada.", true);
+        namaInput.focus();
         return;
       }
-      pendingImport = { newProject: data };
+      const dup = findProjectByName(nama);
+      if (dup) {
+        pendingImport = { projectId: dup.id, reusedProjectName: dup.nama };
+      } else {
+        pendingImport = { newProject: {
+          nama,
+          kataKunci: document.getElementById("iKataKunci").value.trim(),
+          area: document.getElementById("iArea").value.trim(),
+          maksHasil: 50,
+        } };
+      }
+    } else if (mode() === "existing") {
+      pendingImport = { projectId: document.getElementById("importProject").value };
     } else {
-      pendingImport = { projectId: sel.value };
+      pendingImport = { projectId: "" };
     }
     closeDetail();
     document.getElementById("importFile").click();
@@ -2222,7 +2266,9 @@ function init() {
         await syncLeads(r.leads);
         prospekPage = 1;
         render();
-        showNotice("Import selesai: " + r.ditambah + " lead ditambah" +
+        showNotice((pending && pending.reusedProjectName
+            ? 'Proyek "' + pending.reusedProjectName + '" sudah ada, dipakai kembali. ' : "") +
+          "Import selesai: " + r.ditambah + " lead ditambah" +
           (projectId ? ' ke proyek "' + projectName(projectId) + '"' : "") + ", " +
           r.duplikat + " duplikat dilewati" +
           (r.diperbarui ? " (" + r.diperbarui + " di antaranya dimasukkan ke proyek tujuan)" : "") +
@@ -2333,7 +2379,7 @@ if (typeof module !== "undefined" && module.exports) {
     leadToDb, dbToLead, templateToDb, dbToTemplate, projectToDb, dbToProject,
     dedupeLeadsByPhone, SAMPLE_CSV, CSV_HEADERS,
     /* Untuk pengujian Node: logika proyek/filter/laporan + client palsu. */
-    importCSVText, createProject, updateProject, deleteProject,
+    importCSVText, createProject, findProjectByName, openImportModal, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
     websiteGroup, websiteCounts, filteredProspek, viewDashboard, viewProyek, viewProspek,
     viewCRM, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
