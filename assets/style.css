@@ -43,8 +43,6 @@ label{font-size:.82rem;font-weight:600;color:var(--muted);display:block;margin-b
 .btn:hover{border-color:var(--teal);color:var(--teal-dark)}
 .btn-primary{background:var(--teal);border-color:var(--teal);color:#fff}
 .btn-primary:hover{background:var(--teal-dark);color:#fff}
-.btn-danger-ghost{color:var(--red)}
-.btn-danger-ghost:hover{border-color:var(--red);color:var(--red)}
 .btn-sm{padding:.3rem .6rem;font-size:.82rem;border-radius:8px}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
 .icon-btn{background:none;border:0;font-size:1.05rem;padding:.3rem .5rem;border-radius:8px}
@@ -328,8 +326,6 @@ td .sub{margin-top:.28rem;line-height:1.45}
   .content{padding:.85rem}
   .topbar{padding:.75rem .85rem}
   .topbar-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
-  .topbar-actions .btn{width:100%}
-  .topbar-actions #importBtn{grid-column:1/-1}
   .filters{grid-template-columns:1fr}
   .bar-row{grid-template-columns:minmax(86px,1fr) minmax(70px,1.2fr) 58px;gap:.5rem;font-size:.84rem}
   .card{padding:1rem}
@@ -640,30 +636,8 @@ body.modal-open{overflow:hidden}
 .sidebar-foot a{font-weight:700;text-decoration:none}
 .sidebar-foot a:hover{text-decoration:underline}
 
-/* Tombol aksi header: icon saja (2026-12-22), teks pindah ke
-   title tooltip + aria-label. */
-.topbar-actions .btn-icon{
-  width:42px;height:42px;min-height:42px;padding:0;border-radius:11px;
-  display:inline-grid;place-items:center;flex:none;
-}
-.topbar-actions .btn-icon svg{width:20px;height:20px;display:block}
-.topbar-actions .btn-primary.btn-icon{
-  box-shadow:0 8px 18px -10px rgba(15,118,110,.65);
-}
-.topbar-actions .btn-icon:not(.btn-primary):hover{background:var(--teal-bg)}
-.topbar-actions .btn-danger-ghost.btn-icon:hover{background:#fef2f2}
-.topbar-actions #clearDataBtn.is-confirming{
-  background:var(--red);border-color:var(--red);color:#fff;
-  animation:clear-confirm-pulse 1s ease-in-out infinite;
-}
-@keyframes clear-confirm-pulse{0%,100%{box-shadow:0 0 0 0 rgba(185,28,28,.45)}50%{box-shadow:0 0 0 6px rgba(185,28,28,0)}}
-@media (prefers-reduced-motion:reduce){
-  .topbar-actions #clearDataBtn.is-confirming{animation:none}
-}
 @media (max-width:640px){
   .topbar-actions{display:flex;width:auto;margin-left:auto}
-  .topbar-actions .btn-icon{width:42px}
-  .topbar-actions #importBtn{grid-column:auto}
 }
 
 /* Shell + tab Proyek ala referensi (2026-12-22): sidebar berikon

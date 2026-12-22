@@ -46,13 +46,13 @@ Pilih salah satu:
 1. Siapkan file CSV lead Anda dengan kolom yang sama seperti
    `data/contoh-lead.csv`:
    `Skor, Tier, Wilayah, Kota/Kabupaten, Nama Usaha, Kategori, Alamat, Telepon, Link WA, Status Website, Jam Operasional Tercantum, Muncul di Pencarian, Listing dengan Telepon Sama, Alasan Skor, Cek di Google Maps, Latitude, Longitude, Place ID`
-2. Buka aplikasi (`app.html`, atau tombol **Coba tanpa akun** di landing page), klik **Import CSV**.
+2. Buka aplikasi (`app.html`, atau tombol **Coba tanpa akun** di landing page), klik **+ Tambah prospek** di tab Prospek.
    Muncul pilihan **proyek tujuan**: tanpa proyek, proyek yang sudah ada, atau
    buat proyek baru langsung dari modal import. Lalu pilih file tersebut.
 3. Lead dengan nomor telepon yang sudah ada otomatis dilewati (deduplikasi),
    jadi import ulang file yang sama aman. Lead duplikat yang belum berproyek
    ikut dimasukkan ke proyek tujuan import.
-4. Untuk mencoba tanpa data asli, klik **Muat Data Contoh** (3 lead fiktif,
+4. Untuk mencoba tanpa data asli, klik **Muat Data Contoh** pada tampilan kosong (3 lead fiktif,
    masuk ke proyek "Contoh — Renovasi & Interior").
 5. Kolom CSV opsional `Rating` dan `Jumlah Ulasan` dikenali bila ada; opsi
    urutan rating/ulasan di menu Prospek hanya muncul bila datanya tersedia.
@@ -75,7 +75,7 @@ frontend karena akses data dibatasi Row Level Security).
    proyek, dan template dimuat dari database (menggantikan cache browser,
    tidak digabung balik), dan setiap perubahan (import CSV, buat/edit/hapus
    proyek, masuk CRM, ubah status, simpan detail, follow-up, kirim
-   WhatsApp, edit template, kosongkan data) ditulis ke database. Bila
+   WhatsApp, edit template) ditulis ke database. Bila
    koneksi terputus, perubahan masuk antrean sinkron persisten di browser
    dan dikirim otomatis saat online lagi; statusnya terlihat di kartu
    **Akun & Database** ("Database terhubung" / "Menyinkronkan…" /

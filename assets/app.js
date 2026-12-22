@@ -1097,22 +1097,6 @@ function deleteRemoteProject(clientId) {
   return enqueueSync({ type: "deleteProject", clientId: String(clientId) });
 }
 
-async function deleteRemoteLeads() {
-  if (!sbClient || !sbUser) return true;
-  try {
-    setSyncStatus("Database: menyinkronkan\u2026");
-    const { error } = await sbClient.from("leads").delete().eq("owner_id", sbUser.id);
-    if (error) throw error;
-    /* Buang antrean upsert lead: jangan sampai lead yang baru dikosongkan
-       hidup lagi dari outbox. */
-    writeOutbox(sbUser.id, readOutbox(sbUser.id).filter((o) => o.type !== "leads" && o.type !== "deleteLead"));
-    setSyncStatus("Database: terhubung");
-    return true;
-  } catch (e) {
-    syncError("mengosongkan data", e);
-    return false;
-  }
-}
 
 /* ---------- Cek WhatsApp aktif (gateway WA lewat Edge Function) ----------
    Tombol di tab Prospek: mengecek prospek terpilih, atau bila tidak ada
@@ -1721,6 +1705,32 @@ function setSidebarOpen(open) {
   if ("inert" in sidebar) sidebar.inert = !open && window.innerWidth <= 820;
 }
 
+/* Muat data contoh fiktif (dari empty-state; tombol header dihapus 2026-12-22). */
+function loadSampleData() {
+  try {
+    let sampleProject = projectById("proyek-contoh");
+    if (!sampleProject) {
+      sampleProject = createProject({
+        id: "proyek-contoh",
+        nama: "Contoh — Renovasi & Interior",
+        kataKunci: "Renovasi, Interior",
+        area: "Depok, Bekasi, Jogja",
+        maksHasil: 20,
+      });
+      syncProject(sampleProject);
+    }
+    const r = importCSVText(SAMPLE_CSV, sampleProject.id);
+    syncLeads(r.leads);
+    render();
+    showNotice(r.ditambah
+      ? r.ditambah + ' lead contoh fiktif dimuat ke proyek "' + sampleProject.nama +
+        '". Ganti dengan Import CSV data asli Anda.'
+      : "Data contoh sudah pernah dimuat (duplikat dilewati).");
+  } catch (err) {
+    showNotice("Gagal memuat data contoh: " + err.message, true);
+  }
+}
+
 function init() {
   restoreUiState();
   window.addEventListener("hashchange", () => {
@@ -1759,7 +1769,6 @@ function init() {
   };
   document.getElementById("sidebarScrim").onclick = () => setSidebarOpen(false);
 
-  document.getElementById("importBtn").onclick = () => openImportModal("");
   document.getElementById("importFile").addEventListener("change", (e) => {
     const file = e.target.files[0];
     e.target.value = "";
@@ -1791,63 +1800,7 @@ function init() {
     }).catch((err) => showNotice("Tidak bisa membaca file: " + err.message, true));
   });
 
-  document.getElementById("loadSampleBtn").onclick = () => {
-    try {
-      let sampleProject = projectById("proyek-contoh");
-      if (!sampleProject) {
-        sampleProject = createProject({
-          id: "proyek-contoh",
-          nama: "Contoh — Renovasi & Interior",
-          kataKunci: "Renovasi, Interior",
-          area: "Depok, Bekasi, Jogja",
-          maksHasil: 20,
-        });
-        syncProject(sampleProject);
-      }
-      const r = importCSVText(SAMPLE_CSV, sampleProject.id);
-      syncLeads(r.leads);
-      render();
-      showNotice(r.ditambah
-        ? r.ditambah + ' lead contoh fiktif dimuat ke proyek "' + sampleProject.nama +
-          '". Ganti dengan Import CSV data asli Anda.'
-        : "Data contoh sudah pernah dimuat (duplikat dilewati).");
-    } catch (err) {
-      showNotice("Gagal memuat data contoh: " + err.message, true);
-    }
-  };
 
-  document.getElementById("clearDataBtn").onclick = async () => {
-    if (!state.leads.length && !sbUser) { showNotice("Data sudah kosong."); return; }
-    const clearBtn = document.getElementById("clearDataBtn");
-    if (clearBtn.dataset.confirmClear !== "1") {
-      clearBtn.dataset.confirmClear = "1";
-      clearBtn.classList.add("is-confirming");
-      clearBtn.title = "Yakin kosongkan semua lead? Klik sekali lagi untuk mengosongkan";
-      clearBtn.setAttribute("aria-label", "Yakin kosongkan semua lead? Klik sekali lagi untuk mengosongkan");
-      showNotice("Klik sekali lagi untuk mengosongkan semua lead, CRM, catatan, dan riwayat. Proyek dan template tetap disimpan.", true);
-      setTimeout(() => {
-        if (clearBtn.isConnected) {
-          delete clearBtn.dataset.confirmClear;
-          clearBtn.classList.remove("is-confirming");
-          clearBtn.title = "Kosongkan Data";
-          clearBtn.setAttribute("aria-label", "Kosongkan Data");
-        }
-      }, 6000);
-      return;
-    }
-    delete clearBtn.dataset.confirmClear;
-    clearBtn.classList.remove("is-confirming");
-    clearBtn.title = "Kosongkan Data";
-    clearBtn.setAttribute("aria-label", "Kosongkan Data");
-    if (sbUser && !(await deleteRemoteLeads())) return; // error sudah ditampilkan
-    state.leads = [];
-    if (localSnapshot) { localSnapshot.leads = []; saveState(localSnapshot); }
-    selectedIds.clear();
-    prospekPage = 1;
-    saveState();
-    render();
-    showNotice("Semua data lead dikosongkan.");
-  };
 
   document.getElementById("modalClose").onclick = closeDetail;
   document.getElementById("modalBackdrop").addEventListener("click", (e) => {
@@ -1875,7 +1828,7 @@ function init() {
     const emptyBtn = e.target.closest("[data-empty-action]");
     if (emptyBtn) {
       if (emptyBtn.dataset.emptyAction === "import") openImportModal("");
-      else document.getElementById("loadSampleBtn").click();
+      else loadSampleData();
       return;
     }
     const btn = e.target.closest("[data-action]");
