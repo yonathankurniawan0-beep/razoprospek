@@ -768,6 +768,15 @@ body.sidebar-collapsed .sidebar{display:none}
 .prospek-card{border-radius:16px;padding:1.35rem 1.5rem}
 .prospek-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.95rem}
 .prospek-head-actions{display:flex;gap:.55rem;flex-wrap:wrap}
+.filter-toggle-btn{display:inline-flex;align-items:center;gap:.45rem}
+.filter-toggle-btn svg{width:16px;height:16px;flex:none}
+.filter-toggle-chevron{transition:transform .25s ease}
+.filter-toggle-chevron.is-open{transform:rotate(180deg)}
+.filter-active-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 .35rem;border-radius:999px;background:var(--teal);color:#fff;font-size:.74rem;font-weight:700;line-height:1}
+.prospek-filter-panel{display:grid;grid-template-rows:1fr;opacity:1;margin-bottom:.85rem;transition:grid-template-rows .28s ease,opacity .22s ease,margin-bottom .28s ease}
+.prospek-filter-panel.is-hidden{grid-template-rows:0fr;opacity:0;margin-bottom:0;pointer-events:none}
+.prospek-filter-panel-inner{overflow:hidden;min-height:0}
+.prospek-filter-panel .prospek-filters-sub{margin-bottom:0}
 .prospek-filters{display:grid;grid-template-columns:minmax(170px,.9fr) minmax(160px,.85fr) minmax(170px,.9fr) minmax(220px,1.6fr);gap:.6rem;margin-bottom:.6rem}
 .prospek-filters select,.prospek-search input{min-height:40px;padding:.45rem .7rem;border-radius:10px;border-color:#dbe3ec;font-size:.92rem}
 .prospek-search{position:relative}

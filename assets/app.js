@@ -1629,6 +1629,7 @@ function restoreUiState() {
     "nama", "nama-desc", "wilayah"].includes(pf.sort) ? pf.sort : "skor-desc";
   const page = Math.floor(Number(saved.prospekPage));
   prospekPage = page >= 1 && page <= 10000 ? page : 1;
+  prospekFiltersVisible = saved.prospekFiltersVisible !== false;
 
   const cf = saved.crmFilter && typeof saved.crmFilter === "object" ? saved.crmFilter : {};
   crmFilter.status = STATUSES.includes(cf.status) ? cf.status : "";
@@ -1645,6 +1646,7 @@ function persistUiState() {
         view: currentView,
         prospekFilter: { ...prospekFilter },
         prospekPage,
+        prospekFiltersVisible, 
         crmFilter: { ...crmFilter },
         crmMode,
       }));
@@ -1955,6 +1957,8 @@ if (typeof module !== "undefined" && module.exports) {
     getCurrentView: () => currentView,
     setCurrentView: (v) => { currentView = v; },
     getProspekPage: () => prospekPage,
+    getProspekFiltersVisible: () => prospekFiltersVisible,
+    setProspekFiltersVisible: (v) => { prospekFiltersVisible = !!v; },
     setProspekPage: (n) => { prospekPage = n; },
     getCrmMode: () => crmMode,
     getState: () => state,

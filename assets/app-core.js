@@ -50,6 +50,7 @@ const MAKS_HASIL_OPTIONS = [10, 20, 50, 100];
 let state = loadState();
 let currentView = "dashboard";
 let prospekPage = 1;
+let prospekFiltersVisible = true; // toggle show/hide field filter tab Prospek
 const PAGE_SIZE = 25;
 let selectedIds = new Set();
 let selectedProjectIds = new Set();
@@ -807,6 +808,10 @@ function viewProspek() {
     ? waAktifCount + " WA aktif"
     : waCount + " punya nomor WA";
   const webCounts = websiteCounts(filteredProspek(true));
+  /* Filter aktif (di luar sortir): untuk badge pada tombol toggle saat
+     field filter disembunyikan, agar jelas daftar sedang terfilter. */
+  const activeFilterCount = ["q", "website", "wa", "projectId", "wilayah",
+    "kota", "kategori", "tier", "status"].filter((k) => f[k]).length;
 
   const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg>';
   const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.4-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>';
@@ -868,6 +873,13 @@ function viewProspek() {
         <p class="card-sub">${list.length} dari ${state.leads.length} prospek ditampilkan · ${waSubtitle}</p>
       </div>
       <div class="prospek-head-actions">
+        <button class="btn filter-toggle-btn" id="toggleFiltersBtn" type="button"
+          aria-expanded="${prospekFiltersVisible ? "true" : "false"}" aria-controls="prospekFilterPanel"
+          title="${prospekFiltersVisible ? "Sembunyikan field filter" : "Tampilkan field filter"}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.2 7.2v5.3l-3.6 2v-7.3L4 5z"/></svg>
+          <span id="toggleFiltersLabel">${prospekFiltersVisible ? "Sembunyikan filter" : "Tampilkan filter"}</span>${!prospekFiltersVisible && activeFilterCount ? `<span class="filter-active-badge" title="${activeFilterCount} filter aktif">${activeFilterCount}</span>` : ""}
+          <svg class="filter-toggle-chevron${prospekFiltersVisible ? " is-open" : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
         <button class="btn" id="exportBtn" type="button">Export CSV (${list.length})</button>
         <button class="btn" id="tambahProspekBtn" type="button">+ Tambah prospek</button>
         <button class="btn btn-primary" id="cekWaBtn" type="button"
@@ -876,6 +888,8 @@ function viewProspek() {
           Cek WhatsApp</button>
       </div>
     </div>
+    <div class="prospek-filter-panel${prospekFiltersVisible ? "" : " is-hidden"}" id="prospekFilterPanel">
+     <div class="prospek-filter-panel-inner">
     <div class="prospek-filters">
       <select id="fWebsite" aria-label="Filter status website">
         <option value="" ${!f.website ? "selected" : ""}>Semua website (${webCounts.semua})</option>
@@ -905,6 +919,8 @@ function viewProspek() {
       ${filterSelect("fKategori", "Kategori", opts(uniqueSorted(state.leads.map((l) => l.kategori)), "Semua kategori"), f.kategori)}
       ${filterSelect("fTier", "Tier", opts(uniqueSorted(state.leads.map((l) => l.tier)), "Semua tier"), f.tier)}
       ${filterSelect("fStatus", "Status CRM", [["", "Semua status"], ["__belum_crm", "Belum masuk CRM"], ...STATUSES.map((s) => [s, s])], f.status)}
+    </div>
+     </div>
     </div>
     ${selectedIds.size ? `<div class="bulkbar"><strong>${selectionLabel}</strong>
       ${pageAllSelected && !allFilteredSelected && list.length > pageItems.length
@@ -1002,6 +1018,39 @@ function bindProspek() {
   const bulkDelete = document.getElementById("bulkDeleteBtn");
   if (bulkDelete) bulkDelete.onclick = () => {
     if (selectedIds.size) openProspekBulkDeleteConfirm([...selectedIds]);
+  };
+  const toggleFilters = document.getElementById("toggleFiltersBtn");
+  if (toggleFilters) toggleFilters.onclick = () => {
+    prospekFiltersVisible = !prospekFiltersVisible;
+    /* Toggle langsung di DOM (tanpa render ulang) agar collapse-nya
+       beranimasi; pilihan disimpan agar bertahan setelah refresh. */
+    const panel = document.getElementById("prospekFilterPanel");
+    if (panel) panel.classList.toggle("is-hidden", !prospekFiltersVisible);
+    toggleFilters.setAttribute("aria-expanded", prospekFiltersVisible ? "true" : "false");
+    toggleFilters.title = prospekFiltersVisible
+      ? "Sembunyikan field filter" : "Tampilkan field filter";
+    const label = document.getElementById("toggleFiltersLabel");
+    if (label) label.textContent = prospekFiltersVisible
+      ? "Sembunyikan filter" : "Tampilkan filter";
+    const chevron = toggleFilters.querySelector(".filter-toggle-chevron");
+    if (chevron) chevron.classList.toggle("is-open", prospekFiltersVisible);
+    if (typeof persistUiState === "function") persistUiState();
+    /* Badge filter aktif hanya saat tersembunyi: render ulang ringan
+       khusus tombolnya tidak perlu — badge muncul pada render berikut;
+       tapi agar langsung akurat, perbarui manual di sini. */
+    const badge = toggleFilters.querySelector(".filter-active-badge");
+    if (prospekFiltersVisible && badge) badge.remove();
+    if (!prospekFiltersVisible && !badge) {
+      const n = ["q", "website", "wa", "projectId", "wilayah", "kota",
+        "kategori", "tier", "status"].filter((k) => prospekFilter[k]).length;
+      if (n) {
+        const el = document.createElement("span");
+        el.className = "filter-active-badge";
+        el.title = n + " filter aktif";
+        el.textContent = n;
+        toggleFilters.insertBefore(el, chevron || null);
+      }
+    }
   };
   const tambah = document.getElementById("tambahProspekBtn");
   if (tambah) tambah.onclick = () => openImportModal("");
