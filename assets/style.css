@@ -768,11 +768,12 @@ body.sidebar-collapsed .sidebar{display:none}
 .prospek-filters-sub label{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.2rem;color:#94a3b8}
 .prospek-filters-sub select{min-height:36px;padding:.35rem .5rem;font-size:.86rem;border-radius:9px;border-color:#dbe3ec}
 .prospek-table-wrap{border:0;box-shadow:none;border-radius:0;overflow-x:auto}
-.prospek-table{min-width:920px;table-layout:fixed}
+.prospek-table{min-width:1040px;table-layout:fixed}
 .prospek-table .c-check{width:38px}
 .prospek-table .c-name{width:auto}
+.prospek-table .c-project{width:150px}
 .prospek-table .c-phone{width:178px}
-.prospek-table .c-web{width:196px}
+.prospek-table .c-web{width:150px}
 .prospek-table .c-maps{width:84px}
 .prospek-table .c-aksi{width:128px}
 .prospek-table th{background:#fff;padding:.55rem .7rem;border-bottom:1px solid var(--line);font-size:.72rem;letter-spacing:.06em}
@@ -791,6 +792,8 @@ body.sidebar-collapsed .sidebar{display:none}
 .prospek-badges{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.35rem}
 .prospek-badges .pill{padding:.05rem .5rem;font-size:.74rem}
 .phone-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;font-weight:600;white-space:nowrap}
+.phone-num.wa-aktif-num{background:#dcfce7;color:#166534;border-radius:7px;padding:.14rem .45rem}
+.project-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--ink)}
 .wa-badge-row{margin-top:.18rem}
 .wa-status{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;white-space:nowrap}
 .wa-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}

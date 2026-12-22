@@ -640,7 +640,7 @@ function tierPill(tier) {
 function websitePill(lead) {
   if (websiteGroup(lead) === "belum") {
     return '<span class="pill no-web" title="' + esc(lead.statusWebsite || "Status website kosong") +
-      '">Web belum terdeteksi</span>';
+      '">Belum punya</span>';
   }
   const lemah = /lemah|subdomain|gratis|instagram|facebook|linktree/i.test(lead.statusWebsite || "");
   return '<span class="pill' + (lemah ? " web-weak" : "") + '">' +
@@ -904,7 +904,7 @@ function websiteCell(lead) {
   if (websiteGroup(lead) === "belum") {
     return '<span class="pill no-web web-badge" title="' +
       esc(lead.statusWebsite || "Status website kosong") +
-      '"><span class="web-dot" aria-hidden="true"></span>Web belum terdeteksi</span>';
+      '"><span class="web-dot" aria-hidden="true"></span>Belum punya</span>';
   }
   const raw = String(lead.statusWebsite || "");
   const m = raw.match(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:\/[^\s]*)?/i);
@@ -953,7 +953,13 @@ function viewProspek() {
 
   const rows = pageItems.map((l) => {
     const meta = [l.kategori, [l.kota, l.wilayah].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
-    const waMark = waBadge(l, true);
+    const waWhen = l.waCheckedAt ? " — Dicek " + fmtDate(String(l.waCheckedAt).slice(0, 10)) : "";
+    const waAktif = isValidMobilePhone(l.telepon) && l.waStatus === "aktif";
+    const waTitle = !isValidMobilePhone(l.telepon) ? ""
+      : waAktif ? "WA aktif" + waWhen
+      : l.waStatus === "tidak_aktif" ? "WA tidak aktif" + waWhen
+      : "Belum dicek — belum pernah dicek dengan tombol Cek WhatsApp";
+    const proyek = l.projectId && projectById(l.projectId) ? projectName(l.projectId) : "";
     return `
     <tr>
       <td class="col-check"><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
@@ -961,10 +967,12 @@ function viewProspek() {
         <button type="button" class="prospek-name" data-action="detail" data-id="${esc(l.id)}" title="${esc(l.nama)} — lihat detail prospek">${esc(l.nama)}</button>
         ${meta ? `<div class="sub sub-meta" title="${esc(meta)}">${esc(meta)}</div>` : ""}
         ${l.alamat ? `<div class="sub sub-addr" title="${esc(l.alamat)}">${esc(l.alamat)}</div>` : ""}
-        <div class="prospek-badges">${tierPill(l.tier)}${projectPill(l)}${l.inCRM ? statusPill(l) : ""}</div>
+        <div class="prospek-badges">${tierPill(l.tier)}${l.inCRM && l.status !== "Belum dihubungi" ? statusPill(l) : ""}</div>
       </td>
-      <td class="col-phone"><span class="phone-num">${esc(l.telepon) || "—"}</span>
-        ${waMark ? `<div class="wa-badge-row">${waMark}</div>` : ""}
+      <td class="col-project">${proyek
+        ? `<span class="project-name" title="${esc(proyek)}">${esc(proyek)}</span>`
+        : '<span class="hint">Tanpa proyek</span>'}</td>
+      <td class="col-phone"><span class="phone-num${waAktif ? " wa-aktif-num" : ""}"${waTitle ? ` title="${esc(waTitle)}" aria-label="${esc(l.telepon)} — ${esc(waTitle)}"` : ""}>${esc(l.telepon) || "—"}</span>
         ${l.preferensi === "Jangan dihubungi"
           ? '<div class="sub"><span class="hint">Jangan dihubungi</span></div>'
           : (isValidMobilePhone(l.telepon)
@@ -1029,7 +1037,7 @@ function viewProspek() {
     <div class="prospek-filters">
       <select id="fWebsite" aria-label="Filter status website">
         <option value="" ${!f.website ? "selected" : ""}>Semua website (${webCounts.semua})</option>
-        <option value="belum" ${f.website === "belum" ? "selected" : ""}>Web belum terdeteksi (${webCounts.belum})</option>
+        <option value="belum" ${f.website === "belum" ? "selected" : ""}>Belum punya (${webCounts.belum})</option>
         <option value="punya" ${f.website === "punya" ? "selected" : ""}>Punya website (${webCounts.punya})</option>
       </select>
       <select id="fWa" aria-label="Filter status WhatsApp">
@@ -1067,14 +1075,15 @@ function viewProspek() {
         title="Hapus ${selectedIds.size} prospek terpilih">Hapus terpilih (${selectedIds.size})</button>` : ""}
       <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></span></div>` : ""}
     <div class="table-wrap prospek-table-wrap"><table class="prospek-table">
-      <colgroup><col class="c-check"><col class="c-name"><col class="c-phone"><col class="c-web"><col class="c-maps"><col class="c-aksi"></colgroup>
+      <colgroup><col class="c-check"><col class="c-name"><col class="c-project"><col class="c-phone"><col class="c-web"><col class="c-maps"><col class="c-aksi"></colgroup>
       <thead><tr>
         <th class="col-check"><input type="checkbox" id="checkAll" class="check-input" aria-label="Pilih semua di halaman ini" ${pageItems.length && pageItems.every((l) => selectedIds.has(l.id)) ? "checked" : ""}></th>
         <th><button type="button" class="th-sort" data-sort-toggle="nama" title="Urutkan nama bisnis">Nama Bisnis<span aria-hidden="true">${sortArrow("nama", "nama-desc")}</span></button></th>
+        <th>Proyek</th>
         <th>No. Telepon / WA</th>
-        <th>Website</th><th>Google Maps</th><th class="col-aksi">Aksi</th>
+        <th>Website</th><th>Maps</th><th class="col-aksi">Aksi</th>
       </tr></thead>
-      <tbody>${rows || '<tr><td colspan="6" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
+      <tbody>${rows || '<tr><td colspan="7" class="empty">Tidak ada lead yang cocok dengan filter.</td></tr>'}</tbody>
     </table></div>
     <div class="pagination">
       <span class="hint">Menampilkan ${list.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, list.length)} dari ${list.length} lead</span>
