@@ -656,15 +656,30 @@ function waLink(lead) {
 }
 /* Keterangan status WhatsApp hasil pengecekan gateway (tombol Cek
    WhatsApp): teks kecil sederhana, dot berwarna + label, di bawah
-   nomor. Hanya untuk nomor HP valid; belum dicek netral. */
-function waBadge(lead) {
+   nomor. Hanya untuk nomor HP valid; belum dicek netral.
+   Mode ikon (tab Prospek): cukup tanda saja — centang hijau untuk
+   WA aktif, silang merah untuk tidak aktif, tanda tanya abu untuk
+   belum dicek; artinya dijelaskan lewat tooltip. */
+function waBadge(lead, iconOnly) {
   if (!isValidMobilePhone(lead.telepon)) return "";
   const when = lead.waCheckedAt ? "Dicek " + fmtDate(String(lead.waCheckedAt).slice(0, 10)) : "";
   if (lead.waStatus === "aktif") {
+    if (iconOnly) {
+      return '<span class="wa-mark wa-aktif" role="img" aria-label="WA aktif" title="WA aktif' +
+        (when ? " — " + esc(when) : "") + '">✓</span>';
+    }
     return '<span class="wa-status wa-aktif" title="' + esc(when) + '"><span class="wa-dot"></span>WA aktif</span>';
   }
   if (lead.waStatus === "tidak_aktif") {
+    if (iconOnly) {
+      return '<span class="wa-mark wa-tidak" role="img" aria-label="WA tidak aktif" title="WA tidak aktif' +
+        (when ? " — " + esc(when) : "") + '">✕</span>';
+    }
     return '<span class="wa-status wa-tidak" title="' + esc(when) + '"><span class="wa-dot"></span>WA tidak aktif</span>';
+  }
+  if (iconOnly) {
+    return '<span class="wa-mark wa-belum" role="img" aria-label="Belum dicek" ' +
+      'title="Belum dicek — belum pernah dicek dengan tombol Cek WhatsApp">?</span>';
   }
   return '<span class="wa-status wa-belum" title="Belum pernah dicek dengan tombol Cek WhatsApp">' +
     '<span class="wa-dot"></span>Belum dicek</span>';
@@ -938,6 +953,7 @@ function viewProspek() {
 
   const rows = pageItems.map((l) => {
     const meta = [l.kategori, [l.kota, l.wilayah].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+    const waMark = waBadge(l, true);
     return `
     <tr>
       <td class="col-check"><input type="checkbox" class="row-check check-input" data-id="${esc(l.id)}" ${selectedIds.has(l.id) ? "checked" : ""} aria-label="Pilih ${esc(l.nama)}"></td>
@@ -948,7 +964,7 @@ function viewProspek() {
         <div class="prospek-badges">${tierPill(l.tier)}${projectPill(l)}${l.inCRM ? statusPill(l) : ""}</div>
       </td>
       <td class="col-phone"><span class="phone-num">${esc(l.telepon) || "—"}</span>
-        ${waBadge(l) ? `<div class="wa-badge-row">${waBadge(l)}</div>` : ""}
+        ${waMark ? `<div class="wa-badge-row">${waMark}</div>` : ""}
         ${l.preferensi === "Jangan dihubungi"
           ? '<div class="sub"><span class="hint">Jangan dihubungi</span></div>'
           : (isValidMobilePhone(l.telepon)
@@ -956,7 +972,7 @@ function viewProspek() {
             : '<div class="sub"><span class="hint">Bukan nomor HP valid</span></div>')}</td>
       <td class="col-web">${websiteCell(l)}</td>
       <td class="col-maps">${safeHttpUrl(l.maps)
-        ? `<a class="maps-btn" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener">${pinIcon}Buka Maps</a>`
+        ? `<a class="maps-btn maps-icon-btn" href="${esc(safeHttpUrl(l.maps))}" target="_blank" rel="noopener" title="Buka Google Maps" aria-label="Buka Google Maps ${esc(l.nama)}">${pinIcon}</a>`
         : '<span class="hint">—</span>'}</td>
       <td class="col-aksi"><div class="row-actions prospek-actions">
         ${l.inCRM
@@ -1045,10 +1061,11 @@ function viewProspek() {
     ${selectedIds.size ? `<div class="bulkbar"><strong>${selectionLabel}</strong>
       ${pageAllSelected && !allFilteredSelected && list.length > pageItems.length
         ? `<button class="btn btn-sm" id="bulkSelectAllFilteredBtn" type="button">Pilih semua ${list.length} hasil filter</button>` : ""}
+      <span class="bulkbar-actions">
       <button class="btn btn-sm btn-primary" id="bulkCrmBtn" type="button">Masukkan ke CRM</button>
       ${selectedIds.size >= 2 ? `<button class="btn btn-sm btn-danger" id="bulkDeleteBtn" type="button"
         title="Hapus ${selectedIds.size} prospek terpilih">Hapus terpilih (${selectedIds.size})</button>` : ""}
-      <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></div>` : ""}
+      <button class="btn btn-sm" id="bulkClearBtn" type="button">Batal pilih</button></span></div>` : ""}
     <div class="table-wrap prospek-table-wrap"><table class="prospek-table">
       <colgroup><col class="c-check"><col class="c-name"><col class="c-phone"><col class="c-web"><col class="c-maps"><col class="c-aksi"></colgroup>
       <thead><tr>
@@ -1234,7 +1251,6 @@ function viewProyek() {
     <div class="daftar-head">
       <div>
         <h3 class="card-title-lg">Daftar Proyek</h3>
-        <p class="card-sub">Kelola data setiap proyek dan pantau perkembangan prospeknya.</p>
       </div>
       <div class="daftar-head-actions">
         <span class="count-badge">${state.projects.length} Proyek Aktif</span>
