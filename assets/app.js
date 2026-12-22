@@ -382,12 +382,22 @@ function crmPipeline(crm) {
   const q = crmFilter.q.trim().toLowerCase();
   const pool = q ? crm.filter((l) =>
     (l.nama + " " + l.telepon + " " + l.catatan).toLowerCase().includes(q)) : crm;
-  const cols = STATUSES.map((status) => {
+  const stagePalette = [
+    ["#64748b", "#f1f5f9"], ["#0f766e", "#ccfbf1"], ["#b45309", "#fef3c7"],
+    ["#7c3aed", "#ede9fe"], ["#15803d", "#dcfce7"], ["#be123c", "#ffe4e6"],
+    ["#0369a1", "#e0f2fe"], ["#c026d3", "#fae8ff"],
+  ];
+  const cols = STATUSES.map((status, stageIdx) => {
     const items = pool.filter((l) => l.status === status)
       .sort((a, b) => b.skor - a.skor);
+    const [stageColor, stageSoft] = isDealStage(status)
+      ? ["#15803d", "#dcfce7"]
+      : isLostStage(status)
+        ? ["#be123c", "#ffe4e6"]
+        : stagePalette[stageIdx % stagePalette.length];
     const cards = items.map((l) => `
       <article class="kcard" draggable="true" data-drag-id="${esc(l.id)}">
-        <strong>${esc(l.nama)}</strong>
+        <strong title="${esc(l.nama)}">${esc(l.nama)}</strong>
         ${(() => { const meta = [
           nearestFollowup(l) ? "Follow-up: " + esc(fmtFollowupWhen(nearestFollowup(l))) : "",
           isDealStage(l.status) && l.nilaiDeal ? esc(fmtRupiah(l.nilaiDeal)) : "",
@@ -400,9 +410,9 @@ function crmPipeline(crm) {
           ${waLink(l)}
         </div>
       </article>`).join("");
-    return `<section class="kcol" data-drop-status="${esc(status)}">
-      <h3>${esc(status)} <span>${items.length}</span></h3>
-      ${cards || '<p class="kempty">Belum ada prospek di tahap ini.</p>'}
+    return `<section class="kcol" data-drop-status="${esc(status)}" style="--stage:${stageColor};--stage-soft:${stageSoft}">
+      <h3 class="kcol-head"><span class="kcol-dot" aria-hidden="true"></span><span class="kcol-title">${esc(status)}</span><span class="kcol-count">${items.length}</span></h3>
+      ${cards || '<p class="kempty">Belum ada prospek</p>'}
     </section>`;
   }).join("");
   return `<div class="kanban" style="--kcols:${STATUSES.length}">${cols}</div>`;

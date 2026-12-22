@@ -1417,3 +1417,29 @@ body.sidebar-collapsed .sidebar{display:none}
 .funnel-actions{align-items:center}
 .funnel-actions-spacer{flex:1}
 @media (max-width:640px){.funnel-row{flex-wrap:wrap}.funnel-name{flex-basis:60%}}
+
+/* CRM Pipeline polish */
+.kanban{gap:.7rem;padding:.15rem .15rem .7rem;scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}
+.kanban::-webkit-scrollbar{height:8px}
+.kanban::-webkit-scrollbar-track{background:transparent}
+.kanban::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
+.kanban::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+.kcol{--stage:#64748b;--stage-soft:#f1f5f9;background:linear-gradient(180deg,#fbfcfe,#f6f8fb);border:1px solid #e8eef4;border-radius:16px;padding:.65rem;min-height:190px;box-shadow:inset 0 3px 0 var(--stage-soft)}
+.kcol.drag-over{outline:2px dashed var(--stage);outline-offset:-5px;background:var(--stage-soft)}
+.kcol-head{display:flex;align-items:center;gap:.45rem;margin:.15rem .2rem .65rem;font-size:.86rem;font-weight:650;color:#1e293b}
+.kcol-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--stage)}
+.kcol-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kcol-count{flex:0 0 auto;min-width:1.5rem;padding:.05rem .45rem;border-radius:999px;background:var(--stage-soft);color:var(--stage);font-size:.78rem;font-weight:700;text-align:center;line-height:1.45}
+.kcard{border:1px solid #e8eef4;border-radius:12px;padding:.65rem .7rem;margin-bottom:.55rem;box-shadow:0 1px 2px rgba(15,23,42,.05);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.kcard:hover{transform:translateY(-1px);border-color:#dbe5ef;box-shadow:0 6px 16px rgba(15,23,42,.09)}
+.kcard strong{font-size:.9rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kcard .meta{font-size:.78rem;margin-top:.2rem}
+.kcard select{height:34px;padding:.25rem .5rem;margin-top:.5rem;font-size:.8rem;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer}
+.kcard select:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+.kcard-actions{display:flex;gap:.4rem;margin-top:.5rem}
+.kcard-actions .btn{flex:1 1 0;justify-content:center;min-height:32px;padding:.3rem .5rem;font-size:.8rem;border-radius:8px}
+.kcard-actions a.btn{background:#ecfdf5;border-color:#bbf7d0;color:#15803d}
+.kcard-actions a.btn:hover{background:#dcfce7;border-color:#86efac;color:#166534}
+.kcard-actions .hint{align-self:center;font-size:.78rem}
+.kempty{border:none;background:transparent;color:#94a3b8;font-size:.8rem;text-align:center;padding:1.1rem .4rem;margin:0}
+@media (prefers-reduced-motion:reduce){.kcard{transition:none}.kcard:hover{transform:none}}
