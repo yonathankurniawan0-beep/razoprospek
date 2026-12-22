@@ -1032,3 +1032,7 @@ body.sidebar-collapsed .sidebar{display:none}
   .crm-search{flex-direction:column}
   .crm-search .btn{width:100%}
 }
+
+.project-head h3.project-unnamed{color:#94a3b8;font-style:italic;font-weight:600}
+.project-name-btn{color:var(--teal-dark);border-color:var(--teal-soft,#99f6e4);background:var(--teal-bg)}
+.project-name-btn:hover{background:#ccfbf1}

@@ -14,7 +14,7 @@ function openProjectBulkDeleteConfirm(ids) {
   const projects = ids.map((id) => projectById(id)).filter(Boolean);
   if (!projects.length) return;
   const leadCount = projects.reduce((n, p) => n + projectLeads(p.id).length, 0);
-  const names = projects.slice(0, 8).map((p) => `<li>${esc(p.nama)}</li>`).join("");
+  const names = projects.slice(0, 8).map((p) => `<li>${esc(projectDisplayName(p))}</li>`).join("");
   const more = projects.length > 8
     ? `<li>…dan ${projects.length - 8} proyek lainnya</li>` : "";
   document.getElementById("modalTitle").textContent = "Hapus " + projects.length + " proyek?";
@@ -183,7 +183,7 @@ function bindProyek() {
         await syncLeads(result.changedLeads);
         await deleteRemoteProject(id);
         render();
-        showNotice('Proyek "' + p.nama + '" dihapus; ' + result.changedLeads.length +
+        showNotice('Proyek "' + projectDisplayName(p) + '" dihapus; ' + result.changedLeads.length +
           " lead menjadi tanpa proyek.");
       }
     };
@@ -196,7 +196,7 @@ let pendingImport = null; // {projectId} atau {newProject:{...}}
 function findProjectByName(nama) {
   const key = String(nama || "").trim().toLowerCase();
   if (!key) return null;
-  return state.projects.find((p) => p.nama.trim().toLowerCase() === key) || null;
+  return state.projects.find((p) => !isUnnamedProject(p) && p.nama.trim().toLowerCase() === key) || null;
 }
 function openImportModal(preselectedProjectId) {
   document.getElementById("modalTitle").textContent = "Import CSV Lead";
@@ -204,7 +204,7 @@ function openImportModal(preselectedProjectId) {
   const defaultMode = preselectedProjectId ? "existing"
     : hasProjects ? "existing" : "new";
   const options = state.projects.map((p) =>
-    `<option value="${esc(p.id)}" ${preselectedProjectId === p.id ? "selected" : ""}>${esc(p.nama)}</option>`).join("");
+    `<option value="${esc(p.id)}" ${preselectedProjectId === p.id ? "selected" : ""}>${esc(projectDisplayName(p))}</option>`).join("");
   const radio = (value, label, desc) => `
     <label class="import-choice${defaultMode === value ? " active" : ""}">
       <input type="radio" name="importMode" value="${value}" ${defaultMode === value ? "checked" : ""}>
@@ -322,7 +322,7 @@ function crmProjectMeta(projectId) {
   }
   const p = projectById(projectId);
   const meta = p ? [p.kataKunci, p.area].filter(Boolean).join(" · ") : "";
-  return { id: projectId, nama: p ? p.nama : "Proyek", sub: meta, crm,
+  return { id: projectId, nama: p ? projectDisplayName(p) : "Proyek", sub: meta, crm,
     subtitle: (meta ? meta + " · " : "") + crm.length + " prospek di CRM" };
 }
 
@@ -1046,7 +1046,7 @@ function openDetail(id) {
         <select id="dProyek">
           <option value="" ${!lead.projectId ? "selected" : ""}>Tanpa proyek</option>
           ${state.projects.map((p) =>
-            `<option value="${esc(p.id)}" ${lead.projectId === p.id ? "selected" : ""}>${esc(p.nama)}</option>`).join("")}
+            `<option value="${esc(p.id)}" ${lead.projectId === p.id ? "selected" : ""}>${esc(projectDisplayName(p))}</option>`).join("")}
         </select></div>
       <div><label for="dPreferensi">Preferensi kontak</label>
         <select id="dPreferensi">

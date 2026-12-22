@@ -72,7 +72,7 @@ function normalizeState(s) {
     .filter((p) => p && p.id && !seenProjects.has(String(p.id)) && seenProjects.add(String(p.id)))
     .map((p) => ({
       id: String(p.id),
-      nama: String(p.nama || "Proyek tanpa nama"),
+      nama: String(p.nama || "").trim(),
       kataKunci: String(p.kataKunci || ""),
       area: String(p.area || ""),
       maksHasil: MAKS_HASIL_OPTIONS.includes(Number(p.maksHasil)) ? Number(p.maksHasil) : 20,
@@ -407,9 +407,18 @@ function leadById(id) { return state.leads.find((l) => l.id === id); }
 
 /* ---------- Proyek prospek ---------- */
 function projectById(id) { return state.projects.find((p) => p.id === id); }
+/* Proyek lama bisa belum bernama (nama kosong, atau teks bawaan lama
+   "Proyek tanpa nama"). Tampilkan label pengganti, jangan kosong. */
+function isUnnamedProject(p) {
+  const nama = String((p && p.nama) || "").trim();
+  return !nama || nama.toLowerCase() === "proyek tanpa nama";
+}
+function projectDisplayName(p) {
+  return isUnnamedProject(p) ? "Proyek tanpa nama" : String(p.nama).trim();
+}
 function projectName(id) {
   const p = projectById(id);
-  return p ? p.nama : "Tanpa proyek";
+  return p ? projectDisplayName(p) : "Tanpa proyek";
 }
 function createProject(data) {
   const kataKunci = String((data && data.kataKunci) || "").trim();
@@ -477,7 +486,7 @@ function projectStats(projectId) {
 }
 /* Baris laporan per proyek, termasuk "Tanpa proyek" bila ada lead-nya. */
 function projectReportRows() {
-  const rows = state.projects.map((p) => ({ id: p.id, nama: p.nama, ...projectStats(p.id) }));
+  const rows = state.projects.map((p) => ({ id: p.id, nama: projectDisplayName(p), ...projectStats(p.id) }));
   const tanpa = projectStats("");
   if (tanpa.prospek) rows.push({ id: "", nama: "Tanpa proyek", ...tanpa });
   return rows;
@@ -703,7 +712,7 @@ function matchProjectFilter(lead, projectFilter) {
 function projectFilterOptions(allLabel) {
   const opts = [["", allLabel]];
   for (const p of state.projects) {
-    opts.push([p.id, p.nama + " (" + projectLeads(p.id).length + ")"]);
+    opts.push([p.id, projectDisplayName(p) + " (" + projectLeads(p.id).length + ")"]);
   }
   opts.push(["__tanpa", "Tanpa proyek (" + projectLeads("").length + ")"]);
   return opts;
@@ -1087,11 +1096,13 @@ function viewProyek() {
   }
   const cards = state.projects.map((p) => {
     const s = projectStats(p.id);
+    const unnamed = isUnnamedProject(p);
+    const displayName = projectDisplayName(p);
     return `<div class="project-item${selectedProjectIds.has(p.id) ? " selected" : ""}">
       <div class="project-head">
         <input type="checkbox" class="project-check check-input" data-id="${esc(p.id)}"
-          ${selectedProjectIds.has(p.id) ? "checked" : ""} aria-label="Pilih proyek ${esc(p.nama)}">
-        <h3>${esc(p.nama)}</h3>
+          ${selectedProjectIds.has(p.id) ? "checked" : ""} aria-label="Pilih proyek ${esc(displayName)}">
+        <h3${unnamed ? ' class="project-unnamed"' : ""}>${esc(displayName)}</h3>
       </div>
       <p class="project-meta">${esc(p.kataKunci || "-")} · ${esc(p.area || "-")} ·
         maks ${p.maksHasil} hasil${p.dibuatPada ? " · dibuat " + esc(fmtDate(String(p.dibuatPada).slice(0, 10))) : ""}</p>
@@ -1105,9 +1116,10 @@ function viewProyek() {
         <button class="btn btn-sm btn-primary" data-project-action="prospek" data-id="${esc(p.id)}">Lihat Prospek</button>
         <button class="btn btn-sm project-action-quiet" data-project-action="crm" data-id="${esc(p.id)}">Buka CRM</button>
         <button class="btn btn-sm project-action-quiet" data-project-action="import" data-id="${esc(p.id)}" title="Import CSV ke proyek ini">Import CSV</button>
+        ${unnamed ? `<button class="btn btn-sm project-name-btn" type="button" data-project-action="edit" data-id="${esc(p.id)}">Beri nama</button>` : ""}
         <span class="project-actions-spacer" aria-hidden="true"></span>
-        <button class="project-icon-btn" type="button" data-project-action="edit" data-id="${esc(p.id)}" title="Edit proyek" aria-label="Edit proyek ${esc(p.nama)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.8 2.8 0 0 1 4 4L8.5 20H4v-4.5z"/><path d="m14.5 6 4 4"/></svg></button>
-        <button class="project-icon-btn project-delete-btn" type="button" data-project-action="delete" data-id="${esc(p.id)}" title="Hapus proyek" aria-label="Hapus proyek ${esc(p.nama)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg></button>
+        <button class="project-icon-btn" type="button" data-project-action="edit" data-id="${esc(p.id)}" title="Edit proyek" aria-label="Edit proyek ${esc(displayName)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.8 2.8 0 0 1 4 4L8.5 20H4v-4.5z"/><path d="m14.5 6 4 4"/></svg></button>
+        <button class="project-icon-btn project-delete-btn" type="button" data-project-action="delete" data-id="${esc(p.id)}" title="Hapus proyek" aria-label="Hapus proyek ${esc(displayName)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11.5v5M14 11.5v5"/></svg></button>
       </div>
     </div>`;
   }).join("");
@@ -1190,12 +1202,13 @@ function openProjectCreate() {
 function openProjectEdit(id) {
   const p = projectById(id);
   if (!p) return;
-  document.getElementById("modalTitle").textContent = "Edit Proyek";
+  const unnamed = isUnnamedProject(p);
+  document.getElementById("modalTitle").textContent = unnamed ? "Beri Nama Proyek" : "Edit Proyek";
   document.getElementById("modalBody").innerHTML = `
     <form id="projectEditForm">
       <div class="form-grid">
         <div><label for="eNama">Nama Proyek</label>
-          <input id="eNama" value="${esc(p.nama)}"></div>
+          <input id="eNama" value="${unnamed ? "" : esc(p.nama)}" placeholder="Contoh: Renovasi Depok" required></div>
         <div><label for="eKataKunci">Kata Kunci Bisnis</label>
           <input id="eKataKunci" value="${esc(p.kataKunci)}"></div>
         <div><label for="eArea">Area Lokasi</label>
@@ -1209,9 +1222,23 @@ function openProjectEdit(id) {
       </div>
     </form>`;
   openModal();
+  if (unnamed) document.getElementById("eNama").focus();
   document.getElementById("projectEditCancel").onclick = closeDetail;
   document.getElementById("projectEditForm").onsubmit = (e) => {
     e.preventDefault();
+    const namaBaru = document.getElementById("eNama").value.trim();
+    if (!namaBaru) {
+      showNotice("Nama proyek wajib diisi.", true);
+      document.getElementById("eNama").focus();
+      return;
+    }
+    const duplikat = state.projects.find((x) => x.id !== id && !isUnnamedProject(x) &&
+      x.nama.trim().toLowerCase() === namaBaru.toLowerCase());
+    if (duplikat) {
+      showNotice('Nama "' + duplikat.nama + '" sudah dipakai proyek lain. Pakai nama yang berbeda.', true);
+      document.getElementById("eNama").focus();
+      return;
+    }
     const updated = updateProject(id, {
       nama: document.getElementById("eNama").value,
       kataKunci: document.getElementById("eKataKunci").value,
