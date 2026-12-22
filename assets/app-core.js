@@ -627,7 +627,6 @@ function viewDashboard() {
       <h2 class="page-title">Dashboard</h2>
       <p class="page-sub">Pantau prospek CRM, kontak pertama, dan tindak lanjut penjualan Anda.</p>
     </div>
-    <button class="btn btn-primary page-head-action" type="button" id="tambahProspekBtn">+ Tambah prospek</button>
   </div>
   <div class="dash-stats">
     ${statCard("teal", DASH_ICONS.users, "Total prospek di CRM", crm.length,

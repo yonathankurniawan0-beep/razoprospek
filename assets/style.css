@@ -726,7 +726,6 @@ body.sidebar-collapsed .sidebar{display:none}
 }
 .page-title{margin:0;font-size:2rem;line-height:1.12;letter-spacing:-.02em}
 .page-sub{margin:.55rem 0 0;color:var(--muted);font-size:1rem}
-.page-head-action{padding:.72rem 1.3rem;border-radius:11px;box-shadow:0 10px 20px -12px rgba(15,118,110,.65)}
 .daftar-card{border-radius:16px;padding:1.6rem 1.7rem}
 .card-title-lg{margin:0;font-size:1.12rem;letter-spacing:-.01em}
 .card-sub{margin:.35rem 0 0;color:var(--muted);font-size:.93rem}
@@ -762,7 +761,6 @@ body.sidebar-collapsed .sidebar{display:none}
   .breadcrumb-root,.breadcrumb-sep{display:none}
   .daftar-card{padding:1.2rem 1.1rem}
   .page-title{font-size:1.6rem}
-  .page-head-action{width:100%}
   .bell-btn{padding:0 .65rem}
 }
 

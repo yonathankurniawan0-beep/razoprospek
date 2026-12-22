@@ -1,6 +1,4 @@
 function bindDashboard() {
-  const tambah = document.getElementById("tambahProspekBtn");
-  if (tambah) tambah.onclick = () => openImportModal("");
   document.querySelectorAll("[data-dash-goto]").forEach((b) => {
     b.onclick = () => {
       currentView = b.dataset.dashGoto;
