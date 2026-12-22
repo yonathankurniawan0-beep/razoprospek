@@ -87,7 +87,7 @@ td .sub{color:var(--muted);font-size:.82rem}
 .tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}
 .tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:.4rem 1rem;font-weight:600}
 .tabs button.active{background:var(--teal);color:#fff;border-color:var(--teal)}
-.kanban{display:grid;grid-template-columns:repeat(6,minmax(215px,1fr));gap:.8rem;overflow-x:auto;padding-bottom:.6rem}
+.kanban{display:grid;grid-template-columns:repeat(var(--kcols,6),minmax(215px,1fr));gap:.8rem;overflow-x:auto;padding-bottom:.6rem}
 .kcol{background:#f1f5f9;border:1px solid var(--line);border-radius:var(--radius);padding:.7rem;min-height:220px}
 .kcol.drag-over{outline:2px dashed var(--teal);outline-offset:-4px;background:var(--teal-bg)}
 .kcol h3{margin:.1rem .2rem .7rem;font-size:.9rem;display:flex;justify-content:space-between}
@@ -338,7 +338,7 @@ td .sub{margin-top:.28rem;line-height:1.45}
   .topbar{align-items:flex-start}
   .topbar-actions{width:100%;justify-content:flex-start}
   .notice{width:calc(100% - 2rem)}
-  .kanban{grid-template-columns:repeat(6,minmax(82vw,1fr))}
+  .kanban{grid-template-columns:repeat(var(--kcols,6),minmax(82vw,1fr))}
   .activity{flex-wrap:wrap}
   .activity .grow{flex-basis:100%}
 }
@@ -1397,3 +1397,23 @@ body.sidebar-collapsed .sidebar{display:none}
   .crm-mode-toggle button{flex:1;padding-inline:.8rem}
   .topbar-crm .crm-broadcast-btn{width:100%;margin-left:0;order:3}
 }
+
+/* Edit funnel CRM */
+.crm-funnel-btn{display:inline-flex;align-items:center;gap:.4rem}
+.crm-funnel-btn svg{width:16px;height:16px}
+.funnel-hint{margin-top:0}
+.funnel-rows{display:flex;flex-direction:column;gap:.45rem;margin:.6rem 0}
+.funnel-row{display:flex;align-items:center;gap:.5rem;padding:.45rem .55rem;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
+.funnel-row.drag-over{outline:2px dashed var(--teal);outline-offset:-2px;background:var(--teal-bg)}
+.funnel-drag{cursor:grab;color:var(--muted);flex:none}
+.funnel-num{flex:none;width:1.4rem;text-align:center;font-weight:700;color:var(--muted)}
+.funnel-name{flex:1;min-width:90px}
+.funnel-count{flex:none;min-width:1.6rem;text-align:center;font-size:.82rem;color:var(--muted);background:#eef2f7;border-radius:999px;padding:.1rem .4rem}
+.funnel-flag{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem;flex:none;cursor:pointer}
+.funnel-move{display:inline-flex;gap:.25rem;flex:none}
+.funnel-del{color:var(--red)}
+.funnel-removed{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.45rem 0;padding:.55rem .7rem;border:1px dashed var(--amber,#d97706);border-radius:12px;background:#fffbeb;font-size:.9rem}
+.funnel-removed select{width:auto}
+.funnel-actions{align-items:center}
+.funnel-actions-spacer{flex:1}
+@media (max-width:640px){.funnel-row{flex-wrap:wrap}.funnel-name{flex-basis:60%}}

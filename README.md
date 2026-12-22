@@ -198,8 +198,14 @@ terhubung; fitur lain tidak terpengaruh.
   langsung mengubah
   cakupan list: tampilan Daftar (tabel prospek, status dropdown,
   catatan inline, chip filter
-  status/follow-up) dan Pipeline kanban 6 tahap (Belum dihubungi,
-  Dihubungi, Tertarik, Negosiasi, Deal, Tidak lanjut) dengan drag-and-drop.
+  status/follow-up) dan Pipeline kanban dengan drag-and-drop. Tahapan
+  funnel bisa diedit per akun lewat tombol **Edit funnel** di mode
+  Pipeline (rename, urutkan, tambah/hapus tahap — funnel pendek maupun
+  panjang, 2–12 tahap; bawaan Belum dihubungi → Dihubungi → Tertarik →
+  Negosiasi → Deal → Tidak lanjut). Satu tahap ditandai Closing/Deal,
+  tahap Gagal opsional; lead di tahap terhapus dipindahkan ke tahap
+  pilihan. Tahapan tersimpan di tabel `crm_stages` Supabase
+  (`supabase/migration-crm-stages.sql` untuk database lama).
   Tombol **Broadcast WA** membuka popup kirim pesan template ke
   prospek CRM proyek terpilih (atau semua proyek; maksimal 50 penerima, bawaan hanya yang
   WA-nya aktif, jeda antar pesan) lewat Edge Function
@@ -215,7 +221,8 @@ terhubung; fitur lain tidak terpengaruh.
   per proyek terpilih (atau semua proyek) tersedia di menu CRM dengan rem pengiriman (lihat di atas).
 - **Aktivitas** — daftar follow-up terjadwal, yang terlambat/hari ini
   ditandai, bisa ditandai selesai.
-- **Laporan** — funnel Masuk CRM → Dihubungi → Tertarik/Negosiasi → Deal,
+- **Laporan** — funnel mengikuti tahapan akun (Masuk CRM → tiap tahap
+  progres → Closing),
   total nilai deal, tabel hasil per proyek (prospek, web belum terdeteksi,
   masuk CRM, dihubungi, closing, nilai deal), dan tabel per wilayah.
 

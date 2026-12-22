@@ -285,7 +285,7 @@ function setStatus(lead, status) {
   const previous = lead.inCRM ? lead.status : "";
   lead.inCRM = true;
   lead.status = status;
-  lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, STATUSES.indexOf(status));
+  lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, progressRank(status));
   if (previous !== status) {
     lead.riwayat = lead.riwayat || [];
     lead.riwayat.push({
@@ -352,6 +352,10 @@ function crmHeaderControls() {
         <button type="button" data-crm-mode="daftar" aria-pressed="${crmMode === "daftar"}" class="${crmMode === "daftar" ? "active" : ""}">Daftar</button>
         <button type="button" data-crm-mode="pipeline" aria-pressed="${crmMode === "pipeline"}" class="${crmMode === "pipeline" ? "active" : ""}">Pipeline</button>
       </div>
+      ${crmMode === "pipeline" ? `<button type="button" class="btn crm-funnel-btn" id="crmFunnelBtn"
+        title="Edit tahapan funnel pipeline">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h13M21 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="19" cy="18" r="2"/></svg>
+        Edit funnel</button>` : ""}
       <button type="button" class="btn btn-primary crm-broadcast-btn" id="crmBroadcastBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
         Broadcast WA</button>`;
@@ -386,7 +390,7 @@ function crmPipeline(crm) {
         <strong>${esc(l.nama)}</strong>
         ${(() => { const meta = [
           nearestFollowup(l) ? "Follow-up: " + esc(fmtFollowupWhen(nearestFollowup(l))) : "",
-          l.status === "Deal" && l.nilaiDeal ? esc(fmtRupiah(l.nilaiDeal)) : "",
+          isDealStage(l.status) && l.nilaiDeal ? esc(fmtRupiah(l.nilaiDeal)) : "",
         ].filter(Boolean); return meta.length ? `<div class="meta">${meta.join("<br>")}</div>` : ""; })()}
         <select id="st-${esc(l.id)}" data-status-select="${esc(l.id)}" aria-label="Pindah tahap ${esc(l.nama)}">
           ${STATUSES.map((s) => `<option value="${esc(s)}" ${s === l.status ? "selected" : ""}>${esc(s)}</option>`).join("")}
@@ -402,7 +406,226 @@ function crmPipeline(crm) {
     </section>`;
   }).join("");
   return `<p class="hint">Seret kartu untuk memindah tahap, atau gunakan dropdown di kartu.</p>
-    <div class="kanban">${cols}</div>`;
+    <div class="kanban" style="--kcols:${STATUSES.length}">${cols}</div>`;
+}
+
+/* ---------- Edit funnel CRM ----------
+   Tahapan per akun (global semua proyek): rename, urutkan (seret atau
+   tombol naik/turun), tambah, hapus. Nama tahap = status lead, jadi
+   rename memindahkan lead-nya; tahap terhapus yang masih berisi lead
+   wajib memilih tahap tujuan. Satu tahap ditandai Closing/Deal,
+   tahap Gagal opsional. Funnel pendek (mis. 3) dan panjang (mis. 9)
+   sama-sama didukung (kolom pipeline bisa digeser). */
+function validateFunnelDraft(draft) {
+  if (!Array.isArray(draft) || draft.length < STAGE_MIN) {
+    return "Funnel minimal " + STAGE_MIN + " tahap.";
+  }
+  if (draft.length > STAGE_MAX) return "Funnel maksimal " + STAGE_MAX + " tahap.";
+  const seen = new Set();
+  for (const st of draft) {
+    const nama = String(st.nama || "").trim();
+    if (!nama) return "Nama tahap tidak boleh kosong.";
+    if (seen.has(nama.toLowerCase())) return 'Nama tahap "' + nama + '" dipakai dua kali.';
+    seen.add(nama.toLowerCase());
+  }
+  const deals = draft.filter((x) => x.isDeal);
+  if (deals.length !== 1) return "Tandai tepat satu tahap sebagai Closing/Deal.";
+  if (draft[0].isDeal) return "Tahap Closing/Deal tidak boleh tahap pertama.";
+  if (draft[0].isLost) return "Tahap pertama tidak boleh ditandai Gagal.";
+  if (deals[0].isLost) return "Tahap Closing/Deal tidak boleh sekaligus Gagal.";
+  return "";
+}
+
+/* Terapkan draft funnel: rename + pindah lead dari tahap terhapus.
+   moves = { namaTahapTerhapus: namaTujuan }. Mengembalikan
+   { ok, error, changedLeads }. Tidak menyentuh database (pemanggil
+   yang sinkron), agar bisa diuji murni. */
+function applyFunnelStages(draft, moves) {
+  const error = validateFunnelDraft(draft);
+  if (error) return { ok: false, error, changedLeads: [] };
+  const stages = draft.map((st) => ({
+    id: String(st.id || uid()).replace(/[^a-zA-Z0-9_-]/g, "-"),
+    nama: String(st.nama).trim(),
+    isDeal: !!st.isDeal, isLost: !!st.isLost,
+  }));
+  const rename = new Map();
+  draft.forEach((st, i) => {
+    if (st.origName && st.origName !== stages[i].nama) rename.set(st.origName, stages[i].nama);
+  });
+  const names = new Set(stages.map((x) => x.nama));
+  const changed = [];
+  for (const lead of state.leads) {
+    let next = rename.get(lead.status) || lead.status;
+    if (!names.has(next)) {
+      const target = (moves || {})[lead.status];
+      next = names.has(target) ? target : stages[0].nama;
+    }
+    if (next !== lead.status) { lead.status = next; changed.push(lead); }
+  }
+  state.stages = stages;
+  refreshStatuses(stages);
+  for (const lead of state.leads) {
+    lead.maxStatusRank = Math.min(
+      Math.max(Number(lead.maxStatusRank) || 0, progressRank(lead.status)),
+      STATUSES.length - 1);
+  }
+  if (crmFilter.status && !names.has(crmFilter.status)) {
+    crmFilter.status = rename.get(crmFilter.status) || "";
+  }
+  saveState();
+  return { ok: true, error: "", changedLeads: changed };
+}
+
+function openFunnelEditor() {
+  let draft = stageList().map((st) => ({ ...st, origName: st.nama }));
+  let removed = []; // { origName, moveTo }
+  const leadCount = (nama) => state.leads.filter((l) => l.inCRM && l.status === nama).length;
+  document.getElementById("modalTitle").textContent = "Edit Funnel CRM";
+  const body = document.getElementById("modalBody");
+  const renderEditor = () => {
+    const optionsFor = (exclude) => draft
+      .map((st) => st.nama.trim()).filter((n) => n && n !== exclude);
+    body.innerHTML = `
+    <p class="hint funnel-hint">Atur tahapan pipeline sesuai strategi Anda — funnel pendek
+      maupun panjang. Tahap pertama adalah titik masuk CRM; satu tahap ditandai
+      Closing/Deal; tahap Gagal (opsional) untuk prospek yang berhenti.</p>
+    <div class="funnel-rows">
+    ${draft.map((st, i) => `
+      <div class="funnel-row" draggable="true" data-funnel-row="${i}">
+        <span class="funnel-drag" title="Seret untuk mengurutkan" aria-hidden="true">⠿</span>
+        <span class="funnel-num">${i + 1}</span>
+        <input class="funnel-name" data-funnel-name="${i}" value="${esc(st.nama)}"
+          maxlength="60" aria-label="Nama tahap ${i + 1}" autocomplete="off">
+        <span class="funnel-count" title="Prospek di tahap ini">${st.origName ? leadCount(st.origName) : 0}</span>
+        <label class="funnel-flag" title="Tahap closing/deal">
+          <input type="radio" name="funnelDeal" data-funnel-deal="${i}" ${st.isDeal ? "checked" : ""}> Closing</label>
+        <label class="funnel-flag" title="Tahap gagal/berhenti">
+          <input type="checkbox" data-funnel-lost="${i}" ${st.isLost ? "checked" : ""}
+            ${i === 0 || st.isDeal ? "disabled" : ""}> Gagal</label>
+        <span class="funnel-move">
+          <button type="button" class="btn btn-sm" data-funnel-up="${i}" ${i === 0 ? "disabled" : ""}
+            aria-label="Naikkan tahap ${esc(st.nama)}">↑</button>
+          <button type="button" class="btn btn-sm" data-funnel-down="${i}" ${i === draft.length - 1 ? "disabled" : ""}
+            aria-label="Turunkan tahap ${esc(st.nama)}">↓</button>
+          <button type="button" class="btn btn-sm funnel-del" data-funnel-del="${i}"
+            ${draft.length <= STAGE_MIN ? "disabled" : ""}
+            aria-label="Hapus tahap ${esc(st.nama)}">🗑</button>
+        </span>
+      </div>`).join("")}
+    </div>
+    ${removed.filter((r) => leadCount(r.origName) > 0).map((r) => `
+      <div class="funnel-removed">
+        <span>Tahap <strong>${esc(r.origName)}</strong> dihapus — ${leadCount(r.origName)}
+          prospek dipindahkan ke:</span>
+        <select data-funnel-moveto="${esc(r.origName)}" aria-label="Tujuan pindah dari ${esc(r.origName)}">
+          ${optionsFor(r.origName).map((n) =>
+            `<option value="${esc(n)}" ${n === r.moveTo ? "selected" : ""}>${esc(n)}</option>`).join("")}
+        </select>
+      </div>`).join("")}
+    <div class="modal-actions funnel-actions">
+      <button class="btn" type="button" id="funnelAdd" ${draft.length >= STAGE_MAX ? "disabled" : ""}>+ Tambah tahap</button>
+      <span class="funnel-actions-spacer"></span>
+      <button class="btn" type="button" id="funnelCancel">Batal</button>
+      <button class="btn btn-primary" type="button" id="funnelSave">Simpan funnel</button>
+    </div>`;
+    const syncNames = () => {
+      body.querySelectorAll("[data-funnel-name]").forEach((input) => {
+        draft[Number(input.dataset.funnelName)].nama = input.value;
+      });
+    };
+    body.querySelectorAll("[data-funnel-name]").forEach((input) => {
+      input.oninput = () => { draft[Number(input.dataset.funnelName)].nama = input.value; };
+    });
+    body.querySelectorAll("[data-funnel-deal]").forEach((radio) => {
+      radio.onchange = () => {
+        syncNames();
+        draft.forEach((st, i) => {
+          st.isDeal = i === Number(radio.dataset.funnelDeal);
+          if (st.isDeal) st.isLost = false;
+        });
+        renderEditor();
+      };
+    });
+    body.querySelectorAll("[data-funnel-lost]").forEach((cb) => {
+      cb.onchange = () => { draft[Number(cb.dataset.funnelLost)].isLost = cb.checked; };
+    });
+    const move = (i, dir) => {
+      syncNames();
+      const j = i + dir;
+      if (j < 0 || j >= draft.length) return;
+      [draft[i], draft[j]] = [draft[j], draft[i]];
+      renderEditor();
+    };
+    body.querySelectorAll("[data-funnel-up]").forEach((b) =>
+      b.onclick = () => move(Number(b.dataset.funnelUp), -1));
+    body.querySelectorAll("[data-funnel-down]").forEach((b) =>
+      b.onclick = () => move(Number(b.dataset.funnelDown), 1));
+    body.querySelectorAll("[data-funnel-del]").forEach((b) => {
+      b.onclick = () => {
+        syncNames();
+        const [gone] = draft.splice(Number(b.dataset.funnelDel), 1);
+        if (gone.origName) {
+          removed.push({ origName: gone.origName,
+            moveTo: (draft[0] && draft[0].nama.trim()) || "" });
+        }
+        if (gone.isDeal && draft.length > 1) draft[draft.length - 1].isDeal = true;
+        renderEditor();
+      };
+    });
+    body.querySelectorAll("[data-funnel-moveto]").forEach((sel) => {
+      sel.onchange = () => {
+        const r = removed.find((x) => x.origName === sel.dataset.funnelMoveto);
+        if (r) r.moveTo = sel.value;
+      };
+    });
+    /* Seret untuk mengurutkan (selain tombol naik/turun). */
+    body.querySelectorAll("[data-funnel-row]").forEach((row) => {
+      row.addEventListener("dragstart", (e) => {
+        e.dataTransfer.setData("text/plain", row.dataset.funnelRow);
+        e.dataTransfer.effectAllowed = "move";
+      });
+      row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("drag-over"); });
+      row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
+      row.addEventListener("drop", (e) => {
+        e.preventDefault();
+        syncNames();
+        const from = Number(e.dataTransfer.getData("text/plain"));
+        const to = Number(row.dataset.funnelRow);
+        if (isNaN(from) || from === to) { renderEditor(); return; }
+        const [item] = draft.splice(from, 1);
+        draft.splice(to, 0, item);
+        renderEditor();
+      });
+    });
+    document.getElementById("funnelAdd").onclick = () => {
+      syncNames();
+      draft.push({ id: "tahap-" + Date.now().toString(36), nama: "Tahap baru",
+        isDeal: false, isLost: false, origName: null });
+      renderEditor();
+      const inputs = body.querySelectorAll("[data-funnel-name]");
+      const last = inputs[inputs.length - 1];
+      if (last) { last.focus(); last.select(); }
+    };
+    document.getElementById("funnelCancel").onclick = closeDetail;
+    document.getElementById("funnelSave").onclick = async () => {
+      syncNames();
+      body.querySelectorAll("[data-funnel-moveto]").forEach((sel) => {
+        const r = removed.find((x) => x.origName === sel.dataset.funnelMoveto);
+        if (r) r.moveTo = sel.value;
+      });
+      const moves = {};
+      for (const r of removed) moves[r.origName] = r.moveTo;
+      const result = applyFunnelStages(draft, moves);
+      if (!result.ok) { showNotice(result.error, true); return; }
+      closeDetail();
+      render();
+      await Promise.all([syncStages(), syncLeads(result.changedLeads)]);
+      showNotice("Funnel diperbarui: " + STATUSES.length + " tahap (" +
+        STATUSES.join(" → ") + ").");
+    };
+  };
+  renderEditor();
+  openModal();
 }
 
 /* Tombol WhatsApp per baris di CRM mode Daftar: membuka wa.me dengan
@@ -517,6 +740,8 @@ function bindCRM() {
   };
   const broadcastBtn = document.getElementById("crmBroadcastBtn");
   if (broadcastBtn) broadcastBtn.onclick = () => openBroadcast(crmFilter.projectId);
+  const funnelBtn = document.getElementById("crmFunnelBtn");
+  if (funnelBtn) funnelBtn.onclick = openFunnelEditor;
   document.querySelectorAll("[data-crm-mode]").forEach((b) => {
     b.onclick = () => { crmMode = b.dataset.crmMode; render(); };
   });
@@ -680,7 +905,7 @@ function renderBroadcastStep1() {
     <label class="bc-check"><input type="checkbox" id="bcSaveTemplate" ${s.saveToTemplate ? "checked" : ""}>
       <span>Simpan perubahan ini ke template</span></label>
     <label class="bc-check"><input type="checkbox" id="bcUpdateStatus" ${s.updateStatus ? "checked" : ""}>
-      <span>Ubah status prospek <strong>Belum dihubungi</strong> menjadi <strong>Dihubungi</strong>
+      <span>Ubah status prospek <strong>${esc(firstStageName())}</strong> menjadi <strong>${esc(secondStageName())}</strong>
       setelah pesan diterima gateway</span></label>
     <div class="modal-actions">
       <button class="btn btn-primary" type="button" id="bcNext">Lanjut: periksa penerima</button>
@@ -838,8 +1063,8 @@ async function sendBroadcast() {
     if (!r.ok) return;
     const lead = leadById(r.client_id);
     if (!lead) return;
-    if (s.updateStatus && lead.status === "Belum dihubungi") lead.status = "Dihubungi";
-    lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, 1, STATUSES.indexOf(lead.status));
+    if (s.updateStatus && lead.status === firstStageName()) lead.status = secondStageName();
+    lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, 1, progressRank(lead.status));
     lead.riwayat = lead.riwayat || [];
     lead.riwayat.push({
       tanggal: new Date().toISOString(),
@@ -854,6 +1079,8 @@ async function sendBroadcast() {
         body: {
           template_name: tpl ? tpl.nama : "Broadcast",
           update_status: s.updateStatus,
+          first_stage: firstStageName(),
+          next_stage: secondStageName(),
           items: chunk.map((lead) => ({
             client_id: lead.id,
             message: fillTemplate(s.message, lead).trim(),
@@ -1115,25 +1342,25 @@ function viewLaporan() {
       emptyImportActions());
   }
   const reachedRank = (rank) => crm.filter((l) =>
-    Math.max(Number(l.maxStatusRank) || 0, STATUSES.indexOf(l.status),
+    Math.max(Number(l.maxStatusRank) || 0, progressRank(l.status),
       l.riwayat && l.riwayat.length ? 1 : 0) >= rank).length;
-  const funnel = [
-    ["Masuk CRM", crm.length],
-    ["Sudah dihubungi", reachedRank(1)],
-    ["Tertarik / negosiasi", reachedRank(2)],
-    ["Deal / closing", reachedRank(4)],
-  ];
-  const totalDeal = crm.filter((l) => l.status === "Deal")
+  /* Funnel laporan mengikuti tahapan akun: tiap tahap progres
+     (bukan tahap pertama/gagal) dihitung dari rank terjauh. */
+  const funnel = [["Masuk CRM", crm.length],
+    ...stageList().map((st, i) => [st, i])
+      .filter(([st, i]) => i >= 1 && !st.isLost)
+      .map(([st, i]) => [st.isDeal ? st.nama + " / closing" : st.nama, reachedRank(i)])];
+  const closingCount = reachedRank(STATUSES.indexOf(dealStageName()));
+  const totalDeal = crm.filter((l) => isDealStage(l.status))
     .reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0);
   const wilayahValues = uniqueSorted(state.leads.map((l) => l.wilayah));
   if (state.leads.some((l) => !l.wilayah)) wilayahValues.push("");
   const wilayahRows = wilayahValues.map((w) => {
     const all = state.leads.filter((l) => (l.wilayah || "") === w);
     const inCrm = all.filter((l) => l.inCRM);
-    const deals = inCrm.filter((l) => l.status === "Deal");
+    const deals = inCrm.filter((l) => isDealStage(l.status));
     return `<tr><td><strong>${esc(w || "(Tanpa wilayah)")}</strong></td><td>${all.length}</td><td>${inCrm.length}</td>
-      <td>${inCrm.filter((l) => Math.max(Number(l.maxStatusRank) || 0, STATUSES.indexOf(l.status)) >= 1).length}</td>
-      <td>${inCrm.filter((l) => l.status === "Negosiasi").length}</td>
+      <td>${inCrm.filter((l) => Math.max(Number(l.maxStatusRank) || 0, progressRank(l.status)) >= 1).length}</td>
       <td>${deals.length}</td>
       <td>${esc(fmtRupiah(deals.reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0)))}</td></tr>`;
   }).join("");
@@ -1147,10 +1374,10 @@ function viewLaporan() {
       <div class="stat-sub">dari ${state.leads.length} lead hasil pencarian</div></div>
     <div class="card"><div class="stat-label">Sudah Dihubungi</div><div class="stat-num">${funnel[1][1]}</div>
       <div class="stat-sub">${crm.length ? Math.round((funnel[1][1] / crm.length) * 100) : 0}% dari prospek CRM</div></div>
-    <div class="card"><div class="stat-label">Closing</div><div class="stat-num">${funnel[3][1]}</div>
-      <div class="stat-sub">Konversi ${crm.length ? ((funnel[3][1] / crm.length) * 100).toFixed(1) : 0}%</div></div>
+    <div class="card"><div class="stat-label">Closing</div><div class="stat-num">${closingCount}</div>
+      <div class="stat-sub">Konversi ${crm.length ? ((closingCount / crm.length) * 100).toFixed(1) : 0}%</div></div>
     <div class="card"><div class="stat-label">Pendapatan Tercatat</div><div class="stat-num stat-num-money">${esc(fmtRupiah(totalDeal))}</div>
-      <div class="stat-sub">dari ${funnel[3][1]} transaksi deal</div></div>
+      <div class="stat-sub">dari ${closingCount} transaksi deal</div></div>
   </div>
   <div class="card section-gap"><h2>Alur Prospek</h2>
     <p class="hint">Berapa banyak prospek CRM yang sampai ke setiap tahap.</p>
@@ -1161,7 +1388,7 @@ function viewLaporan() {
     <tbody>${proyekRows || '<tr><td colspan="7" class="empty">Belum ada proyek atau lead.</td></tr>'}</tbody></table></div>
   <h2 class="section-heading">Hasil per Wilayah</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Wilayah</th><th>Lead</th><th>Masuk CRM</th><th>Dihubungi</th><th>Negosiasi</th><th>Deal</th><th>Nilai Deal</th></tr></thead>
+    <thead><tr><th>Wilayah</th><th>Lead</th><th>Masuk CRM</th><th>Dihubungi</th><th>Closing</th><th>Nilai Deal</th></tr></thead>
     <tbody>${wilayahRows}</tbody></table></div>`;
 }
 
@@ -1241,7 +1468,7 @@ function applyDetailDraft(lead, draft) {
     lead.inCRM = true;
     lead.status = draft.status;
     lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0,
-      STATUSES.indexOf(draft.status));
+      progressRank(draft.status));
   }
   const nextStatus = lead.inCRM ? lead.status : "";
   if (previousStatus !== nextStatus) {
@@ -1444,11 +1671,11 @@ function viewDetailWhatsApp(lead) {
         ${detailWaSending ? "disabled" : ""}>${detailWaSending ? "Mengirim…" : "Kirim melalui gateway"}</button>
       <button class="btn" id="dSendWa" type="button">Kirim via WhatsApp (wa.me)</button>
       <button class="btn" id="dMarkContacted" type="button"
-        ${lead.inCRM && lead.status !== "Belum dihubungi" ? "disabled" : ""}>Tandai dihubungi</button>
+        ${lead.inCRM && lead.status !== firstStageName() ? "disabled" : ""}>Tandai dihubungi</button>
     </div>
     <p class="hint detail-gateway-note">Pengirim gateway: nomor gateway WhatsApp yang terhubung.</p>
     <p class="hint detail-gateway-note">Pengiriman melalui gateway tidak otomatis mengubah status prospek. Perbarui status setelah menghubungi bisnis.</p>
-    <p class="hint detail-gateway-note">Kirim via WhatsApp (wa.me) membuka WhatsApp dengan pesan terisi; riwayat langsung tercatat dan status menjadi Dihubungi, jadi pastikan pesan benar-benar kamu kirim di WhatsApp.</p>`}
+    <p class="hint detail-gateway-note">Kirim via WhatsApp (wa.me) membuka WhatsApp dengan pesan terisi; riwayat langsung tercatat dan status menjadi ${esc(secondStageName())}, jadi pastikan pesan benar-benar kamu kirim di WhatsApp.</p>`}
   </div>`;
 }
 
@@ -1661,9 +1888,9 @@ function viewDetail() {
 
 function markLeadContacted(lead, catatan) {
   lead.inCRM = true;
-  if (lead.status === "Belum dihubungi") lead.status = "Dihubungi";
+  if (lead.status === firstStageName()) lead.status = secondStageName();
   lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0, 1,
-    STATUSES.indexOf(lead.status));
+    progressRank(lead.status));
   lead.riwayat = lead.riwayat || [];
   lead.riwayat.push({ tanggal: new Date().toISOString(), catatan });
   saveState();
@@ -1938,16 +2165,16 @@ function bindDetail() {
        nilai pembelian tetap terpisah dari estimasi nilai deal. */
     const previousStatus = lead.inCRM ? lead.status : "";
     lead.inCRM = true;
-    lead.status = "Deal";
+    lead.status = dealStageName();
     lead.maxStatusRank = Math.max(Number(lead.maxStatusRank) || 0,
-      STATUSES.indexOf("Deal"));
-    if (previousStatus !== "Deal") {
+      progressRank(dealStageName()));
+    if (previousStatus !== dealStageName()) {
       lead.riwayat = lead.riwayat || [];
       lead.riwayat.push({
         tanggal: new Date().toISOString(),
         catatan: previousStatus
-          ? "Status CRM berubah dari " + previousStatus + " menjadi Deal (pembelian tercatat)."
-          : "Masuk CRM dengan status Deal (pembelian tercatat).",
+          ? "Status CRM berubah dari " + previousStatus + " menjadi " + dealStageName() + " (pembelian tercatat)."
+          : "Masuk CRM dengan status " + dealStageName() + " (pembelian tercatat).",
       });
     }
     let reminder = null;
@@ -2131,6 +2358,7 @@ let projectsTableMissing = false;   // database belum dimigrasi (migration-proje
 let leadsColumnsMissing = false;    // kolom project_client_id/rating/ulasan belum ada
 let purchasesTableMissing = false;  // tabel purchases/attachments belum dimigrasi
 let followupsTableMissing = false;  // tabel followups/kolom PIC belum dimigrasi
+let stagesTableMissing = false;     // tabel crm_stages belum dimigrasi
 let migrationNoticeShown = false;
 let sessionGeneration = 0;
 
@@ -2143,7 +2371,15 @@ function migrationNotice() {
 }
 function isMissingSchemaError(error) {
   const msg = String((error && (error.message || error.code)) || error || "");
-  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|purchases|attachments|followups|pic_name|pic_role|pic_phone|pic_email|labels|preferensi_alasan|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
+  return /project_client_id|max_status_rank|wa_status|wa_checked_at|projects|purchases|attachments|followups|crm_stages|pic_name|pic_role|pic_phone|pic_email|labels|preferensi_alasan|rating|ulasan|schema cache|does not exist|PGRST20[45]|42P01|42703/i.test(msg);
+}
+let stagesMigrationNoticeShown = false;
+function stagesMigrationNotice() {
+  if (stagesMigrationNoticeShown) return;
+  stagesMigrationNoticeShown = true;
+  showNotice("Tabel funnel CRM belum termigrasi di database Supabase, jadi " +
+    "tahapan funnel hanya tersimpan lokal di browser ini. " +
+    "Terapkan supabase/migration-crm-stages.sql agar ikut tersinkron.", true);
 }
 let purchasesMigrationNoticeShown = false;
 let followupsMigrationNoticeShown = false;
@@ -2186,7 +2422,7 @@ function leadToDb(lead, ownerId) {
     longitude: String(lead.longitude == null ? "" : lead.longitude),
     place_id: lead.placeId || "",
     in_crm: !!lead.inCRM,
-    status: lead.status || "Belum dihubungi",
+    status: lead.status || firstStageName(),
     catatan: lead.catatan || "",
     followup_tanggal: lead.followupTanggal ? lead.followupTanggal : null,
     followup_tindakan: lead.followupTindakan || "",
@@ -2194,7 +2430,7 @@ function leadToDb(lead, ownerId) {
     preferensi: lead.preferensi || "Boleh dihubungi",
     nilai_deal: Number(lead.nilaiDeal) || 0,
     max_status_rank: Math.max(Number(lead.maxStatusRank) || 0,
-      STATUSES.indexOf(lead.status || "Belum dihubungi")),
+      progressRank(lead.status || firstStageName())),
     wa_status: ["aktif", "tidak_aktif"].includes(lead.waStatus) ? lead.waStatus : "",
     wa_checked_at: lead.waCheckedAt ? lead.waCheckedAt : null,
     riwayat: Array.isArray(lead.riwayat) ? lead.riwayat : [],
@@ -2233,7 +2469,7 @@ function dbToLead(row) {
     longitude: row.longitude || "",
     placeId: row.place_id || "",
     inCRM: !!row.in_crm,
-    status: row.status || "Belum dihubungi",
+    status: row.status || firstStageName(),
     catatan: row.catatan || "",
     followupTanggal: row.followup_tanggal || "",
     followupTindakan: row.followup_tindakan || "",
@@ -2241,7 +2477,7 @@ function dbToLead(row) {
     preferensi: row.preferensi || "Boleh dihubungi",
     nilaiDeal: Number(row.nilai_deal) || 0,
     maxStatusRank: Math.max(Number(row.max_status_rank) || 0,
-      STATUSES.indexOf(row.status || "Belum dihubungi")),
+      progressRank(row.status || firstStageName())),
     waStatus: ["aktif", "tidak_aktif"].includes(row.wa_status) ? row.wa_status : "",
     waCheckedAt: row.wa_checked_at || "",
     riwayat: Array.isArray(row.riwayat) ? row.riwayat : [],
@@ -2282,6 +2518,25 @@ function dbToProject(row) {
   };
 }
 
+function stageToDb(stage, ownerId, urutan) {
+  return {
+    owner_id: ownerId,
+    client_id: String(stage.id),
+    nama: String(stage.nama || ""),
+    urutan: Number(urutan) || 0,
+    is_deal: !!stage.isDeal,
+    is_lost: !!stage.isLost,
+  };
+}
+function dbToStage(row) {
+  return {
+    id: String(row.client_id || ""),
+    nama: String(row.nama || ""),
+    isDeal: !!row.is_deal,
+    isLost: !!row.is_lost,
+    urutan: Number(row.urutan) || 0,
+  };
+}
 function templateToDb(tpl, ownerId) {
   return {
     owner_id: ownerId,
@@ -2482,6 +2737,12 @@ function enqueueSync(op) {
       if (o.type === upsertType) o.items = o.items.filter((x) => !deletedIds.has(String(x.id)));
     }
     ops.push(op);
+  } else if (op.type === "stages") {
+    /* Funnel adalah satu kesatuan: operasi terbaru menggantikan
+       antrean funnel sebelumnya (termasuk tahap yang dihapus). */
+    const existing = ops.find((o) => o.type === "stages");
+    if (existing) { existing.items = op.items; op.id = existing.id; }
+    else ops.push(op);
   } else {
     const existing = ops.find((o) => o.type === op.type);
     if (existing) {
@@ -2518,6 +2779,19 @@ async function sendSyncOp(op, ownerId) {
         followupsMigrationNotice();
       } else throw e;
     }
+    return;
+  }
+  if (op.type === "stages") {
+    if (stagesTableMissing) { stagesMigrationNotice(); return; }
+    const rows = op.items.map((st, i) => stageToDb(st, ownerId, i));
+    const { error } = await sbClient.from("crm_stages")
+      .upsert(rows, { onConflict: "owner_id,client_id" });
+    if (error) throw error;
+    const ids = rows.map((r) => r.client_id);
+    const { error: delError } = await sbClient.from("crm_stages").delete()
+      .eq("owner_id", ownerId)
+      .not("client_id", "in", "(" + ids.join(",") + ")");
+    if (delError) throw delError;
     return;
   }
   if (op.type === "templates") {
@@ -2624,6 +2898,12 @@ function processOutbox(ownerId) {
           writeOutbox(ownerId, readOutbox(ownerId).filter((o) => o.id !== op.id));
           continue;
         }
+        if (op.type === "stages" && isMissingSchemaError(e)) {
+          stagesTableMissing = true;
+          stagesMigrationNotice();
+          writeOutbox(ownerId, readOutbox(ownerId).filter((o) => o.id !== op.id));
+          continue;
+        }
         if (["purchases", "attachments", "deletePurchase", "deleteAttachment"]
             .includes(op.type) && isMissingSchemaError(e)) {
           purchasesTableMissing = true;
@@ -2652,6 +2932,12 @@ function syncTemplates(templates) {
   return enqueueSync({ type: "templates", items: JSON.parse(JSON.stringify(templates)) });
 }
 function syncTemplate(tpl) { return syncTemplates(tpl ? [tpl] : []); }
+function syncStages() {
+  if (!sbClient || !sbUser) return Promise.resolve(true);
+  if (stagesTableMissing) { stagesMigrationNotice(); return Promise.resolve(false); }
+  return enqueueSync({ type: "stages",
+    items: JSON.parse(JSON.stringify(stageList())) });
+}
 function deleteRemoteTemplate(clientId) {
   if (!sbClient || !sbUser) return Promise.resolve(true);
   return enqueueSync({ type: "deleteTemplate", clientId: String(clientId) });
@@ -2894,6 +3180,9 @@ function applyOutboxToState(ownerId) {
         : op.type === "deleteAttachment" ? "attachments" : "followups";
       const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
       state[key] = (state[key] || []).filter((x) => !deletedIds.has(String(x.id)));
+    } else if (op.type === "stages") {
+      state.stages = normalizeStages(op.items);
+      refreshStatuses(state.stages);
     } else if (op.type === "deleteTemplate") {
       state.templates = state.templates.filter((t) => String(t.id) !== String(op.clientId));
     } else if (op.type === "deleteLead") {
@@ -2942,6 +3231,16 @@ async function loadRemoteData(generation, localData) {
       } else throw e;
     }
     if (!stillCurrent()) return false;
+    let stageRows = null;
+    try {
+      stageRows = await fetchAllRows("crm_stages");
+    } catch (e) {
+      if (isMissingSchemaError(e)) {
+        stagesTableMissing = true;
+        stagesMigrationNotice();
+      } else throw e;
+    }
+    if (!stillCurrent()) return false;
     let purchaseRows = null, attachmentRows = null;
     try {
       [purchaseRows, attachmentRows] = await Promise.all([
@@ -2965,6 +3264,16 @@ async function loadRemoteData(generation, localData) {
     }
     if (!stillCurrent()) return false;
 
+    /* Funnel dari database dipasang sebelum lead dipetakan, agar
+       status lead divalidasi terhadap tahapan akun ini. */
+    const remoteStages = stageRows && stageRows.length
+      ? normalizeStages(stageRows.map(dbToStage)
+          .sort((a, b) => a.urutan - b.urutan))
+      : null;
+    if (remoteStages) {
+      state.stages = remoteStages;
+      refreshStatuses(remoteStages);
+    }
     const migrate = !isMigrated(ownerId) && localData && !localData.ownerId;
     const remoteLeads = leadRows.map(dbToLead);
     const remoteProjects = projectRows ? projectRows.map(dbToProject) : null;
@@ -3063,6 +3372,13 @@ async function loadRemoteData(generation, localData) {
     render();
 
     if (migrate) {
+      if (!remoteStages && localData.stages &&
+          JSON.stringify(normalizeStages(localData.stages)) !==
+            JSON.stringify(normalizeStages(DEFAULT_STAGES))) {
+        state.stages = normalizeStages(localData.stages);
+        refreshStatuses(state.stages);
+        await syncStages();
+      }
       const results = await Promise.all([
         syncProjects(uploadProjects),
         syncLeads(uploadLeads),
@@ -3634,7 +3950,7 @@ function init() {
     if (btn.dataset.action === "detail") openDetail(lead.id);
     else if (btn.dataset.action === "to-crm") {
       lead.inCRM = true;
-      lead.status = "Belum dihubungi";
+      lead.status = firstStageName();
       selectedIds.delete(lead.id);
       saveState(); syncLead(lead); render();
       showNotice(lead.nama + " dipindahkan ke CRM.");
@@ -3725,10 +4041,13 @@ if (typeof module !== "undefined" && module.exports) {
     importCSVText, createProject, createProjectFromTanpa, openTanpaProjectName, findProjectByName, openImportModal, updateProject, deleteProject,
     projectById, projectLeads, projectStats, projectReportRows,
     websiteGroup, websiteCounts, prospekPool, filteredProspek, viewDashboard, viewProyek, viewProspek,
-    viewCRM, crmHeaderControls, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
+    viewCRM, crmHeaderControls, crmPipeline, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     deleteRemoteLeadsByIds, prospekFilterSummary, openProspekBulkDeleteConfirm,
     getSelectedIds: () => selectedIds,
     syncLeads, syncTemplates, deleteRemoteTemplate, viewTemplate, openTemplateCreate, templateNameTaken,
+    stageToDb, dbToStage, syncStages, applyFunnelStages, validateFunnelDraft, openFunnelEditor,
+    firstStageName, secondStageName, dealStageName, isDealStage, isLostStage, progressRank,
+    getStatuses: () => STATUSES.slice(),
     processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
     getSessionGeneration: () => sessionGeneration,
     setSessionGeneration: (n) => { sessionGeneration = n; },
@@ -3746,6 +4065,7 @@ if (typeof module !== "undefined" && module.exports) {
       sbClient = client; sbUser = user;
       projectsTableMissing = false; leadsColumnsMissing = false;
       purchasesTableMissing = false; followupsTableMissing = false;
+      stagesTableMissing = false; stagesMigrationNoticeShown = false;
       migrationNoticeShown = false; purchasesMigrationNoticeShown = false;
       followupsMigrationNoticeShown = false;
     },

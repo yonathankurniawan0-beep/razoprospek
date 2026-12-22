@@ -39,7 +39,9 @@
 //   kelompok 10 agar progres terlihat), jeda 4 detik antar pesan.
 // - Token gateway hanya hidup di Edge Function secrets.
 // - Setelah gateway menerima pesan: riwayat kontak ditambah, dan
-//   bila diminta, status "Belum dihubungi" menjadi "Dihubungi".
+//   bila diminta, status tahap pertama funnel menjadi tahap kedua
+//   (tahapan dibaca dari tabel crm_stages milik pemanggil; bawaan
+//   "Belum dihubungi" -> "Dihubungi" bila funnel belum diedit).
 
 const MAX_BATCH = 50;
 const SEND_DELAY_MS = 4000;
@@ -162,6 +164,22 @@ export async function handleBroadcast(req: Request, deps: Deps): Promise<Respons
     Authorization: authHeader,
     "Content-Type": "application/json",
   };
+
+  // Tahapan funnel pemanggil dari database (bukan body request).
+  let firstStage = "Belum dihubungi";
+  let nextStage = "Dihubungi";
+  try {
+    const stageUrl = supabaseUrl + "/rest/v1/crm_stages?select=nama,urutan" +
+      "&owner_id=eq." + encodeURIComponent(userId) + "&order=urutan.asc";
+    const stageRes = await fetchFn(stageUrl, { headers: restHeaders });
+    if (stageRes.ok) {
+      const stageRows = await stageRes.json();
+      const names = (Array.isArray(stageRows) ? stageRows : [])
+        .map((r: Record<string, unknown>) => String(r.nama || "").trim())
+        .filter(Boolean);
+      if (names.length >= 2) { firstStage = names[0]; nextStage = names[1]; }
+    }
+  } catch (_e) { /* tabel belum termigrasi: pakai bawaan */ }
 
   // 4) Ambil lead milik pemanggil dari database (RLS + filter owner).
   //    Nomor/status/preferensi dicek dari database, bukan body request.
@@ -287,8 +305,8 @@ export async function handleBroadcast(req: Request, deps: Deps): Promise<Respons
         '" diterima gateway.',
     });
     const patch: Record<string, unknown> = { riwayat, updated_at: sentAt };
-    if (updateStatus && String(row.status || "") === "Belum dihubungi") {
-      patch.status = "Dihubungi";
+    if (updateStatus && String(row.status || "") === firstStage) {
+      patch.status = nextStage;
     }
     patch.max_status_rank = Math.max(Number(row.max_status_rank) || 0, 1);
     let dbNote = "";

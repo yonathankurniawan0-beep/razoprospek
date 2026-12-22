@@ -8,7 +8,67 @@
 
 const STORAGE_KEY = "toolsProspekWebsite.v1";
 const ACCOUNT_STORAGE_PREFIX = "toolsProspekWebsite.account.";
-const STATUSES = ["Belum dihubungi", "Dihubungi", "Tertarik", "Negosiasi", "Deal", "Tidak lanjut"];
+/* Funnel CRM bisa diedit per akun (pendek/panjang sesuai strategi):
+   tahapan tersimpan di state.stages, nama tahap = status lead.
+   Satu tahap ditandai Closing/Deal, tahap Gagal (isLost, mis. "Tidak
+   lanjut") tidak menaikkan progres funnel. STATUSES selalu cerminan
+   urutan state.stages lewat refreshStatuses(). */
+const DEFAULT_STAGES = [
+  { id: "belum-dihubungi", nama: "Belum dihubungi", isDeal: false, isLost: false },
+  { id: "dihubungi", nama: "Dihubungi", isDeal: false, isLost: false },
+  { id: "tertarik", nama: "Tertarik", isDeal: false, isLost: false },
+  { id: "negosiasi", nama: "Negosiasi", isDeal: false, isLost: false },
+  { id: "deal", nama: "Deal", isDeal: true, isLost: false },
+  { id: "tidak-lanjut", nama: "Tidak lanjut", isDeal: false, isLost: true },
+];
+const STAGE_MIN = 2, STAGE_MAX = 12;
+let STATUSES = DEFAULT_STAGES.map((x) => x.nama);
+let currentStages = JSON.parse(JSON.stringify(DEFAULT_STAGES));
+function normalizeStages(raw) {
+  const seenId = new Set(), seenNama = new Set();
+  let stages = (Array.isArray(raw) ? raw : [])
+    .filter((x) => x && String(x.nama || "").trim())
+    .map((x, i) => ({
+      id: String(x.id || ("tahap-" + (i + 1))).replace(/[^a-zA-Z0-9_-]/g, "-"),
+      nama: String(x.nama).trim().slice(0, 60),
+      isDeal: !!x.isDeal, isLost: !!x.isLost,
+    }))
+    .filter((x) => !seenId.has(x.id) && seenId.add(x.id) &&
+      !seenNama.has(x.nama.toLowerCase()) && seenNama.add(x.nama.toLowerCase()))
+    .slice(0, STAGE_MAX);
+  if (stages.length < STAGE_MIN) stages = JSON.parse(JSON.stringify(DEFAULT_STAGES));
+  /* Tepat satu Closing dan bukan tahap pertama; tahap pertama tidak
+     boleh Gagal; Closing tidak boleh sekaligus Gagal. */
+  let dealIdx = stages.findIndex((x) => x.isDeal);
+  if (dealIdx <= 0) dealIdx = stages.length - 1;
+  stages.forEach((x, i) => {
+    x.isDeal = i === dealIdx;
+    if (x.isDeal || i === 0) x.isLost = false;
+  });
+  return stages;
+}
+function refreshStatuses(stages) {
+  currentStages = normalizeStages(stages);
+  STATUSES = currentStages.map((x) => x.nama);
+  return STATUSES;
+}
+function stageList() { return currentStages; }
+function firstStageName() { return STATUSES[0]; }
+function secondStageName() { return STATUSES[1] || STATUSES[0]; }
+function dealStageName() {
+  const d = stageList().find((x) => x.isDeal);
+  return d ? d.nama : STATUSES[STATUSES.length - 1];
+}
+function isDealStage(nama) { return nama === dealStageName(); }
+function isLostStage(nama) {
+  const x = stageList().find((s) => s.nama === nama);
+  return !!(x && x.isLost);
+}
+/* Rank progres: tahap Gagal tidak dihitung maju di funnel. */
+function progressRank(nama) {
+  if (isLostStage(nama)) return -1;
+  return STATUSES.indexOf(nama);
+}
 const CSV_HEADERS = [
   "Skor", "Tier", "Wilayah", "Kota/Kabupaten", "Nama Usaha", "Kategori", "Alamat",
   "Telepon", "Link WA", "Status Website", "Jam Operasional Tercantum",
@@ -64,6 +124,7 @@ function defaultState() {
     followups: [],
     templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)),
     templatesSeeded: false,
+    stages: JSON.parse(JSON.stringify(DEFAULT_STAGES)),
   };
 }
 
@@ -84,6 +145,8 @@ function normalizeState(s) {
       maksHasil: MAKS_HASIL_OPTIONS.includes(Number(p.maksHasil)) ? Number(p.maksHasil) : 20,
       dibuatPada: p.dibuatPada || "",
     }));
+  src.stages = normalizeStages(src.stages);
+  refreshStatuses(src.stages);
   const projectIds = new Set(src.projects.map((p) => p.id));
   const seenLeads = new Set();
   src.leads = (Array.isArray(src.leads) ? src.leads : [])
@@ -102,10 +165,17 @@ function normalizeState(s) {
       }
       out.projectId = projectIds.has(String(out.projectId || "")) ? String(out.projectId) : "";
       out.inCRM = !!out.inCRM;
-      out.status = STATUSES.includes(out.status) ? out.status : "Belum dihubungi";
+      out.status = STATUSES.includes(out.status) ? out.status : firstStageName();
       out.maxStatusRank = Math.max(Number(out.maxStatusRank) || 0,
-        out.inCRM ? STATUSES.indexOf(out.status) : 0,
+        out.inCRM ? progressRank(out.status) : 0,
         Array.isArray(out.riwayat) && out.riwayat.length ? 1 : 0);
+      /* Rank lama dari funnel yang lebih panjang / tahap Gagal tidak
+         boleh terbaca sudah closing. */
+      const dealRank = STATUSES.indexOf(dealStageName());
+      if (isLostStage(out.status) && out.maxStatusRank >= dealRank) {
+        out.maxStatusRank = Math.max(0, dealRank - 1);
+      }
+      out.maxStatusRank = Math.min(out.maxStatusRank, STATUSES.length - 1);
       out.followupSelesai = !!out.followupSelesai;
       out.waStatus = ["aktif", "tidak_aktif"].includes(out.waStatus) ? out.waStatus : "";
       out.waCheckedAt = out.waCheckedAt ? String(out.waCheckedAt) : "";
@@ -351,8 +421,8 @@ function rowToLead(headers, cells) {
     ulasan: get("Jumlah Ulasan") || get("Ulasan"),
     projectId: "",
     inCRM: inCrmCsv,
-    status: STATUSES.includes(statusCsv) ? statusCsv : "Belum dihubungi",
-    maxStatusRank: inCrmCsv && STATUSES.includes(statusCsv) ? STATUSES.indexOf(statusCsv) : 0,
+    status: STATUSES.includes(statusCsv) ? statusCsv : firstStageName(),
+    maxStatusRank: inCrmCsv && STATUSES.includes(statusCsv) ? Math.max(0, progressRank(statusCsv)) : 0,
     catatan: get("Catatan"),
     followupTanggal: get("Tanggal Follow-up"),
     followupTindakan: get("Tindakan Follow-up"),
@@ -748,14 +818,14 @@ function projectLeads(projectId) {
 function projectStats(projectId) {
   const leads = projectLeads(projectId);
   const crm = leads.filter((l) => l.inCRM);
-  const deals = crm.filter((l) => l.status === "Deal");
+  const deals = crm.filter((l) => isDealStage(l.status));
   return {
     prospek: leads.length,
     webBelumTerdeteksi: leads.filter((l) => websiteGroup(l) === "belum").length,
     punyaWebsite: leads.filter((l) => websiteGroup(l) === "punya").length,
     masukCRM: crm.length,
     dihubungi: crm.filter((l) =>
-      Math.max(Number(l.maxStatusRank) || 0, STATUSES.indexOf(l.status)) >= 1).length,
+      Math.max(Number(l.maxStatusRank) || 0, progressRank(l.status)) >= 1).length,
     closing: deals.length,
     nilaiDeal: deals.reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0),
   };
@@ -893,14 +963,14 @@ function viewDashboard() {
   const leads = state.leads;
   const crm = crmLeads();
   const today = todayStr();
-  const belumDihubungi = crm.filter((l) => l.status === "Belum dihubungi").length;
-  /* Menunggu follow-up: sudah dihubungi (tahap Dihubungi/Tertarik/
-     Negosiasi) dan punya follow-up terjadwal yang belum selesai,
+  const belumDihubungi = crm.filter((l) => l.status === firstStageName()).length;
+  /* Menunggu follow-up: sudah melewati tahap pertama, belum closing/
+     gagal, dan punya follow-up terjadwal yang belum selesai,
      termasuk yang jadwalnya masih di masa depan. */
   const menungguFollowup = crm.filter((l) =>
-    ["Dihubungi", "Tertarik", "Negosiasi"].includes(l.status) &&
+    progressRank(l.status) >= 1 && !isDealStage(l.status) &&
     nearestFollowup(l)).length;
-  const deal = crm.filter((l) => l.status === "Deal");
+  const deal = crm.filter((l) => isDealStage(l.status));
   const totalDeal = deal.reduce((s, l) => s + (Number(l.nilaiDeal) || 0), 0);
   const closingPct = crm.length ? Math.round((deal.length / crm.length) * 100) : 0;
   const scheduled = pendingFollowups();
@@ -942,7 +1012,7 @@ function viewDashboard() {
   <div class="dash-stats">
     ${statCard("teal", DASH_ICONS.users, "Total prospek di CRM", crm.length,
       "Seluruh prospek di CRM.", "crm", "Buka menu CRM")}
-    ${statCard("amber", DASH_ICONS.chat, "Belum dihubungi", belumDihubungi,
+    ${statCard("amber", DASH_ICONS.chat, firstStageName(), belumDihubungi,
       "Masih di tahap awal.", "crm", "Buka menu CRM")}
     ${statCard("red", DASH_ICONS.clock, "Menunggu follow-up", menungguFollowup,
       "Sudah dihubungi · follow-up terjadwal.", "aktivitas", "Buka menu Aktivitas")}
@@ -1332,7 +1402,7 @@ function bindProspek() {
     const changed = [];
     for (const id of selectedIds) {
       const lead = leadById(id);
-      if (lead && !lead.inCRM) { lead.inCRM = true; lead.status = "Belum dihubungi"; changed.push(lead); }
+      if (lead && !lead.inCRM) { lead.inCRM = true; lead.status = firstStageName(); changed.push(lead); }
     }
     const n = changed.length;
     selectedIds.clear();
