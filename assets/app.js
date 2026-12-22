@@ -324,13 +324,17 @@ function viewCRM() {
   const meta = crmProjectMeta(crmFilter.projectId);
   const crm = meta.crm;
   const header = `
-    <div class="crm-head">
-      <button type="button" class="crm-back" id="crmBackBtn">← Semua proyek CRM</button>
-      <button type="button" class="btn btn-primary crm-broadcast-btn" id="crmBroadcastBtn">Broadcast WhatsApp</button>
-    </div>
-    <div class="crm-mode-toggle" role="tablist" aria-label="Mode tampilan CRM">
-      <button type="button" data-crm-mode="daftar" aria-pressed="${crmMode === "daftar"}" class="${crmMode === "daftar" ? "active" : ""}">Daftar</button>
-      <button type="button" data-crm-mode="pipeline" aria-pressed="${crmMode === "pipeline"}" class="${crmMode === "pipeline" ? "active" : ""}">Pipeline</button>
+    <div class="crm-toolbar">
+      <button type="button" class="crm-back" id="crmBackBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        Semua proyek CRM</button>
+      <div class="crm-mode-toggle" role="tablist" aria-label="Mode tampilan CRM">
+        <button type="button" data-crm-mode="daftar" aria-pressed="${crmMode === "daftar"}" class="${crmMode === "daftar" ? "active" : ""}">Daftar</button>
+        <button type="button" data-crm-mode="pipeline" aria-pressed="${crmMode === "pipeline"}" class="${crmMode === "pipeline" ? "active" : ""}">Pipeline</button>
+      </div>
+      <button type="button" class="btn btn-primary crm-broadcast-btn" id="crmBroadcastBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+        Broadcast WhatsApp</button>
     </div>`;
   if (!crm.length) {
     return header + emptyState("Belum ada prospek CRM di sini",
@@ -420,6 +424,59 @@ function crmPipeline(crm) {
     <div class="kanban">${cols}</div>`;
 }
 
+/* Tombol WhatsApp per baris di CRM mode Daftar: membuka wa.me dengan
+   template pertama terisi placeholder (sama seperti kirim dari tab
+   WhatsApp di detail), riwayat tercatat dan status Belum dihubungi
+   menjadi Dihubungi. Nonaktif (dengan penjelasan saat diklik) bila
+   preferensi "Jangan dihubungi" atau nomor bukan HP valid. Bila belum
+   ada template, membuka tab WhatsApp di detail prospek. */
+function crmWaButton(lead) {
+  const jangan = lead.preferensi === "Jangan dihubungi";
+  const valid = isValidMobilePhone(lead.telepon);
+  const off = jangan || !valid;
+  const title = jangan
+    ? lead.nama + " berpreferensi jangan dihubungi"
+    : !valid
+      ? "Nomor " + lead.nama + " bukan nomor HP valid"
+      : "Kirim WhatsApp ke " + lead.nama + " (template pertama)";
+  return `<button type="button" class="btn btn-sm crm-wa-btn${off ? " is-disabled" : ""}"
+    data-crm-wa="${esc(lead.id)}" title="${esc(title)}"
+    aria-label="${esc(title)}"${off ? ' aria-disabled="true"' : ""}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+    WhatsApp</button>`;
+}
+
+function sendCrmWhatsApp(lead) {
+  if (lead.preferensi === "Jangan dihubungi") {
+    showNotice(lead.nama + " berpreferensi jangan dihubungi. Hormati permintaan tersebut.", true);
+    return;
+  }
+  if (!isValidMobilePhone(lead.telepon)) {
+    showNotice("Nomor " + lead.nama + " bukan nomor HP valid, WhatsApp tidak dibuka.", true);
+    return;
+  }
+  const tpl = state.templates[0] || null;
+  const message = tpl ? fillTemplate(tpl.isi, lead).trim() : "";
+  if (!message) {
+    // Belum ada template: arahkan ke tab WhatsApp detail untuk menulis pesan.
+    openDetail(lead.id, "crm");
+    detailTab = "whatsapp";
+    render();
+    showNotice("Belum ada template pesan — tulis pesan untuk " + lead.nama + " di sini, atau buat template di menu Template.");
+    return;
+  }
+  const opened = window.open("https://wa.me/" + waNumber(lead.telepon) +
+    "?text=" + encodeURIComponent(message), "_blank", "noopener");
+  if (!opened) {
+    showNotice("Popup WhatsApp diblokir browser. Izinkan popup untuk situs ini, lalu coba lagi.", true);
+    return;
+  }
+  markLeadContacted(lead,
+    'Pesan WhatsApp template "' + tpl.nama + '" dibuka untuk dikirim dari daftar CRM.');
+  render();
+  showNotice("WhatsApp dibuka untuk " + lead.nama + "; riwayat tercatat, status: " + lead.status + ".");
+}
+
 function crmList(crm) {
   const q = crmFilter.q.trim().toLowerCase();
   const list = crm.filter((l) => {
@@ -460,6 +517,7 @@ function crmList(crm) {
           placeholder="+ Tambahkan catatan" aria-label="Catatan ${esc(l.nama)}"></td>
         <td><div class="row-actions crm-row-actions">
           <button class="btn btn-sm" data-action="detail" data-id="${esc(l.id)}">Detail</button>
+          ${crmWaButton(l)}
           <button class="crm-remove-btn" type="button" data-crm-remove="${esc(l.id)}"
             title="Keluarkan ${esc(l.nama)} dari CRM">🗑 Hapus</button>
         </div></td></tr>`).join("") ||
@@ -512,6 +570,12 @@ function bindCRM() {
   });
   document.querySelectorAll("[data-crm-remove]").forEach((b) => {
     b.onclick = () => openCRMRemoveConfirm(b.dataset.crmRemove);
+  });
+  document.querySelectorAll("[data-crm-wa]").forEach((b) => {
+    b.onclick = () => {
+      const lead = leadById(b.dataset.crmWa);
+      if (lead) sendCrmWhatsApp(lead);
+    };
   });
   /* Drag and drop HTML5 (mode Pipeline) */
   document.querySelectorAll("[data-drag-id]").forEach((card) => {
