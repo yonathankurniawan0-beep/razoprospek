@@ -1724,3 +1724,16 @@ body.sidebar-collapsed .sidebar{display:none}
   .landing-home .pricing-card{transition:none}
   .landing-home .pricing-card:hover{transform:none}
 }
+
+/* Landing CTA band — kontras tombol (2026-12-22): aturan gradasi hero
+   (.hero-actions .btn-primary) ikut mengenai tombol di CTA band karena
+   memakai class hero-actions, sehingga teks teal gelap di atas teal.
+   Override spesifik: primer putih teks teal, sekunder outline putih. */
+.landing-home .cta-band .cta-actions .btn-primary{background:#fff;color:var(--teal-dark);
+  border-color:#fff;box-shadow:0 14px 28px -12px rgba(0,0,0,.45)}
+.landing-home .cta-band .cta-actions .btn-primary:hover{background:var(--teal-soft);
+  color:var(--teal-dark);border-color:#fff;box-shadow:0 18px 32px -12px rgba(0,0,0,.5)}
+.landing-home .cta-band .cta-actions .btn:not(.btn-primary){background:transparent;color:#fff;
+  border-color:rgba(255,255,255,.65)}
+.landing-home .cta-band .cta-actions .btn:not(.btn-primary):hover{background:rgba(255,255,255,.12);
+  border-color:#fff;color:#fff}
