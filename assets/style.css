@@ -982,14 +982,6 @@ body.sidebar-collapsed .sidebar{display:none}
 .crm-mode-toggle{display:inline-flex;gap:.25rem;background:#eef2f7;border:1px solid var(--line);border-radius:12px;padding:.3rem;margin-bottom:1.1rem}
 .crm-mode-toggle button{border:0;background:none;padding:.5rem 1.3rem;border-radius:9px;font-weight:650;color:var(--muted)}
 .crm-mode-toggle button.active{background:#fff;color:var(--teal-dark);box-shadow:var(--shadow)}
-.crm-projects-card{padding:.4rem 1.2rem}
-.crm-project-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0;border-bottom:1px solid #f1f5f9;flex-wrap:wrap}
-.crm-project-row:last-child{border-bottom:0}
-.crm-project-main{min-width:0;flex:1}
-.crm-project-main strong{font-size:1.02rem}
-.crm-project-main .sub{color:var(--muted);font-size:.86rem}
-.crm-project-stats{display:flex;gap:1.1rem;flex-wrap:wrap;margin-top:.45rem;color:var(--muted);font-size:.86rem}
-.crm-project-stats strong{color:var(--ink)}
 .crm-list-card{padding:1.1rem 1.2rem 1.2rem}
 .crm-search{display:flex;gap:.6rem;margin-bottom:.9rem}
 .crm-search input{flex:1;min-width:0;padding:.65rem .9rem;border-radius:11px}
@@ -1156,4 +1148,23 @@ body.sidebar-collapsed .sidebar{display:none}
   .project-item .project-stats{grid-template-columns:1fr 1fr}
   .project-item .project-stats div:nth-child(odd){border-left:0}
   .project-item .project-stats div:nth-child(n+3){border-top:1px solid var(--teal-soft)}
+}
+
+/* Landing CRM dirapikan (2026-12-22): kartu proyek dalam grid,
+   selaras tab Proyek — ikon, panel statistik menyatu, Buka CRM. */
+.crm-project-card{display:flex;flex-direction:column;background:var(--card)}
+.crm-project-card .project-head{margin-bottom:1rem}
+.crm-project-card .crm-project-stats{margin-bottom:1.05rem}
+.crm-project-card .project-actions{margin-top:auto}
+.crm-project-all{border-color:#99d8cf;background:linear-gradient(180deg,#f7fcfb,#fff)}
+.crm-project-all .project-icon{
+  background:linear-gradient(145deg,var(--teal),var(--teal-dark));
+  color:#fff;border-color:var(--teal-dark);
+}
+.crm-project-tanpa{border-style:dashed;border-color:#99d8cf;box-shadow:none}
+.crm-project-tanpa:hover{transform:none;box-shadow:none;border-color:#5ec2b4}
+.crm-project-stats .crm-stat-due strong{color:var(--amber)}
+.crm-project-stats .crm-stat-due span{color:var(--amber);font-weight:700}
+@media (prefers-reduced-motion:reduce){
+  .crm-project-tanpa{transition:none}
 }

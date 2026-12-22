@@ -345,29 +345,36 @@ function viewCRMProjects() {
     ...state.projects.map((p) => crmProjectMeta(p.id))];
   const tanpa = crmProjectMeta("__tanpa");
   if (tanpa.crm.length) entries.push(tanpa);
-  const rows = entries.map((m) => {
+  const folderIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h9A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>`;
+  const layersIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>`;
+  const cards = entries.map((m) => {
     const belum = m.crm.filter((l) => l.status === "Belum dihubungi").length;
     const deal = m.crm.filter((l) => l.status === "Deal").length;
     const due = m.crm.filter(followupDue).length;
-    return `<article class="crm-project-row">
-      <div class="crm-project-main">
-        <strong>${esc(m.nama)}</strong>
-        <div class="sub">${esc(m.sub || "—")}</div>
-        <div class="crm-project-stats">
-          <span><strong>${m.crm.length}</strong> prospek di CRM</span>
-          <span><strong>${belum}</strong> belum dihubungi</span>
-          <span><strong>${due}</strong> follow-up jatuh tempo</span>
-          <span><strong>${deal}</strong> deal</span>
+    const semua = m.id === "";
+    const tanpaProyek = m.id === "__tanpa";
+    return `<article class="project-item crm-project-card${semua ? " crm-project-all" : ""}${tanpaProyek ? " crm-project-tanpa" : ""}">
+      <div class="project-head">
+        <span class="project-icon" aria-hidden="true">${semua ? layersIcon : folderIcon}</span>
+        <div class="project-head-text">
+          <h3 title="${esc(m.nama)}">${esc(m.nama)}</h3>
+          ${m.sub ? `<p class="project-meta">${esc(m.sub)}</p>` : ""}
         </div>
       </div>
-      <button type="button" class="btn btn-sm btn-primary" data-crm-project="${esc(m.id)}">Buka CRM</button>
+      <div class="project-stats crm-project-stats">
+        <div><strong>${m.crm.length}</strong><span>Prospek di CRM</span></div>
+        <div><strong>${belum}</strong><span>Belum dihubungi</span></div>
+        <div${due ? ' class="crm-stat-due"' : ""}><strong>${due}</strong><span>Follow-up jatuh tempo</span></div>
+        <div><strong>${deal}</strong><span>Deal</span></div>
+      </div>
+      <div class="row-actions project-actions">
+        <button type="button" class="btn btn-sm btn-primary" data-crm-project="${esc(m.id)}">Buka CRM</button>
+      </div>
     </article>`;
   }).join("");
   return `
-    <div class="card crm-projects-card">${rows ||
-      '<p class="hint">Belum ada proyek. Buat proyek di menu Proyek, import lead, lalu masukkan prospek ke CRM.</p>'}
-    </div>
-    ${crmAll.length ? "" : '<p class="hint" style="margin-top:.8rem">CRM masih kosong — buka menu Prospek, pilih lead potensial, lalu klik Masukkan ke CRM.</p>'}`;
+    <div class="project-list crm-project-grid">${cards}</div>
+    ${crmAll.length ? "" : '<p class="hint" style="margin-top:.9rem">CRM masih kosong — buka menu Prospek, pilih lead potensial, lalu klik Masukkan ke CRM.</p>'}`;
 }
 
 function crmPipeline(crm) {
@@ -2670,8 +2677,10 @@ const VIEW_TITLES = {
 
 /* Tab terakhir dipertahankan saat refresh: hash URL (#prospek) adalah
    penanda utama, localStorage jadi cadangan bila URL dibuka tanpa hash
-   (mis. setelah redirect login). State ringan tab Prospek/CRM ikut
-   disimpan agar refresh tidak mengosongkan filter & halaman. */
+   (mis. setelah redirect login). Filter + halaman tab Prospek sengaja
+   TIDAK disimpan: refresh selalu mengembalikannya ke bawaan, sedangkan
+   pindah tab dalam sesi yang sama tetap mempertahankan pilihan filter.
+   State CRM dan preferensi tampil/sembunyi filter tetap disimpan. */
 const UI_STATE_KEY = "toolsProspekWebsite.ui.v1";
 const VALID_VIEWS = Object.keys(VIEW_TITLES);
 
@@ -2732,20 +2741,14 @@ function restoreUiState() {
     currentView = "dashboard";
   }
 
-  const pf = saved.prospekFilter && typeof saved.prospekFilter === "object"
-    ? saved.prospekFilter : {};
-  for (const key of ["q", "wilayah", "kota", "kategori", "tier", "projectId"]) {
-    prospekFilter[key] = uiString(pf[key]);
-  }
-  prospekFilter.website = ["", "belum", "punya"].includes(pf.website) ? pf.website : "";
-  prospekFilter.wa = ["", "aktif", "tidak_aktif", "belum", "ada", "tidak"].includes(pf.wa)
-    ? pf.wa : "";
-  prospekFilter.status = pf.status === "__belum_crm" || STATUSES.includes(pf.status)
-    ? pf.status : "";
-  prospekFilter.sort = ["skor-desc", "skor-asc", "ulasan-desc", "ulasan-asc",
-    "nama", "nama-desc", "wilayah"].includes(pf.sort) ? pf.sort : "skor-desc";
-  const page = Math.floor(Number(saved.prospekPage));
-  prospekPage = page >= 1 && page <= 10000 ? page : 1;
+  /* Refresh = filter Prospek kembali ke bawaan. Nilai lama di
+     localStorage (prospekFilter/prospekPage dari versi sebelumnya)
+     sengaja diabaikan dan akan terhapus saat persistUiState berikutnya. */
+  Object.assign(prospekFilter, {
+    q: "", wilayah: "", kota: "", kategori: "", tier: "", status: "",
+    website: "", wa: "", projectId: "", sort: "skor-desc",
+  });
+  prospekPage = 1;
   prospekFiltersVisible = saved.prospekFiltersVisible !== false;
 
   const cf = saved.crmFilter && typeof saved.crmFilter === "object" ? saved.crmFilter : {};
@@ -2761,9 +2764,7 @@ function persistUiState() {
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(UI_STATE_KEY, JSON.stringify({
         view: currentView,
-        prospekFilter: { ...prospekFilter },
-        prospekPage,
-        prospekFiltersVisible, 
+        prospekFiltersVisible,
         crmFilter: { ...crmFilter },
         crmMode,
         detail: currentView === "detail" && detailLeadId
