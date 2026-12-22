@@ -207,7 +207,9 @@ terhubung; fitur lain tidak terpengaruh.
   panduan + peringatan risikonya di
   [`docs/BROADCAST-SETUP.md`](docs/BROADCAST-SETUP.md).
 - **Template WhatsApp** — 3 template awal (Perkenalan izin-dulu, Penawaran
-  singkat, Follow-up) yang bisa diedit; variabel `{{nama_bisnis}}`,
+  singkat, Follow-up); tombol **+ Tambah template** membuat template baru
+  (nama unik + isi pesan), tiap template bisa diedit dan dihapus
+  (konfirmasi dua langkah), semuanya tersinkron ke database; variabel `{{nama_bisnis}}`,
   `{{kota}}`, `{{kategori}}`, `{{nama_proyek}}` terisi otomatis. Kirim satu-satu dari detail
   prospek lewat `wa.me`; status dan riwayat tercatat otomatis. Broadcast
   per proyek terpilih (atau semua proyek) tersedia di menu CRM dengan rem pengiriman (lihat di atas).

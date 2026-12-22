@@ -953,45 +953,154 @@ function fillTemplate(text, lead) {
     .replace(/\{\{[^}]*\}\}/g, "");
 }
 
+function templateNameTaken(nama, exceptId) {
+  const key = String(nama || "").trim().toLowerCase();
+  return state.templates.some((t) =>
+    String(t.id) !== String(exceptId || "") && t.nama.trim().toLowerCase() === key);
+}
+
 function viewTemplate() {
-  return `<p class="hint" style="margin-top:0">Variabel yang tersedia: <code>{{nama_bisnis}}</code>
-    <code>{{kota}}</code> <code>{{kategori}}</code> <code>{{nama_proyek}}</code> — terisi otomatis saat mengirim dari detail prospek.
-    Pengiriman satu-satu lewat detail prospek, atau broadcast ke prospek CRM satu proyek lewat tombol Broadcast WhatsApp di menu CRM (maksimal 50 penerima, hanya yang WA-nya aktif secara bawaan).</p>
-  <div class="grid grid-2">${state.templates.map((t) => `
+  const header = `<div class="template-head">
+    <p class="hint">Variabel yang tersedia: <code>{{nama_bisnis}}</code>
+      <code>{{nama_projek}}</code> <code>{{kota}}</code> <code>{{kategori}}</code> — terisi otomatis saat mengirim.
+      Template dipakai di detail prospek dan popup Broadcast WhatsApp.</p>
+    <button class="btn btn-primary" type="button" id="tambahTemplateBtn">+ Tambah template</button>
+  </div>`;
+  if (!state.templates.length) {
+    return header + emptyState("Belum ada template",
+      "Buat template pesan WhatsApp pertama Anda dengan tombol Tambah template.",
+      '<div class="empty-actions"><button class="btn btn-primary" type="button" ' +
+      'data-action="add-template">+ Tambah template</button></div>');
+  }
+  return header + `<div class="grid grid-2">${state.templates.map((t) => `
     <div class="card template-card">
       <label for="tpl-nama-${esc(t.id)}">Nama template</label>
       <input id="tpl-nama-${esc(t.id)}" value="${esc(t.nama)}">
       <label for="tpl-isi-${esc(t.id)}" style="margin-top:.7rem">Isi pesan</label>
       <textarea id="tpl-isi-${esc(t.id)}">${esc(t.isi)}</textarea>
-      <div class="modal-actions">
-        <button class="btn btn-primary" data-action="save-template" data-id="${esc(t.id)}">Simpan Template</button>
+      <div class="modal-actions template-card-actions">
+        <button class="btn btn-primary" type="button" data-action="save-template" data-id="${esc(t.id)}">Simpan Template</button>
+        <button class="btn btn-danger-outline" type="button" data-action="delete-template" data-id="${esc(t.id)}"
+          title="Hapus template ${esc(t.nama)}">Hapus</button>
       </div>
     </div>`).join("")}</div>`;
 }
 
+/* Modal tambah template: nama + isi, validasi wajib & nama unik. */
+function openTemplateCreate() {
+  document.getElementById("modalTitle").textContent = "Tambah Template";
+  document.getElementById("modalBody").innerHTML = `
+    <form id="templateCreateForm">
+      <label for="newTplNama">Nama template</label>
+      <input id="newTplNama" placeholder="Contoh: Promo bulan ini" autocomplete="off">
+      <label for="newTplIsi" style="margin-top:.8rem">Isi pesan</label>
+      <textarea id="newTplIsi" rows="8"
+        placeholder="Halo tim {{nama_bisnis}}, ..."></textarea>
+      <p class="hint">Variabel yang tersedia: <code>{{nama_bisnis}}</code>
+        <code>{{nama_projek}}</code> <code>{{kota}}</code> <code>{{kategori}}</code> —
+        terisi otomatis untuk setiap prospek saat mengirim.</p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="submit">Simpan Template</button>
+        <button class="btn" type="button" id="templateCreateCancel">Batal</button>
+      </div>
+    </form>`;
+  openModal();
+  const namaEl = document.getElementById("newTplNama");
+  const isiEl = document.getElementById("newTplIsi");
+  namaEl.focus();
+  document.getElementById("templateCreateCancel").onclick = closeDetail;
+  document.getElementById("templateCreateForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const nama = namaEl.value.trim();
+    const isi = isiEl.value;
+    if (!nama || !isi.trim()) {
+      showNotice("Nama dan isi template tidak boleh kosong.", true);
+      (nama ? isiEl : namaEl).focus();
+      return;
+    }
+    if (templateNameTaken(nama)) {
+      showNotice('Nama template "' + nama + '" sudah dipakai. Pakai nama yang berbeda.', true);
+      namaEl.focus();
+      return;
+    }
+    const tpl = {
+      id: "tpl-" + Date.now().toString(36) +
+        Math.random().toString(36).slice(2, 8),
+      nama, isi,
+    };
+    state.templates.push(tpl);
+    state.templatesSeeded = true;
+    saveState();
+    closeDetail();
+    render();
+    await syncTemplate(tpl);
+    showNotice('Template "' + nama + '" ditambahkan.');
+  };
+}
+
 function bindTemplate() {
+  const tambah = document.getElementById("tambahTemplateBtn");
+  if (tambah) tambah.onclick = openTemplateCreate;
+  document.querySelectorAll('[data-action="add-template"]').forEach((b) => {
+    b.onclick = openTemplateCreate;
+  });
   document.querySelectorAll('[data-action="save-template"]').forEach((b) => {
     b.onclick = () => {
-      const changed = [];
-      for (const t of state.templates) {
-        const namaEl = document.getElementById("tpl-nama-" + t.id);
-        const isiEl = document.getElementById("tpl-isi-" + t.id);
-        if (!namaEl || !isiEl) continue;
-        const nama = namaEl.value.trim();
-        const isi = isiEl.value;
-        if (!nama || !isi.trim()) {
-          showNotice("Nama dan isi template tidak boleh kosong.", true);
-          (nama ? isiEl : namaEl).focus();
-          return;
-        }
-        if (t.nama !== nama || t.isi !== isi) { t.nama = nama; t.isi = isi; changed.push(t); }
+      const tpl = state.templates.find((t) => String(t.id) === String(b.dataset.id));
+      if (!tpl) return;
+      const namaEl = document.getElementById("tpl-nama-" + tpl.id);
+      const isiEl = document.getElementById("tpl-isi-" + tpl.id);
+      const nama = namaEl.value.trim();
+      const isi = isiEl.value;
+      if (!nama || !isi.trim()) {
+        showNotice("Nama dan isi template tidak boleh kosong.", true);
+        (nama ? isiEl : namaEl).focus();
+        return;
       }
+      if (templateNameTaken(nama, tpl.id)) {
+        showNotice('Nama template "' + nama + '" sudah dipakai. Pakai nama yang berbeda.', true);
+        namaEl.focus();
+        return;
+      }
+      if (tpl.nama === nama && tpl.isi === isi) {
+        showNotice("Tidak ada perubahan template.");
+        return;
+      }
+      tpl.nama = nama;
+      tpl.isi = isi;
+      state.templatesSeeded = true;
       saveState();
-      changed.forEach((t) => syncTemplate(t));
+      syncTemplate(tpl);
       render();
-      showNotice(changed.length
-        ? changed.length + " template disimpan (semua kartu ikut tersimpan)."
-        : "Tidak ada perubahan template.");
+      showNotice('Template "' + nama + '" disimpan.');
+    };
+  });
+  document.querySelectorAll('[data-action="delete-template"]').forEach((b) => {
+    b.onclick = async () => {
+      const tpl = state.templates.find((t) => String(t.id) === String(b.dataset.id));
+      if (!tpl) return;
+      /* Konfirmasi dua langkah di tombol, sama seperti hapus proyek. */
+      if (b.dataset.confirmDelete !== "1") {
+        b.dataset.confirmDelete = "1";
+        const original = b.textContent;
+        b.classList.add("confirming");
+        b.textContent = "Yakin hapus?";
+        setTimeout(() => {
+          if (b.isConnected) {
+            delete b.dataset.confirmDelete;
+            b.classList.remove("confirming");
+            b.textContent = original;
+          }
+        }, 6000);
+        return;
+      }
+      state.templates = state.templates.filter((t) => String(t.id) !== String(tpl.id));
+      state.templatesSeeded = true;
+      if (detailWaDraft && detailWaDraft.templateId === tpl.id) detailWaDraft = null;
+      saveState();
+      render();
+      await deleteRemoteTemplate(tpl.id);
+      showNotice('Template "' + tpl.nama + '" dihapus.');
     };
   });
 }
@@ -2362,11 +2471,11 @@ function enqueueSync(op) {
   const ownerId = sbUser.id;
   op.id = op.id || ("op" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   const ops = readOutbox(ownerId);
-  if (["deleteProject", "deleteLead", "deletePurchase", "deleteAttachment", "deleteFollowup"].includes(op.type)) {
+  if (["deleteProject", "deleteLead", "deletePurchase", "deleteAttachment", "deleteFollowup", "deleteTemplate"].includes(op.type)) {
     /* Upsert yang belum terkirim untuk entitas ini tidak relevan lagi. */
     const upsertType = { deleteProject: "projects", deleteLead: "leads",
       deletePurchase: "purchases", deleteAttachment: "attachments",
-      deleteFollowup: "followups" }[op.type];
+      deleteFollowup: "followups", deleteTemplate: "templates" }[op.type];
     const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
     for (const o of ops) {
       if (o.type === upsertType) o.items = o.items.filter((x) => !deletedIds.has(String(x.id)));
@@ -2466,6 +2575,12 @@ async function sendSyncOp(op, ownerId) {
     }
     return;
   }
+  if (op.type === "deleteTemplate") {
+    const { error } = await sbClient.from("templates").delete()
+      .eq("owner_id", ownerId).eq("slug", String(op.clientId));
+    if (error) throw error;
+    return;
+  }
   if (op.type === "deleteProject") {
     if (projectsTableMissing) { migrationNotice(); return; }
     const { error } = await sbClient.from("projects").delete()
@@ -2536,6 +2651,10 @@ function syncTemplates(templates) {
   return enqueueSync({ type: "templates", items: JSON.parse(JSON.stringify(templates)) });
 }
 function syncTemplate(tpl) { return syncTemplates(tpl ? [tpl] : []); }
+function deleteRemoteTemplate(clientId) {
+  if (!sbClient || !sbUser) return Promise.resolve(true);
+  return enqueueSync({ type: "deleteTemplate", clientId: String(clientId) });
+}
 function syncProjects(projects) {
   if (!projects || !projects.length) return Promise.resolve(true);
   if (projectsTableMissing) { migrationNotice(); return Promise.resolve(false); }
@@ -2774,6 +2893,8 @@ function applyOutboxToState(ownerId) {
         : op.type === "deleteAttachment" ? "attachments" : "followups";
       const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
       state[key] = (state[key] || []).filter((x) => !deletedIds.has(String(x.id)));
+    } else if (op.type === "deleteTemplate") {
+      state.templates = state.templates.filter((t) => String(t.id) !== String(op.clientId));
     } else if (op.type === "deleteLead") {
       const deletedIds = new Set((op.clientIds || [op.clientId]).map(String));
       state.leads = state.leads.filter((l) => !deletedIds.has(String(l.id)));
@@ -2901,9 +3022,14 @@ async function loadRemoteData(generation, localData) {
        pertama dan operasi outbox yang belum terkirim yang ditambahkan. */
     state.leads = [...remoteLeads, ...uploadLeads];
     if (remoteProjects) state.projects = [...remoteProjects, ...uploadProjects];
-    state.templates = remoteTemplates.length
+    /* Template kosong di database dipertahankan bila akun ini sudah
+       pernah termuat (semua template memang dihapus) atau data lokal
+       hasil migrasi kosong; akun baru tanpa template di database
+       diisi template bawaan dari cache lalu diunggah di bawah. */
+    state.templates = (remoteTemplates.length || uploadTemplates.length)
       ? [...remoteTemplates, ...uploadTemplates]
-      : (state.templates.length ? state.templates : normalizeState({}).templates);
+      : (migrate || state.templatesSeeded ? [] : state.templates);
+    state.templatesSeeded = true;
     if (remoteFollowups) {
       state.followups = [...remoteFollowups, ...uploadFollowups];
     } else if (migrate && localData.followups) {
@@ -3601,7 +3727,8 @@ if (typeof module !== "undefined" && module.exports) {
     viewCRM, crmHeaderControls, viewLaporan, crmProjectMeta, broadcastRecipientPool, syncProjects, syncProject, deleteRemoteProject, deleteRemoteLead,
     deleteRemoteLeadsByIds, prospekFilterSummary, openProspekBulkDeleteConfirm,
     getSelectedIds: () => selectedIds,
-    syncLeads, syncTemplates, processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
+    syncLeads, syncTemplates, deleteRemoteTemplate, viewTemplate, openTemplateCreate, templateNameTaken,
+    processOutbox, readOutbox, loadRemoteData, handleSession, prospekFilter, crmFilter,
     getSessionGeneration: () => sessionGeneration,
     setSessionGeneration: (n) => { sessionGeneration = n; },
     restoreUiState, persistUiState, viewFromHash,

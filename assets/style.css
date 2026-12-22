@@ -136,6 +136,13 @@ td .sub{color:var(--muted);font-size:.82rem}
 .activity .due{font-weight:700;color:var(--amber)}
 .activity .due.overdue{color:var(--red)}
 .activity .due.today{color:var(--teal-dark)}
+/* Tab Template */
+.template-head{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap}
+.template-head .hint{margin:0;flex:1 1 320px;max-width:760px}
+.template-head .btn{flex:0 0 auto}
+.template-card-actions{justify-content:space-between}
+.btn-danger-outline{border-color:#fecaca;color:var(--red);background:#fff}
+.btn-danger-outline:hover,.btn-danger-outline.confirming{background:var(--red);border-color:var(--red);color:#fff}
 .template-card textarea{min-height:150px}
 .hint{color:var(--muted);font-size:.85rem}
 code{background:#f1f5f9;padding:.08rem .35rem;border-radius:6px;font-size:.86em}

@@ -63,6 +63,7 @@ function defaultState() {
     ownerId: "", leads: [], projects: [], purchases: [], attachments: [],
     followups: [],
     templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)),
+    templatesSeeded: false,
   };
 }
 
@@ -158,10 +159,14 @@ function normalizeState(s) {
     }))
     .filter((f) => /^\d{4}-\d{2}-\d{2}/.test(f.jadwal));
   const seenTemplates = new Set();
-  src.templates = (Array.isArray(src.templates) ? src.templates : [])
+  /* Daftar template kosong yang disengaja (semua dihapus pengguna)
+     dipertahankan; template bawaan hanya untuk state yang belum
+     pernah punya daftar template sama sekali. */
+  src.templatesSeeded = !!src.templatesSeeded || Array.isArray(src.templates);
+  src.templates = (Array.isArray(src.templates)
+      ? src.templates : JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)))
     .filter((t) => t && t.id && !seenTemplates.has(String(t.id)) && seenTemplates.add(String(t.id)))
     .map((t) => ({ id: String(t.id), nama: String(t.nama || "Template"), isi: String(t.isi || "") }));
-  if (!src.templates.length) src.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
   return src;
 }
 
