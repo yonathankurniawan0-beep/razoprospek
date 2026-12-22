@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="RazoProspek">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#115e59"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <!-- Map pin: prospecting motif -->
+  <path fill="#ffffff" d="M256 412c-6 0-12-3-16-8C196 346 146 292 146 216c0-62 49-110 110-110s110 48 110 110c0 76-50 130-94 188-4 5-10 8-16 8z"/>
+  <!-- Letter R cut into the pin -->
+  <path fill="#0f766e" fill-rule="evenodd" d="M205 278V148h64c27 0 44 16 44 40 0 20-12 34-31 39l36 51h-34l-31-45h-21v45h-27zm27-67h35c11 0 18-8 18-20s-7-20-18-20h-35v40z"/>
+</svg>

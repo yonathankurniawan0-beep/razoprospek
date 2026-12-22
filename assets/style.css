@@ -18,7 +18,7 @@ label{font-size:.82rem;font-weight:600;color:var(--muted);display:block;margin-b
 /* Sidebar */
 .sidebar{width:232px;flex:0 0 232px;background:#fff;border-right:1px solid var(--line);padding:1.1rem .9rem;display:flex;flex-direction:column;gap:1.2rem;position:sticky;top:0;height:100vh}
 .brand{display:flex;gap:.65rem;align-items:center;padding:0 .35rem}
-.brand-mark{width:38px;height:38px;border-radius:11px;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:1.25rem}
+.brand-mark{width:38px;height:38px;border-radius:11px;display:block;flex:none}
 .brand strong{display:block;line-height:1.15}
 .brand span{color:var(--muted);font-size:.85rem}
 .nav{display:flex;flex-direction:column;gap:.25rem}
@@ -432,8 +432,7 @@ body.modal-open{overflow:hidden}
   padding:2.3rem 2.2rem 2rem;width:100%;max-width:none;
 }
 .login-brand{display:flex;justify-content:center;margin-bottom:1.05rem}
-.login-brand-mark{width:52px;height:52px;border-radius:16px;font-size:1.7rem;
-  background:linear-gradient(145deg,#14b8a6,var(--teal-dark));
+.login-brand-mark{width:52px;height:52px;border-radius:16px;
   box-shadow:0 10px 22px -8px rgba(15,118,110,.55)}
 .login-card h1{font-size:1.5rem;letter-spacing:-.015em;text-align:center;margin:0 0 .55rem}
 .login-lead{color:#475569;text-align:center;margin:0 auto 1.5rem;max-width:34ch;font-size:.96rem}
